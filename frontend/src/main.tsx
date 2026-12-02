@@ -8,6 +8,7 @@ import "./learning.css";
 import "./review.css";
 import "./lesson.css";
 import "./concepts.css";
+import "./experience.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

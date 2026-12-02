@@ -16,7 +16,9 @@ async(page,base='http://127.0.0.1:8769')=>{
  await action('撤销最近一步');
  const pending=second.waitForResponse(r=>r.url().endsWith('/api/elimination/progress')&&r.request().method()==='POST');await second.getByRole('button',{name:'撤销最近一步',exact:true}).click();if((await pending).status()!==409)throw new Error('Concurrent stale update not rejected');
  await second.getByRole('button',{name:'重新载入保存进度',exact:true}).click();await second.waitForFunction(()=>document.querySelectorAll('.elimination-history button').length===1);await second.close();
- await page.getByRole('button',{name:'独立挑战 换一组数据，靠自己完成消元',exact:true}).click();await page.waitForFunction(()=>document.querySelector('.training-modes button:nth-child(2)')?.getAttribute('aria-pressed')==='true'&&document.querySelectorAll('.elimination-history button').length===1);
+ const loaded=page.waitForResponse(r=>r.url().includes('/api/elimination/progress/unique?mode=independent'));
+ await page.getByRole('button',{name:'独立挑战 换一组数据，靠自己完成消元',exact:true}).click();await loaded;
+ await page.waitForFunction(()=>document.querySelector('.elimination-stage annotation')?.textContent.includes('2&1&5'));
  if(await page.getByRole('button',{name:'需要一点提示',exact:true}).count()||await page.getByRole('button',{name:'演示本步（不算自主完成）',exact:true}).count())throw new Error('Independent assistance exposed');
  await page.getByRole('textbox',{name:'行变换倍数',exact:true}).fill('-1/2');await fill(['0','1/2','1/2']);response=await action('核验并执行');
  if(!response.data.accepted||response.data.version!==1||response.data.next_hint)throw new Error('Independent task data/save failed');

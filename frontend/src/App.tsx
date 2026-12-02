@@ -268,7 +268,7 @@ export default function App() {
     setSidebar(false);
     setNotice("");
     setError("");
-    window.scrollTo({ top: 0, behavior: "smooth" });
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? "instant" : "smooth" });
   };
   const openLesson = (conceptId: string) => {
     setLearnConcept(conceptId);
@@ -540,6 +540,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
+      <a className="skip-content" href="#learning-content">跳到学习内容</a>
       {sidebar && (
         <button
           className="nav-scrim"
@@ -555,6 +556,7 @@ export default function App() {
             <button
               key={item.id}
               className={"nav-item " + (page === item.id ? "active" : "")}
+              aria-current={page === item.id ? "page" : undefined}
               onClick={() => navigate(item.id)}
             >
               <item.icon size={19} />
@@ -593,7 +595,7 @@ export default function App() {
           </div>
         </div>
       </aside>
-      <nav className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>navigate(item.id)}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
+      <nav className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>navigate(item.id)}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
@@ -632,7 +634,7 @@ export default function App() {
             </button>
           </div>
         </header>
-        <main>
+        <main id="learning-content" tabIndex={-1}>
           {(error || notice) && (
             <div
               className={"message " + (error ? "error" : "success")}
@@ -704,13 +706,13 @@ export default function App() {
                 <div className="overview page-enter">
                   <div className="page-heading">
                     <div>
-                      <span className="eyebrow">从一个小小的卡点开始</span>
+                      <span className="eyebrow">我的学习工作台</span>
                       <h1>
                         {user?.name === "同学"
                           ? "今天，也把思路走通。"
                           : `${user?.name}，今天也把思路走通。`}
                       </h1>
-                      <p>不用重做整道题。找准那一步，再向前一点。</p>
+                      <p>写下思路，找到卡点，再试着独立完成。</p>
                     </div>
                     <span className="chapter-pill">
                       <BookOpen size={15} />
@@ -721,17 +723,15 @@ export default function App() {
                     <div className="hero-copy">
                       <span className="hero-label">
                         <span />
-                        本章学习工作台
+                        从你的推导开始
                       </span>
                       <h2>
-                        卡住的那一步，
+                        这一步，
                         <br />
-                        就是下一次进步的起点。
+                        为什么？
                       </h2>
                       <p>
-                        保留你的原稿，沿着你的思路，
-                        <br />
-                        用刚刚好的提示走出卡点。
+                        把不确定的推导写下来。先定位需要核对的一步，再用提示把思路接起来。
                       </p>
                       <button
                         className="button primary"
@@ -740,38 +740,36 @@ export default function App() {
                         开始一次练习 <ArrowRight size={17} />
                       </button>
                       <small>拍照、手写或文字输入都可以</small>
+                      <ol className="hero-workflow" aria-label="练习过程"><li>写下思路</li><li>找到卡点</li><li>自己修正</li></ol>
                     </div>
                     <div
                       className="hero-paper"
                       aria-label="示意：发现卡点，提示后自己修正"
                     >
                       <div className="paper-header">
-                        <span>一张推导草稿</span>
+                        <span>推导草稿 / 二阶行列式</span>
                         <PenLine size={16} />
                       </div>
-                      <MathBlock value={exercises[0]?.latex || ""} />
+                      <MathBlock value={String.raw`A=\begin{bmatrix}2&3\\1&4\end{bmatrix}`} />
                       <div className="paper-step">
                         <span>01</span>
-                        <MathBlock inline value="|A|=2\times 4-3\times 1" />
+                        <MathBlock inline value={String.raw`|A|=2\times 4-3\times 1`} />
                         <Check size={17} />
                       </div>
                       <div className="paper-step marked">
                         <span>02</span>
-                        <span className="sketch-formula">
-                          接下来，先核对这一步
-                        </span>
+                        <MathBlock inline value="=8-3=6" />
                         <Focus size={17} />
                       </div>
                       <div className="coach-bubble">
                         <span>
                           <Lightbulb size={17} />
                         </span>
-                        展开方法没问题，
-                        <br />
-                        再看看最后的计算。
+                        <strong>先核对这里</strong>
+                        <p>展开方法没问题。8 − 3 的结果，再算一次？</p>
                       </div>
                       <div className="paper-footer">
-                        <span>教学示意</span>
+                        <span>含错误的教学示意</span>
                         <span>你的思路，值得保留</span>
                       </div>
                     </div>

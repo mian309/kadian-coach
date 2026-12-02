@@ -75,3 +75,9 @@ systemctl restart kadian
 停止 kadian 后备份 app 和完整 data 到 `/opt/kadian/backups/before-v1.6-20261202214436`（权限 700），再部署和启动。服务器 190 项测试、公网四组浏览器流程通过；kadian/yingxu 均 active，以公网域名访问映序根入口 HTTP 200。生产限流保持原值。
 
 回滚应用时可保留新增表，v1.5 会忽略该表；旧版消元仍不保存。不要为应用回滚直接覆盖更新后的 data，除非已经另行核对新增用户数据并明确决定恢复数据库。新版导出包含 workshop_progress，删除账号级联清除训练进度；30 天未更新的数据按定时清理策略删除。
+
+## v1.6.1 页面更新（2026-12-03）
+
+使用 update_ui.py 仅发布前端，备份为 `/opt/kadian/backups/ui-before-20261203000404459868`。原子替换 HTML，保留旧哈希资源；未重启后端、修改数据库或改动映序配置。kadian/yingxu 均为 active，健康接口正常，映序根入口 HTTP 200。公网 40 个页面布局、20 个知识模块布局和消元保存/独立挑战流程通过。
+
+SOURCE_REVISION 保持 v1.6 后端版本，UI_REVISION 记录本次前端提交。回滚时按前文“仅更新页面”恢复该备份的入口 HTML。
