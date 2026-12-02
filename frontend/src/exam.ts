@@ -1,0 +1,53 @@
+export type ExamAction = { kind: 'card' | 'check' | 'exercise' | 'session' | 'variant' | 'generate' | 'retest'; id: string };
+export type ExamTask = {
+  id: string; kind: 'read' | 'recall' | 'exercise' | 'independent' | 'check'; concept_id?: string;
+  title: string; minutes: number; reason: string; date: string | null; done: boolean; evidence: string; action: ExamAction;
+};
+export type ReviewCard = { title: string; exercise_id: string; summary: string; formula: string; conditions: string[]; pitfalls: string[]; recall: { question: string; answer: string }[] };
+export type ExamAnswer = { choice: number; confidence: 'sure' | 'unsure' | 'guess' };
+export type ExamQuestion = { id: string; concept_id: string; prompt: string; options: string[] };
+export type ExamReport = {
+  correct: number; total: number;
+  concepts: { id: string; title: string; correct: number; total: number; priority: number; reason: string }[];
+  items: (ExamQuestion & ExamAnswer & { correct: number; explanation: string; is_correct: boolean; signal: string })[];
+};
+export type ExamAttempt = { id: string; form: string; version: number; answers: Record<string, ExamAnswer>; questions: ExamQuestion[]; report: ExamReport | null; created_at: string; updated_at: string };
+export type ExamPlan = { version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number };
+export type DueReview = { id: string; concept_id: string; title: string; minutes: number; due_at: string; action: ExamAction };
+export type ExamDashboard = {
+  today: string; cards: Record<string, ReviewCard>; plan: ExamPlan | null; draft: ExamAttempt | null; latest: ExamAttempt | null;
+  evidence: Record<string, { steps: number; independent: number; retest: number }>;
+  due: DueReview[]; history: { id: string; form: string; correct: number; total: number; updated_at: string }[];
+  spent_today?: number;
+};
+
+// Date-only arithmetic is deliberately independent of browser locale / DST.
+export function dayOffset(day: string, offset: number) {
+  const value = new Date(day + 'T00:00:00Z');
+  value.setUTCDate(value.getUTCDate() + offset);
+  return value.toISOString().slice(0, 10);
+}
+
+export function daysBetween(from: string, to: string) {
+  return Math.round((Date.parse(to + 'T00:00:00Z') - Date.parse(from + 'T00:00:00Z')) / 86_400_000);
+}
+
+export function todayQueue(data: Pick<ExamDashboard, 'today' | 'due' | 'plan' | 'spent_today'>) {
+  const plan = data.plan;
+  const spent = data.spent_today || 0;
+  if (!plan) return { tasks: [] as ExamTask[], due: data.due, minutes: data.due.reduce((n, t) => n + t.minutes, 0), remaining: 0, spent };
+  const due: DueReview[] = [], tasks: ExamTask[] = [];
+  let minutes = 0, remaining = 0;
+  for (const task of data.due.filter(t => plan.scope.includes(t.concept_id))) {
+    if (spent + minutes + task.minutes <= plan.daily_minutes) { due.push(task); minutes += task.minutes; }
+    else remaining++;
+  }
+  const candidates = plan.expired ? [] : plan.tasks.filter(t => !t.done && t.date && t.date <= data.today).sort((a, b) => a.date!.localeCompare(b.date!));
+  // Keep dependency order: do not fit a later task into a gap before its predecessor.
+  let full = false;
+  for (const task of candidates) {
+    if (!full && spent + minutes + task.minutes <= plan.daily_minutes) { tasks.push(task); minutes += task.minutes; }
+    else { full = true; remaining++; }
+  }
+  return { due, tasks, minutes, remaining, spent };
+}

@@ -108,6 +108,33 @@ class WorkshopProgress(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
 
 
+class ExamAttempt(Base):
+    __tablename__ = 'exam_attempts'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    # A nullable unique slot guarantees one resumable draft, even on simultaneous requests.
+    active_key: Mapped[str | None] = mapped_column(String(32), unique=True, nullable=True)
+    form: Mapped[str] = mapped_column(String(1))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)
+    report: Mapped[dict | None] = mapped_column(JSON, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+
+
+class StudyPlan(Base):
+    __tablename__ = 'study_plans'
+    owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    exam_date: Mapped[str] = mapped_column(String(10))
+    daily_minutes: Mapped[int] = mapped_column(Integer)
+    scope: Mapped[list] = mapped_column(JSON)
+    tasks: Mapped[list] = mapped_column(JSON, default=list)
+    acknowledgements: Mapped[dict] = mapped_column(JSON, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+
+
 class Document(Base):
     __tablename__ = 'documents'
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)

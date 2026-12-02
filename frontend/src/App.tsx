@@ -42,6 +42,7 @@ import {
   AlertCircle,
   Braces,
   GraduationCap,
+  CalendarDays,
 } from "lucide-react";
 import {
   api,
@@ -72,10 +73,13 @@ import { MathBlock, Modal, Handwriting, CropImage } from "./components";
 import { ExerciseLibrary, KnowledgeStudio, LearningRoutes } from "./LearningLibrary";
 
 import { ReviewDesk, NextSteps } from "./ReviewDesk";
+import { ExamCenter, ExamEntry } from "./ExamCenter";
+import type { ExamAction } from "./exam";
 
-type Page = "review" | "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
+type Page = "exam" | "review" | "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
 const NAV = [
   { id: "overview", title: "学习概览", icon: LayoutDashboard },
+  { id: "exam", title: "期末复习", icon: CalendarDays },
   { id: "library", title: "练习题库", icon: BookOpen },
   { id: "learn", title: "知识实验室", icon: GraduationCap },
   { id: "workspace", title: "卡点诊断", icon: Focus },
@@ -117,6 +121,7 @@ export default function App() {
   const [page, setPage] = useState<Page>("overview");
   const [learnConcept, setLearnConcept] = useState("determinant");
   const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
+  const [examReturn, setExamReturn] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -164,6 +169,7 @@ export default function App() {
   } | null>(null);
   const init = useRef(false);
   const workVersion = useRef(0);
+  const navigationVersion = useRef(0);
   const photoInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const exercise = exercises.find((e) => e.id === selected);
@@ -264,6 +270,7 @@ export default function App() {
     }
   };
   const navigate = (next: Page) => {
+    navigationVersion.current += 1;
     setPage(next);
     setSidebar(false);
     setNotice("");
@@ -293,6 +300,7 @@ export default function App() {
     setAnswerResult(null);
   };
   const start = (id = "det-01") => {
+    setExamReturn(false);
     resetWork(id);
     navigate("workspace");
   };
@@ -353,6 +361,22 @@ export default function App() {
     setAnswerResult(null);
     navigate("practice");
   };
+  const examAction = (action: ExamAction) => {
+    if (action.kind === "exercise") { start(action.id); setExamReturn(true); }
+    else if (action.kind === "session") { void loadSession(action.id); setExamReturn(true); }
+    else if (["variant", "generate", "retest"].includes(action.kind)) {
+      void run("exam-action", async () => {
+        const version = workVersion.current;
+        const navigation = navigationVersion.current;
+        const item = action.kind === "variant"
+          ? (await api<Variant[]>("/variants")).find(v => v.id === action.id)
+          : await api<Variant>(action.kind === "generate" ? `/sessions/${action.id}/variant` : `/variants/${action.id}/retest`, "POST", {});
+        if (version !== workVersion.current || navigation !== navigationVersion.current) return;
+        if (!item) throw new Error("这道练习已不存在，请刷新复习计划后继续。");
+        openVariant(item); setExamReturn(true); await refresh();
+      });
+    }
+  };
   const getVariant = () =>
     run("variant", async () => {
       if (session) {
@@ -385,8 +409,9 @@ export default function App() {
   const loadSession = (id: string) =>
     run("load", async () => {
       const version = workVersion.current;
+      const navigation = navigationVersion.current;
       const value = await api<Session>("/sessions/" + id);
-      if (version !== workVersion.current) return;
+      if (version !== workVersion.current || navigation !== navigationVersion.current) return;
       resetWork(value.exercise_id);
       const loadedVersion = workVersion.current;
       setSession(value);
@@ -396,7 +421,7 @@ export default function App() {
       setConfirmed(true);
       if (value.upload_id) {
         const source = await privateFile(`/uploads/${value.upload_id}/image`);
-        if (loadedVersion !== workVersion.current) { URL.revokeObjectURL(source); return; }
+        if (loadedVersion !== workVersion.current || navigation !== navigationVersion.current) { URL.revokeObjectURL(source); return; }
         setImage(source);
       }
       navigate("workspace");
@@ -699,9 +724,11 @@ export default function App() {
             </div>
           ) : (
             <>
+              {examReturn && (page === "workspace" || page === "practice") && <div className="exam-return-bar"><span><CalendarDays size={16} />正在执行复习任务</span><button className="text-button" onClick={() => { setExamReturn(false); navigate("exam"); }}>返回复习安排 <ArrowRight size={15} /></button></div>}
+              {page === "exam" && <ExamCenter key={user?.id} onAction={examAction} onLearn={openLesson} />}
               {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
               {page === "library" && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
-              {page === "learn" && <KnowledgeStudio onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={lessonReturn === "workspace" ? "继续当前推导" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
+              {page === "learn" && <KnowledgeStudio onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
               {page === "overview" && (
                 <div className="overview page-enter">
                   <div className="page-heading">
@@ -774,6 +801,7 @@ export default function App() {
                       </div>
                     </div>
                   </section>
+                  <ExamEntry key={user?.id} onOpen={() => navigate("exam")} />
                   <LearningRoutes count={exercises.length} onLibrary={()=>navigate("library")} onLearn={()=>navigate("learn")}/>
                   <NextSteps records={records} variants={variants} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onPractice={()=>navigate("practice")}/>
                   <section className="stat-grid" aria-label="真实学习统计">

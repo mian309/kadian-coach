@@ -11,7 +11,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 paths = json.loads((ROOT/'.tools/android-paths.json').read_text(encoding='utf-8'))
-jdk, platform, tools = (Path(paths[key]) for key in ('jdk', 'platform', 'build_tools'))
+jdk, platform, tools = (Path(paths[key]).resolve() for key in ('jdk', 'platform', 'build_tools'))
 src = ROOT/'android/app/src/main'
 build = ROOT/'android/build/manual'
 output = ROOT/'output'

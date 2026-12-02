@@ -29,8 +29,9 @@ from .knowledge_guides import GUIDES
 from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
+from . import exam
 from .providers import assess, provider_status, run_ocr_job
-from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress
+from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt
 
 ROOT = Path(__file__).resolve().parents[2]
 Image.MAX_IMAGE_PIXELS = 16_000_000
@@ -147,6 +148,8 @@ def create_app(data_dir=None, testing=False):
                     db.delete(row)
                 db.flush()
             db.execute(delete(WorkshopProgress).where(WorkshopProgress.updated_at < cutoff))
+            db.execute(delete(StudyPlan).where(StudyPlan.updated_at < cutoff))
+            db.execute(delete(ExamAttempt).where(ExamAttempt.updated_at < cutoff))
             db.execute(delete(Token).where(Token.expires_at < now()))
             db.commit()
 
@@ -177,7 +180,7 @@ def create_app(data_dir=None, testing=False):
     app.add_middleware(CORSMiddleware, allow_origins=[
         'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8765', 'http://127.0.0.1:8765',
         'https://appassets.androidplatform.net', *filter(None, os.getenv('CORS_ORIGINS', '').split(','))
-    ], allow_methods=['GET', 'POST', 'DELETE'], allow_headers=['Authorization', 'Content-Type'])
+    ], allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Authorization', 'Content-Type'])
 
     @app.middleware('http')
     async def headers_and_limits(request: Request, call_next):
@@ -308,6 +311,26 @@ def create_app(data_dir=None, testing=False):
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
 
+    @app.get('/api/exam')
+    def exam_dashboard(user=Depends(current_user), db=Depends(db_session)):
+        return exam.dashboard(db, user.id)
+
+    @app.post('/api/exam/attempts')
+    def exam_begin(user=Depends(current_user), db=Depends(db_session)):
+        return exam.begin_attempt(db, user.id)
+
+    @app.put('/api/exam/attempts/{attempt_id}')
+    def exam_save(attempt_id: str, body: exam.AnswerCommand, user=Depends(current_user), db=Depends(db_session)):
+        return exam.save_attempt(db, user.id, attempt_id, body)
+
+    @app.post('/api/exam/plan')
+    def exam_plan(body: exam.PlanCommand, user=Depends(current_user), db=Depends(db_session)):
+        return exam.save_plan(db, user.id, body)
+
+    @app.post('/api/exam/acknowledge')
+    def exam_acknowledge(body: exam.Acknowledge, user=Depends(current_user), db=Depends(db_session)):
+        return exam.acknowledge(db, user.id, body)
+
     @app.get('/api/knowledge')
     def knowledge():
         result = []
@@ -380,7 +403,8 @@ def create_app(data_dir=None, testing=False):
             owned(db, Upload, body.upload_id, user)
             if not body.ocr_confirmed: raise HTTPException(409, '请先对照原稿确认识别结果。')
         diagnosis = assess(exercise, body.steps, testing)
-        session = LearningSession(owner_id=user.id, exercise_id=body.exercise_id, upload_id=body.upload_id, steps=body.steps, diagnosis=diagnosis, input_mode=body.input_mode)
+        session = LearningSession(owner_id=user.id, exercise_id=body.exercise_id, upload_id=body.upload_id, steps=body.steps, diagnosis=diagnosis, input_mode=body.input_mode,
+                                  events=[{'kind': 'verified', 'at': stamp(now())}] if diagnosis['status'] == 'verified' else [])
         db.add(session)
         db.commit()
         return session_json(session)
@@ -404,7 +428,8 @@ def create_app(data_dir=None, testing=False):
             LearningSession.id == row.id, LearningSession.owner_id == user.id,
             LearningSession.updated_at == row.updated_at
         ).values(revisions=[*row.revisions, {'steps': row.steps, 'diagnosis': row.diagnosis, 'at': stamp(row.updated_at)}],
-                 steps=body.steps, diagnosis=diagnosis, updated_at=now()
+                 steps=body.steps, diagnosis=diagnosis, updated_at=now(),
+                 events=[*row.events, {'kind': 'verified', 'at': stamp(now())}] if diagnosis['status'] == 'verified' else row.events
         ).execution_options(synchronize_session=False))
         if changed.rowcount != 1:
             db.rollback()
@@ -571,7 +596,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/export')
     def export(user=Depends(current_user), db=Depends(db_session)):
-        return {'user': user_json(user), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))]}
+        return {'user': user_json(user), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'exam_review': exam.export_exam(db, user.id)}
 
     @app.delete('/api/account')
     def delete_account(body: DeleteAccountBody, user=Depends(current_user), db=Depends(db_session)):
