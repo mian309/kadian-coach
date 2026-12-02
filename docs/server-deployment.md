@@ -41,3 +41,11 @@ systemctl restart kadian
 撤下入口：从 /etc/nginx/sites-available/yingxu-acme 删除且仅删除 `include /etc/nginx/snippets/kadian.conf;`，执行 `nginx -t` 通过后 reload，再 `systemctl disable --now kadian`。保留私有 data 目录。不要覆盖映序其他配置。初次修改前的 Nginx 备份在 /opt/kadian/backups；若期间有其他配置更新，不应直接用旧备份覆盖。
 
 当前属于试运行部署：尚未执行持续高并发/容量压力测试，也没有替代人工学习效果实验。
+
+## 仅更新页面（v1.2 起）
+
+前端构建后执行 `tar -czf output/ui-deploy.tar.gz -C frontend dist`，将压缩包和 deploy/update_ui.py 上传至 /opt/kadian/，运行 `python3 /opt/kadian/update_ui.py`。
+
+脚本备份当前页面到 /opt/kadian/backups/ui-before-*，先复制新资源，再原子替换入口 HTML；不重启后端，不中断 OCR。旧哈希资源暂时保留，保证已打开页面可以继续加载。
+
+仅回滚页面时，将对应 ui-before-* 中的 index.html 复制成当前 dist 目录内的临时文件，再用 mv 替换 index.html；旧哈希资源仍在原位置。不要操作 data 或映序目录。

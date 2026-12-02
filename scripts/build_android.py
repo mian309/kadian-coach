@@ -17,6 +17,12 @@ build = ROOT/'android/build/manual'
 output = ROOT/'output'
 for directory in [build/'gen', build/'classes', build/'dex', output]:
     directory.mkdir(parents=True, exist_ok=True)
+# Start from fresh generated intermediate APKs so no old archive entries survive.
+# Keep the previous deliverable until signing succeeds.
+if not build.resolve().is_relative_to(ROOT.resolve()):
+    raise RuntimeError('Unexpected Android build directory')
+for name in ('unsigned.apk', 'aligned.apk'):
+    (build/name).unlink(missing_ok=True)
 assets = src/'assets/web'
 # This directory contains generated web build artifacts only. Verify its boundary first.
 if assets.exists():
@@ -48,4 +54,12 @@ if not keystore.exists():
 apk_path = output/'卡点教练-debug.apk'
 run([jdk/'bin/java.exe', '-jar', tools/'lib/apksigner.jar', 'sign', '--ks', keystore, '--ks-key-alias', 'androiddebugkey', '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', apk_path, build/'aligned.apk'])
 run([jdk/'bin/java.exe', '-jar', tools/'lib/apksigner.jar', 'verify', '--verbose', apk_path])
+with zipfile.ZipFile(apk_path) as apk:
+    expected = {'assets/web/'+p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file()}
+    actual = {name for name in apk.namelist() if name.startswith('assets/web/') and not name.endswith('/')}
+    if actual != expected:
+        raise RuntimeError('APK contains missing or stale web assets')
+    for name in expected:
+        if apk.read(name) != (assets/name.removeprefix('assets/web/')).read_bytes():
+            raise RuntimeError('APK web asset does not match the current build')
 print(f'APK built: {apk_path} ({apk_path.stat().st_size} bytes)', flush=True)

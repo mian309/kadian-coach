@@ -71,13 +71,16 @@ import { MathBlock, Modal, Handwriting, CropImage } from "./components";
 
 import { ExerciseLibrary, KnowledgeStudio, LearningRoutes } from "./LearningLibrary";
 
-type Page = "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
+import { ReviewDesk, NextSteps } from "./ReviewDesk";
+
+type Page = "review" | "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
 const NAV = [
   { id: "overview", title: "学习概览", icon: LayoutDashboard },
   { id: "library", title: "练习题库", icon: BookOpen },
   { id: "learn", title: "知识实验室", icon: GraduationCap },
   { id: "workspace", title: "卡点诊断", icon: Focus },
   { id: "practice", title: "独立练习", icon: Target },
+  { id: "review", title: "错题复盘", icon: Focus },
   { id: "history", title: "学习记录", icon: History },
   { id: "materials", title: "课程资料", icon: BookOpen },
 ] as const;
@@ -583,6 +586,7 @@ export default function App() {
           </div>
         </div>
       </aside>
+      <nav className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>navigate(item.id)}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
@@ -686,6 +690,7 @@ export default function App() {
             </div>
           ) : (
             <>
+              {page === "review" && <ReviewDesk records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
               {page === "library" && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
               {page === "learn" && <KnowledgeStudio knowledge={knowledge} exercises={exercises} onStart={start}/>}
               {page === "overview" && (
@@ -765,6 +770,7 @@ export default function App() {
                     </div>
                   </section>
                   <LearningRoutes count={exercises.length} onLibrary={()=>navigate("library")} onLearn={()=>navigate("learn")}/>
+                  <NextSteps records={records} variants={variants} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onPractice={()=>navigate("practice")}/>
                   <section className="stat-grid" aria-label="真实学习统计">
                     {[
                       {
