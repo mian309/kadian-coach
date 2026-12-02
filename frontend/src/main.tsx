@@ -5,6 +5,7 @@ import "katex/dist/katex.min.css";
 import "./styles.css";
 import "./learning.css";
 import "./review.css";
+import "./lesson.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -106,6 +106,15 @@ export type Progress = {
   week: { date: string; count: number }[];
 };
 export type Knowledge = {
+  lesson?: {
+    aims: string[];
+    prerequisites: string;
+    example: {title:string;prompt:string;latex:string;steps:{formula:string;reason:string}[]};
+    questions:{question:string;options:string[];answer:number;explanation:string}[];
+    faqs:{question:string;answer:string}[];
+    formats:string[];
+    practice:string[];
+  };
   id: string;
   title: string;
   section: string;

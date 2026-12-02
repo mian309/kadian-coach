@@ -215,8 +215,23 @@ def merge_semantic(diagnosis: dict, semantic: dict) -> dict:
     return summarize(result['steps'], result['goal_reached'], {'enabled': True, 'state': 'checked'})
 
 
-def get_hints(concept_id: str) -> list[str]:
-    return list(HINTS.get(concept_id, HINTS['determinant']))
+def get_hints(concept_id: str, exercise: dict | None = None) -> list[str]:
+    hints = list(HINTS.get(concept_id, HINTS['determinant']))
+    if not exercise:
+        return hints
+    a = exercise['matrices'].get('A', [])
+    if exercise['kind'] == 'product':
+        b = exercise['matrices']['B']
+        hints[0] = f'先检查维数：A 有 {len(a)} 行 {len(a[0])} 列，B 有 {len(b)} 行 {len(b[0])} 列。左矩阵列数与右矩阵行数是否相等？'
+        hints[1] = f'结果应有 {len(a)} 行 {len(b[0])} 列。选一个位置，取 A 对应的行与 B 对应的列，逐项相乘后求和。'
+    elif exercise['kind'] == 'row':
+        hints[1] = f'题目要求第二行减去第一行的 {abs(exercise["factor"])} 倍。目标行共有 {len(a[0])} 列，每一列都要执行同一规则。'
+        hints[2] = '第一行保持不变。按列写出“第二行元素 − 倍数 × 第一行元素”，再把结果放回第二行。'
+    elif exercise['kind'] == 'det' and any(value < 0 for row in a for value in row):
+        hints[1] = '本题含负数。将两个对角线乘积分别加括号，保留它们之间的减号；先处理乘积本身的符号。'
+    elif exercise['kind'] == 'rank' and all(value == 0 for row in a for value in row):
+        hints = ['先观察本题是不是零矩阵，还需要进行消元吗？', '检查每一行是否都是零行。零行不能提供独立信息。', '按阶梯形中的非零行数判断秩，请自己统计并写出数值。']
+    return hints
 
 
 def check_answer(expected: str, submitted: str) -> bool:

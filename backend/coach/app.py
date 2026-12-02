@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 from .curriculum import KNOWLEDGE, get_exercise, list_exercises
 from .engine import get_hints, generate_variant, check_answer
+from .lessons import LESSONS
 from .providers import assess, provider_status, run_ocr_job
 from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document
 
@@ -277,7 +278,7 @@ def create_app(data_dir=None, testing=False):
     def exercises(): return list_exercises()
 
     @app.get('/api/knowledge')
-    def knowledge(): return [{'id': key, **value} for key, value in KNOWLEDGE.items()]
+    def knowledge(): return [{'id': key, **value, 'lesson': LESSONS[key]} for key, value in KNOWLEDGE.items()]
 
     @app.post('/api/uploads')
     async def upload(file: UploadFile = File(), user=Depends(current_user), db=Depends(db_session)):
@@ -382,7 +383,7 @@ def create_app(data_dir=None, testing=False):
         previous = next((h for h in row.hints if h['level'] == body.level), None)
         if previous: return previous
         concept = row.diagnosis['concept_id']
-        item = {'level': body.level, 'text': get_hints(concept)[body.level-1], 'citation': citation(db, user, concept), 'at': stamp(now())}
+        item = {'level': body.level, 'text': get_hints(concept, get_exercise(row.exercise_id))[body.level-1], 'citation': citation(db, user, concept), 'at': stamp(now())}
         row.max_hint = max(row.max_hint, body.level)
         row.hints = [*row.hints, item]
         row.updated_at = now()

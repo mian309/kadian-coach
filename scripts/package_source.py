@@ -25,7 +25,7 @@ with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compressleve
             if path.name == 'local.properties': continue
             archive.write(path, '卡点教练/'+relative.as_posix())
             count += 1
-    evidence_names = {'卡点教练-debug.apk', 'backend-tests.log', 'frontend-tests.log', 'frontend-build.log', 'android-build.log', 'ocr-smoke.json', 'synthetic-evaluation.json', 'ocr-printed-fixture.png', 'pdf-test-fixture.pdf', 'browser-delivery-check.json'}
+    evidence_names = {'卡点教练-debug.apk', 'backend-tests.log', 'frontend-tests.log', 'frontend-build.log', 'android-build.log', 'ocr-smoke.json', 'synthetic-evaluation.json', 'ocr-printed-fixture.png', 'pdf-test-fixture.pdf', 'browser-delivery-check.json', 'browser-depth-cloud.log'}
     evidence = [path for path in (ROOT/'output').iterdir() if path.is_file() and path.name in evidence_names]
     evidence.extend((ROOT/'output/playwright').glob('*.png'))
     for path in evidence:

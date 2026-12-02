@@ -115,6 +115,8 @@ const Brand = () => (
 
 export default function App() {
   const [page, setPage] = useState<Page>("overview");
+  const [learnConcept, setLearnConcept] = useState("determinant");
+  const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
   const [user, setUser] = useState<User | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
@@ -267,6 +269,11 @@ export default function App() {
     setNotice("");
     setError("");
     window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const openLesson = (conceptId: string) => {
+    setLearnConcept(conceptId);
+    setLessonReturn(page);
+    navigate("learn");
   };
   const resetWork = (id = selected) => {
     workVersion.current += 1;
@@ -690,9 +697,9 @@ export default function App() {
             </div>
           ) : (
             <>
-              {page === "review" && <ReviewDesk records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
+              {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
               {page === "library" && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
-              {page === "learn" && <KnowledgeStudio knowledge={knowledge} exercises={exercises} onStart={start}/>}
+              {page === "learn" && <KnowledgeStudio onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={lessonReturn === "workspace" ? "继续当前推导" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
               {page === "overview" && (
                 <div className="overview page-enter">
                   <div className="page-heading">
@@ -1314,6 +1321,7 @@ export default function App() {
                                 : "不用推翻所有步骤，先核对眼前的这一处。"}
                         </p>
                       </div>
+                      <button className="text-button" onClick={() => openLesson(exercise.concept_id)}><BookOpen size={16} />回到概念讲解</button>
                       {session?.diagnosis.status === "verified" && !dirty ? (
                         <div className="completion-card">
                           <CheckCheck size={30} />
