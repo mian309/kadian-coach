@@ -1,4 +1,5 @@
-export type ExamAction = { kind: 'card' | 'check' | 'exercise' | 'session' | 'variant' | 'generate' | 'retest'; id: string };
+import type { CourseChapter, CourseTopic } from './course';
+export type ExamAction = { kind: 'card' | 'check' | 'exercise' | 'session' | 'variant' | 'generate' | 'retest'; id: string; scope?: string[] };
 export type ExamTask = {
   id: string; kind: 'read' | 'recall' | 'exercise' | 'independent' | 'check'; concept_id?: string;
   title: string; minutes: number; reason: string; date: string | null; done: boolean; evidence: string; action: ExamAction;
@@ -8,13 +9,14 @@ export type ExamAnswer = { choice: number; confidence: 'sure' | 'unsure' | 'gues
 export type ExamQuestion = { id: string; concept_id: string; prompt: string; options: string[] };
 export type ExamReport = {
   correct: number; total: number;
-  concepts: { id: string; title: string; correct: number; total: number; priority: number; reason: string }[];
+  concepts: { id: string; title: string; correct: number; total: number; priority: number; reason: string; prerequisites?: string[] }[];
   items: (ExamQuestion & ExamAnswer & { correct: number; explanation: string; is_correct: boolean; signal: string })[];
 };
-export type ExamAttempt = { id: string; form: string; version: number; answers: Record<string, ExamAnswer>; questions: ExamQuestion[]; report: ExamReport | null; created_at: string; updated_at: string };
-export type ExamPlan = { version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number };
+export type ExamAttempt = { id: string; form: string; version: number; scope: string[]; answers: Record<string, ExamAnswer>; questions: ExamQuestion[]; report: ExamReport | null; created_at: string; updated_at: string };
+export type ExamPlan = { version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number; prerequisite_gaps?: {id: string; needs: string[]}[] };
 export type DueReview = { id: string; concept_id: string; title: string; minutes: number; due_at: string; action: ExamAction };
 export type ExamDashboard = {
+  chapters: CourseChapter[]; topics: Record<string, CourseTopic>;
   today: string; cards: Record<string, ReviewCard>; plan: ExamPlan | null; draft: ExamAttempt | null; latest: ExamAttempt | null;
   evidence: Record<string, { steps: number; independent: number; retest: number }>;
   due: DueReview[]; history: { id: string; form: string; correct: number; total: number; updated_at: string }[];

@@ -19,14 +19,14 @@ async(page,base='http://127.0.0.1:8769')=>{
      if(name==='学习概览'){
        const clipped=await page.locator('.hero-copy h2').evaluate(el=>el.scrollWidth>el.clientWidth+1);
        if(clipped)throw new Error(`Hero clipped ${width}`);
-       if(width===1440||width===390)await page.screenshot({path:`output/playwright/v1.8-home-${width}.png`,animations:'disabled'});
+       if(width===1440||width===390)await page.screenshot({path:`output/playwright/v1.9-home-${width}.png`,animations:'disabled'});
      }
      if(name==='知识实验室'){
        for(let module=0;module<4;module++){
          await page.locator('.workshop-switcher button').nth(module).click();
          if(module===3)await page.locator('.elimination-stage').waitFor();
          if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error(`Module overflow ${module} ${width}`);
-         if(module===3&&(width===1440||width===390))await page.screenshot({path:`output/playwright/v1.6.1-training-${width}.png`,animations:'disabled'});
+         if(module===3&&(width===1440||width===390))await page.screenshot({path:`output/playwright/v1.9-training-${width}.png`,animations:'disabled'});
        }
      }
      if(await page.locator('.katex-error').count())throw new Error(`Math render failure ${name}`);

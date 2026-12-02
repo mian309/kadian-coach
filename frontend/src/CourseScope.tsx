@@ -1,0 +1,7 @@
+import type { CourseChapter, CourseTopic } from './course';
+
+export function CourseScope({chapters,topics,value,onChange,label,disabled=false}:{chapters:CourseChapter[];topics:Record<string,CourseTopic>;value:string[];onChange:(scope:string[])=>void;label:string;disabled?:boolean}) {
+  const ids=Object.keys(topics);
+  const toggle=(id:string,checked:boolean)=>onChange(checked?[...value,id]:value.filter(key=>key!==id));
+  return <fieldset className="course-scope" disabled={disabled}><legend>{label}</legend><div className="course-scope-actions"><button type="button" className="text-button" onClick={()=>onChange(ids)}>选择六章全部</button><button type="button" className="text-button" onClick={()=>onChange([])}>清空选择</button><span>已选 {value.length} 个专题</span></div><div className="course-scope-groups">{chapters.map(chapter=>{const members=ids.filter(id=>topics[id].chapter_id===chapter.id);return <fieldset key={chapter.id}><legend>{chapter.number} · {chapter.title}</legend><label className="course-scope-all"><input type="checkbox" aria-label={`选择整章：${chapter.title}`} checked={members.every(id=>value.includes(id))} onChange={e=>onChange(e.target.checked?[...new Set([...value,...members])]:value.filter(id=>!members.includes(id)))}/>整章</label>{members.map(id=><label key={id}><input type="checkbox" checked={value.includes(id)} onChange={e=>toggle(id,e.target.checked)}/>{topics[id].title}</label>)}</fieldset>;})}</div></fieldset>;
+}

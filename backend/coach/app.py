@@ -30,6 +30,8 @@ from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
 from . import exam
+from .course_catalog import CHAPTERS, TOPICS
+from .course_content import COURSE_LESSONS
 from .providers import assess, provider_status, run_ocr_job
 from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt
 
@@ -245,7 +247,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/health')
     def health():
-        return {'ok': True, 'chapter': '矩阵与初等变换', 'version': '1.0.0', 'providers': provider_status(), 'retention_days': 30, 'queue': 'redis' if os.getenv('REDIS_URL') and not testing else 'local', 'storage': 'postgresql' if database_url else 'sqlite'}
+        return {'ok': True, 'chapter': '线性代数六章核心内容', 'version': '1.0.0', 'providers': provider_status(), 'retention_days': 30, 'queue': 'redis' if os.getenv('REDIS_URL') and not testing else 'local', 'storage': 'postgresql' if database_url else 'sqlite'}
 
     @app.post('/api/auth/guest')
     def guest(body: GuestBody, db=Depends(db_session)):
@@ -316,12 +318,16 @@ def create_app(data_dir=None, testing=False):
         return exam.dashboard(db, user.id)
 
     @app.post('/api/exam/attempts')
-    def exam_begin(user=Depends(current_user), db=Depends(db_session)):
-        return exam.begin_attempt(db, user.id)
+    def exam_begin(body: exam.BeginCommand | None = None, user=Depends(current_user), db=Depends(db_session)):
+        return exam.begin_attempt(db, user.id, body)
 
     @app.put('/api/exam/attempts/{attempt_id}')
     def exam_save(attempt_id: str, body: exam.AnswerCommand, user=Depends(current_user), db=Depends(db_session)):
         return exam.save_attempt(db, user.id, attempt_id, body)
+
+    @app.delete('/api/exam/attempts/{attempt_id}')
+    def exam_cancel(attempt_id: str, body: exam.CancelCommand, user=Depends(current_user), db=Depends(db_session)):
+        return exam.cancel_attempt(db, user.id, attempt_id, body)
 
     @app.post('/api/exam/plan')
     def exam_plan(body: exam.PlanCommand, user=Depends(current_user), db=Depends(db_session)):
@@ -331,10 +337,17 @@ def create_app(data_dir=None, testing=False):
     def exam_acknowledge(body: exam.Acknowledge, user=Depends(current_user), db=Depends(db_session)):
         return exam.acknowledge(db, user.id, body)
 
+    @app.get('/api/course')
+    def course_catalog():
+        return {'chapters': CHAPTERS, 'topics': TOPICS, 'exercise_count': len(list_exercises()), 'diagnostic_question_count': 68}
+
     @app.get('/api/knowledge')
     def knowledge():
         result = []
         for key, value in KNOWLEDGE.items():
+            if key in COURSE_LESSONS:
+                result.append({'id': key, **value, 'course': COURSE_LESSONS[key]})
+                continue
             guide = GUIDES[key]
             public_example = {k: v for k, v in guide['counterexample'].items() if k not in {'matrices', 'checks'}}
             result.append({'id': key, **value, 'lesson': LESSONS[key], 'guide': {**guide, 'counterexample': public_example}, 'extension': public_extension(key)})

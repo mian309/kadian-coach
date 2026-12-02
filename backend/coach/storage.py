@@ -122,6 +122,13 @@ class ExamAttempt(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
 
 
+class ExamPaper(Base):
+    """Immutable question snapshot for scoped papers; v1.8 attempts have no row."""
+    __tablename__ = 'exam_papers'
+    attempt_id: Mapped[str] = mapped_column(ForeignKey('exam_attempts.id', ondelete='CASCADE'), primary_key=True)
+    questions: Mapped[list] = mapped_column(JSON)
+
+
 class StudyPlan(Base):
     __tablename__ = 'study_plans'
     owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)

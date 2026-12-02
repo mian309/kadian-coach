@@ -5,7 +5,7 @@ from coach.knowledge_guides import GUIDES
 from coach.engine import parse_value, equal
 
 
-@pytest.mark.parametrize('key', list(KNOWLEDGE))
+@pytest.mark.parametrize('key', list(GUIDES))
 def test_every_concept_has_conditions_and_valid_related_links(key):
     guide = GUIDES[key]
     assert len(guide['rules']) == 3
@@ -14,7 +14,7 @@ def test_every_concept_has_conditions_and_valid_related_links(key):
     assert all(link['id'] in KNOWLEDGE and link['id'] != key for link in guide['connections'])
 
 
-@pytest.mark.parametrize('key', list(KNOWLEDGE))
+@pytest.mark.parametrize('key', list(GUIDES))
 def test_counterexample_equations_are_correct(key):
     example = GUIDES[key]['counterexample']
     context = {name: sp.Matrix(rows) for name, rows in example['matrices'].items()}

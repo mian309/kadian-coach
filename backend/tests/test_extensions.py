@@ -7,7 +7,7 @@ from coach.curriculum import KNOWLEDGE, get_exercise
 from coach.engine import parse_value, equal
 
 
-@pytest.mark.parametrize('concept', list(KNOWLEDGE))
+@pytest.mark.parametrize('concept', list(EXTENSIONS))
 def test_extension_has_learning_path_and_valid_links(concept):
     content=EXTENSIONS[concept]
     assert len(content['principles'])==2 and len(content['cases'])==2
@@ -23,7 +23,7 @@ def test_extension_has_learning_path_and_valid_links(concept):
     assert all(s['url'].startswith('https://textbooks.math.gatech.edu/ila/') for s in content['sources'])
 
 
-@pytest.mark.parametrize('concept', list(KNOWLEDGE))
+@pytest.mark.parametrize('concept', list(EXTENSIONS))
 def test_authored_examples_have_valid_exact_equations(concept):
     for example in [*EXTENSIONS[concept]['cases'],EXTENSIONS[concept]['repair']]:
         context={name:sp.Matrix(rows) for name,rows in example['verification']['matrices'].items()}
@@ -54,7 +54,9 @@ def test_api_delivers_extension_without_internal_verification_data(tmp_path):
     with TestClient(create_app(tmp_path,testing=True)) as client:
         response=client.get('/api/knowledge')
         assert response.status_code==200
-        for item in response.json():
+        legacy = [item for item in response.json() if item['id'] in EXTENSIONS]
+        assert len(legacy) == 5
+        for item in legacy:
             assert item['extension']==public_extension(item['id'])
             assert 'verification' not in str(item['extension'])
             assert item['lesson'] and item['guide']

@@ -4,7 +4,7 @@ from coach.curriculum import EXERCISES
 from coach.engine import diagnose
 from coach.engine import generate_variant, parse_value
 
-@pytest.mark.parametrize('exercise', EXERCISES, ids=lambda e:e['id'])
+@pytest.mark.parametrize('exercise', [e for e in EXERCISES if e['kind'] != 'course'], ids=lambda e:e['id'])
 def test_every_exercise_accepts_an_independently_computed_result(exercise):
     kind=exercise['kind']
     if kind=='assumption':
@@ -26,7 +26,8 @@ def test_teaching_examples_contain_a_detectable_mistake(exercise):
 
 def test_exercise_ids_are_stable_and_unique():
     ids=[e['id'] for e in EXERCISES]
-    assert len(ids)==len(set(ids))==24
+    assert len(ids)==len(set(ids))==72
+    assert sum(e['kind'] != 'course' for e in EXERCISES) == 24
     assert {'det-01','det-02','product-01','row-01','inverse-01','rank-01'} <= set(ids)
 
 @pytest.mark.parametrize('exercise', [e for e in EXERCISES if e['kind'] in ('product','row')], ids=lambda e:e['id'])

@@ -1,3 +1,5 @@
+import type { CourseLessonData } from './course';
+
 export type User = {
   id: string;
   name: string;
@@ -5,6 +7,7 @@ export type User = {
   guest: boolean;
 };
 export type Exercise = {
+  chapter_id?: string;
   id: string;
   title: string;
   topic: string;
@@ -115,6 +118,9 @@ export type KnowledgeGuide = {
   connections: {id:string;reason:string}[];
 };
 export type Knowledge = {
+  chapter_id?: string;
+  prerequisites?: string[];
+  course?: CourseLessonData;
   extension?: KnowledgeExtension;
   guide?: KnowledgeGuide;
   lesson?: {

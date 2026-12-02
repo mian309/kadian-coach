@@ -127,6 +127,9 @@ def split_steps(text: str) -> list[str]:
 def diagnose(exercise: dict, steps: list[str]) -> dict:
     if not steps or len(steps) > 30 or any(not x.strip() or len(x) > 800 for x in steps):
         raise ValueError('请填写 1–30 个非空步骤，每步不超过 800 字')
+    if exercise['kind'] == 'course':
+        from .course_exercises import diagnose_course
+        return diagnose_course(exercise, steps)
     context = {name: sp.Matrix(rows) for name, rows in exercise['matrices'].items()}
     result = []
     failed = False
@@ -216,6 +219,9 @@ def merge_semantic(diagnosis: dict, semantic: dict) -> dict:
 
 
 def get_hints(concept_id: str, exercise: dict | None = None) -> list[str]:
+    if exercise and exercise['kind'] == 'course':
+        from .course_exercises import get_course_hints
+        return get_course_hints(exercise)
     hints = list(HINTS.get(concept_id, HINTS['determinant']))
     if not exercise:
         return hints
@@ -234,7 +240,10 @@ def get_hints(concept_id: str, exercise: dict | None = None) -> list[str]:
     return hints
 
 
-def check_answer(expected: str, submitted: str) -> bool:
+def check_answer(expected: str | dict, submitted: str) -> bool:
+    if isinstance(expected, dict):
+        from .course_exercises import check_course_answer
+        return check_course_answer(expected, submitted)
     if expected in ('不能', '能'):
         answer = re.sub(r'[\s。.!！]', '', submitted)
         return answer in ({'不能', '不可逆', '不能求逆', '不能求逆矩阵', '不可逆矩阵'} if expected == '不能' else {'能', '可以', '可逆', '能求逆'})
@@ -246,6 +255,9 @@ def check_answer(expected: str, submitted: str) -> bool:
 
 def generate_variant(exercise_id: str, seed: int | None = None) -> dict:
     exercise = get_exercise(exercise_id)
+    if exercise['kind'] == 'course':
+        from .course_exercises import build_variant
+        return build_variant(exercise, seed)
     rng = random.Random(seed)
     kind = exercise['kind']
     template = exercise['matrices'].get('A', [[1, 0], [0, 1]])

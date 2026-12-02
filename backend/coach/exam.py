@@ -8,7 +8,12 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy import select, update, func
 from sqlalchemy.exc import IntegrityError
 
-from .exam_content import CARDS, FORMS, public_questions, grade
+from .exam_content import CARDS as LEGACY_CARDS
+from .course_content import COURSE_CARDS
+from .course_catalog import CHAPTERS, TOPICS, LEGACY_TOPICS, ordered_topics
+from .course_exam import BeginCommand, AnswerCommand, CancelCommand, begin_attempt, save_attempt, cancel_attempt, attempt_json
+
+CARDS = {**LEGACY_CARDS, **COURSE_CARDS}
 from .storage import ExamAttempt, StudyPlan, LearningSession, Variant, now
 
 
@@ -22,25 +27,12 @@ def iso(value):
     return value.isoformat(timespec='seconds') + 'Z' if value else None
 
 
-class Answer(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    choice: int = Field(ge=0, le=3, strict=True)
-    confidence: Literal['sure', 'unsure', 'guess']
-
-
-class AnswerCommand(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    expected_version: int = Field(ge=1)
-    answers: dict[str, Answer] = Field(max_length=10)
-    submit: bool = False
-
-
 class PlanCommand(BaseModel):
     model_config = ConfigDict(extra='forbid')
     expected_version: int = Field(ge=0)
     exam_date: date
     daily_minutes: Literal[20, 30, 45, 60]
-    scope: list[str] = Field(min_length=1, max_length=5)
+    scope: list[str] = Field(min_length=1, max_length=17)
 
     @field_validator('scope')
     @classmethod
@@ -59,49 +51,6 @@ class Acknowledge(BaseModel):
 
 def conflict():
     raise HTTPException(409, '这份记录已在另一处更新，请刷新后再操作。')
-
-
-def attempt_json(row):
-    return {'id': row.id, 'form': row.form, 'version': row.version, 'answers': row.answers,
-            'questions': public_questions(row.form), 'report': row.report,
-            'created_at': iso(row.created_at), 'updated_at': iso(row.updated_at)}
-
-
-def begin_attempt(db, owner):
-    draft = db.scalar(select(ExamAttempt).where(ExamAttempt.owner_id == owner, ExamAttempt.active_key == owner))
-    if draft: return attempt_json(draft)
-    count = db.scalar(select(func.count()).select_from(ExamAttempt).where(ExamAttempt.owner_id == owner))
-    if count >= 50: raise HTTPException(409, '近 30 天的检测已达 50 次，请先复习已有错题。')
-    latest = db.scalar(select(ExamAttempt).where(ExamAttempt.owner_id == owner).order_by(ExamAttempt.created_at.desc()))
-    row = ExamAttempt(owner_id=owner, active_key=owner, form='B' if latest and latest.form == 'A' else 'A')
-    db.add(row)
-    try: db.commit()
-    except IntegrityError:
-        db.rollback()
-        row = db.scalar(select(ExamAttempt).where(ExamAttempt.owner_id == owner, ExamAttempt.active_key == owner))
-        if not row: conflict()
-    return attempt_json(row)
-
-
-def save_attempt(db, owner, attempt_id, body):
-    row = db.scalar(select(ExamAttempt).where(ExamAttempt.id == attempt_id, ExamAttempt.owner_id == owner))
-    if not row: raise HTTPException(404, '检测不存在。')
-    if row.report is not None or row.version != body.expected_version: conflict()
-    answers = {key: value.model_dump() for key, value in body.answers.items()}
-    expected = {q['id'] for q in FORMS[row.form]}
-    if not set(answers) <= expected: raise HTTPException(422, '答案中包含本套检测以外的题目。')
-    if body.submit and set(answers) != expected: raise HTTPException(422, '请完成全部 10 题，并选择每题的把握程度。')
-    values = dict(answers=answers, version=row.version + 1, updated_at=now())
-    if body.submit: values.update(report=grade(row.form, answers), active_key=None)
-    changed = db.execute(update(ExamAttempt).where(ExamAttempt.id == row.id, ExamAttempt.owner_id == owner,
-                            ExamAttempt.version == body.expected_version, ExamAttempt.active_key == owner)
-                         .values(**values).execution_options(synchronize_session=False))
-    if changed.rowcount != 1:
-        db.rollback()
-        conflict()
-    db.commit()
-    db.refresh(row)
-    return attempt_json(row)
 
 
 def schedule(tasks, today, deadline, budget, reserved_today=0):
@@ -142,7 +91,7 @@ def decorate(tasks, plan, sessions, variants):
             task['completed_at'] = plan.acknowledgements.get(task['id'])
             task['evidence'] = '本人确认已读' if kind == 'read' else '本人确认已回忆'
         elif kind == 'check':
-            task['action'] = {'kind': 'check', 'id': ''}
+            task['action'] = {'kind': 'check', 'id': task['id'], 'scope': task.get('scope', list(LEGACY_TOPICS))}
         else:
             exercise = CARDS[concept]['exercise_id']
             # A hint/read event also changes updated_at; it must not turn an old
@@ -179,14 +128,16 @@ def due_tasks(variants):
     return sorted(result, key=lambda task: task['due_at'])
 
 
-def completed_tasks(row, sessions, variants, attempts):
-    tasks = decorate(row.tasks, row, sessions, variants)
+def completed_tasks(row, sessions, variants, attempts, source_tasks=None):
+    tasks = decorate(row.tasks if source_tasks is None else source_tasks, row, sessions, variants)
     for task in tasks:
         if task['kind'] == 'check':
-            completed = sorted((a for a in attempts if a.report and a.created_at >= row.created_at), key=lambda a: a.updated_at)
+            required = set(task.get('scope', LEGACY_TOPICS))
+            completed = sorted((a for a in attempts if a.report and a.created_at >= row.created_at
+                                and required <= {c['id'] for c in a.report['concepts']}), key=lambda a: a.updated_at)
             task['done'] = bool(completed)
             task['completed_at'] = iso(completed[0].updated_at) if completed else None
-            task['evidence'] = '完成章节检测；不等于考试成绩'
+            task['evidence'] = '已完成本项范围的检测；不等于考试成绩'
     return tasks
 
 
@@ -205,6 +156,7 @@ def plan_json(row, sessions, variants, attempts):
     today = local_day().isoformat()
     return {'version': row.version, 'exam_date': row.exam_date, 'daily_minutes': row.daily_minutes,
             'scope': row.scope, 'tasks': tasks, 'created_at': iso(row.created_at), 'updated_at': iso(row.updated_at),
+            'prerequisite_gaps': [{'id': key, 'needs': [p for p in TOPICS[key]['prerequisites'] if p not in row.scope]} for key in row.scope if any(p not in row.scope for p in TOPICS[key]['prerequisites'])],
             'expired': row.exam_date < today,
             'overdue': sum(not t['done'] and bool(t.get('date')) and t['date'] < today for t in tasks),
             'deferred': sum(not t['done'] and not t.get('date') for t in tasks)}
@@ -226,9 +178,9 @@ def dashboard(db, owner):
     public_plan = plan_json(plan, sessions, variants, attempts)
     spent = sum(t['minutes'] for t in public_plan['tasks'] if t['done'] and completion_day(t['completed_at']) == local_day().isoformat()) if public_plan else 0
     spent += retest_minutes(variants, plan.scope if plan else list(CARDS))
-    return {'today': local_day().isoformat(), 'cards': deepcopy(CARDS), 'plan': public_plan, 'spent_today': spent,
-            'draft': attempt_json(next(a for a in attempts if a.active_key)) if any(a.active_key for a in attempts) else None,
-            'latest': attempt_json(latest_report) if latest_report else None,
+    return {'today': local_day().isoformat(), 'cards': deepcopy(CARDS), 'plan': public_plan, 'spent_today': spent, 'chapters': CHAPTERS, 'topics': TOPICS,
+            'draft': attempt_json(next(a for a in attempts if a.active_key), db) if any(a.active_key for a in attempts) else None,
+            'latest': attempt_json(latest_report, db) if latest_report else None,
             'history': [{'id': a.id, 'form': a.form, 'correct': a.report['correct'], 'total': a.report['total'], 'updated_at': iso(a.updated_at)} for a in attempts if a.report][:6],
             'evidence': evidence, 'due': due_tasks(variants)}
 
@@ -239,8 +191,11 @@ def save_plan(db, owner, body):
     today = local_day()
     if body.exam_date < today or body.exam_date > today + timedelta(days=30):
         raise HTTPException(422, '考试日期需在今天至未来 30 天之间。')
-    latest = db.scalar(select(ExamAttempt).where(ExamAttempt.owner_id == owner, ExamAttempt.active_key.is_(None)).order_by(ExamAttempt.updated_at.desc()))
-    priorities = {c['id']: c for c in latest.report['concepts']} if latest and latest.report else {}
+    reports = db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner, ExamAttempt.active_key.is_(None)).order_by(ExamAttempt.updated_at.desc()))
+    priorities = {}
+    for report in reports:
+        if report.report:
+            for concept in report.report['concepts']: priorities.setdefault(concept['id'], concept)
     sessions, variants = records_for(db, owner)
     # Prefer an unresolved recent written attempt when the short quiz is inconclusive.
     from .curriculum import get_exercise
@@ -248,7 +203,7 @@ def save_plan(db, owner, body):
     for s in sessions: recent.setdefault(get_exercise(s.exercise_id)['concept_id'], s)
     def score(key):
         return priorities.get(key, {}).get('priority', 0) + (3 if key in recent and recent[key].diagnosis['status'] != 'verified' else 0)
-    scope = sorted(body.scope, key=lambda key: -score(key))
+    scope = ordered_topics(body.scope, {key: score(key) for key in body.scope})
     tasks = []
     for key in scope:
         card = CARDS[key]
@@ -256,15 +211,21 @@ def save_plan(db, owner, body):
         if key in recent and recent[key].diagnosis['status'] != 'verified': reason = '最近一次推导还需修正；先核对条件，再用一道基础题检验。'
         for kind, minutes, title in [('read', 5, '梳理条件'), ('exercise', 10, '写出推导'), ('independent', 8, '换题独立做'), ('recall', 4, '合上资料回忆')]:
             tasks.append({'id': f'{kind}:{key}', 'kind': kind, 'concept_id': key, 'title': card['title'] + ' · ' + title, 'minutes': minutes, 'reason': reason})
-    tasks.append({'id': 'check:chapter', 'kind': 'check', 'title': '章节混合检测', 'minutes': 10, 'reason': '交叉检查五个专题；含未勾选专题，结果按专题分别展示。'})
+    if set(scope) == set(LEGACY_TOPICS):
+        tasks.append({'id': 'check:chapter', 'kind': 'check', 'title': '基础专题混合检测', 'scope': list(LEGACY_TOPICS), 'minutes': 10, 'reason': '交叉检查已选的五个基础专题，结果按专题分别展示。'})
+    else:
+        for chapter in CHAPTERS:
+            covered = [key for key in scope if TOPICS[key]['chapter_id'] == chapter['id']]
+            if covered:
+                tasks.append({'id': 'check:' + chapter['id'], 'kind': 'check', 'title': chapter['title'] + ' · 章节检测',
+                              'scope': covered, 'minutes': len(covered) * 2,
+                              'reason': f'检测本章已选 {len(covered)} 个专题，共 {len(covered) * 2} 题；其他章节另行检查。'})
     if row:
         previous = {task['id']: task for task in row.tasks}
         for task in tasks:
             if task['id'] in previous: task['date'] = previous[task['id']].get('date')
-        decorated = decorate(tasks, row, sessions, variants)
         attempts = list(db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner)))
-        check = next(t for t in completed_tasks(row, sessions, variants, attempts) if t['kind'] == 'check')
-        next(t for t in decorated if t['kind'] == 'check').update(done=check['done'], completed_at=check['completed_at'])
+        decorated = completed_tasks(row, sessions, variants, attempts, tasks)
         for task in decorated:
             if task.get('done') and task.get('completed_at'): task['date'] = completion_day(task['completed_at'])
     else: decorated = tasks
@@ -311,4 +272,4 @@ def export_exam(db, owner):
     return {'plan': None if plan is None else {'exam_date': plan.exam_date, 'daily_minutes': plan.daily_minutes,
             'scope': plan.scope, 'tasks': plan.tasks, 'acknowledgements': plan.acknowledgements,
             'version': plan.version, 'created_at': iso(plan.created_at), 'updated_at': iso(plan.updated_at)},
-            'attempts': [attempt_json(a) for a in db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner))]}
+            'attempts': [attempt_json(a, db) for a in db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner))]}

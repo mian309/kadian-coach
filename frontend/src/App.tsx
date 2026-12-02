@@ -75,6 +75,7 @@ import { ExerciseLibrary, KnowledgeStudio, LearningRoutes } from "./LearningLibr
 import { ReviewDesk, NextSteps } from "./ReviewDesk";
 import { ExamCenter, ExamEntry } from "./ExamCenter";
 import type { ExamAction } from "./exam";
+import { CHAPTERS } from "./course";
 
 type Page = "exam" | "review" | "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
 const NAV = [
@@ -743,7 +744,7 @@ export default function App() {
                     </div>
                     <span className="chapter-pill">
                       <BookOpen size={15} />
-                      矩阵与初等变换
+                      线性代数 · 六章核心专题
                     </span>
                   </div>
                   <section className="hero">
@@ -848,26 +849,24 @@ export default function App() {
                       <div className="section-heading">
                         <div>
                           <h2>从这里开始</h2>
-                          <p>一个章节，五个关键知识点</p>
+                          <p>六个章节，17 个核心知识点</p>
                         </div>
                         <span className="muted-label">{exercises.length} 道引导练习</span>
                       </div>
                       <div className="topic-list">
-                        {exercises
-                          .filter((e, index, list) => list.findIndex(x => x.concept_id === e.concept_id) === index)
-                          .map((problem, index) => (
+                        {CHAPTERS.map((chapter, index) => (
                             <button
                               className="topic-row"
-                              key={problem.id}
-                              onClick={() => start(problem.id)}
+                              key={chapter.id}
+                              onClick={() => openLesson(knowledge.find(k => k.chapter_id === chapter.id)?.id || 'determinant')}
                             >
                               <span className="topic-number">0{index + 1}</span>
                               <div>
-                                <strong>{problem.topic}</strong>
-                                <small>{problem.title}</small>
+                                <strong>{chapter.title}</strong>
+                                <small>{chapter.summary}</small>
                               </div>
                               <span className="topic-duration">
-                                约 {problem.minutes} 分钟
+                                {exercises.filter(e => e.chapter_id === chapter.id).length} 道练习
                               </span>
                               <ArrowRight size={17} />
                             </button>
@@ -975,11 +974,7 @@ export default function App() {
                         disabled={!!busy || !!session}
                         onChange={(e) => resetWork(e.target.value)}
                       >
-                        {exercises.map((e) => (
-                          <option value={e.id} key={e.id}>
-                            {e.title}
-                          </option>
-                        ))}
+                        {CHAPTERS.map(chapter => <optgroup key={chapter.id} label={chapter.title}>{exercises.filter(e => e.chapter_id === chapter.id).map(e => <option value={e.id} key={e.id}>{e.title}</option>)}</optgroup>)}
                       </select>
                       <p>{exercise.prompt}</p>
                     </div>
@@ -2005,7 +2000,7 @@ export default function App() {
             <span>
               卡点教练 <span className="footer-dot">·</span> 把思路，走通。
             </span>
-            <span>矩阵与初等变换 · 学习辅助原型</span>
+            <span>线性代数六章 · 学习辅助原型</span>
           </footer>
         </main>
       </div>

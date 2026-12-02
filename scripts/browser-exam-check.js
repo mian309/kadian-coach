@@ -14,13 +14,17 @@ async(page,base='http://127.0.0.1:8769')=>{
   await page.getByRole('button',{name:'进入期末复习',exact:true}).click();
   await page.getByRole('heading',{name:'把复习，安排到每一步。'}).waitFor();
   await page.getByRole('button',{name:'制定我的复习计划',exact:true}).click();
+  const legacy=['determinant','matrix-product','row-operation','invertibility','rank'];
+  const initial=await request('/exam');
+  await page.locator('.exam-plan-editor').getByRole('button',{name:'清空选择',exact:true}).click();
+  for(const id of legacy)await page.locator('.exam-plan-editor').getByLabel(initial.topics[id].title,{exact:true}).check();
   await page.getByRole('button',{name:'生成我的复习计划',exact:true}).click();
   await page.getByRole('heading',{name:'今天，从这里开始'}).waitFor();
   let state=await request('/exam');if(state.plan.tasks.length!==21)throw new Error('Expected 21 tasks');
-  await page.screenshot({path:'output/playwright/v1.8-exam-desktop.png',animations:'disabled'});
+  await page.screenshot({path:'output/playwright/v1.9-exam-desktop.png',animations:'disabled'});
   await page.getByRole('button',{name:'考前速记',exact:true}).click();
   let recalls=0;
-  for(const [id,card] of Object.entries(state.cards)){
+  for(const [id,card] of Object.entries(state.cards).filter(([id])=>legacy.includes(id))){
    await page.locator('.exam-card-picker').getByRole('button',{name:card.title,exact:true}).click();
    if(await page.locator('.exam-recall details').count()!==3)throw new Error('Missing recall material '+id);
    for(let j=0;j<3;j++){await page.locator('.exam-recall summary').nth(j).click();recalls++;}
@@ -32,6 +36,8 @@ async(page,base='http://127.0.0.1:8769')=>{
   await page.getByRole('button',{name:'撤销：补条件',exact:true}).waitFor();
   state=await request('/exam');if(state.evidence.rank.independent!==0)throw new Error('Reading inflated evidence');
   await page.getByRole('button',{name:'章节摸底',exact:true}).click();
+  await page.locator('.course-check-scope').getByRole('button',{name:'清空选择',exact:true}).click();
+  for(const id of legacy)await page.locator('.course-check-scope').getByLabel(initial.topics[id].title,{exact:true}).check();
   await page.getByRole('button',{name:'开始章节摸底',exact:true}).click();
   await page.locator('.exam-question').waitFor();
   // Deliberately mix confidence and correctness; browser checks must not fetch hidden keys.
@@ -47,7 +53,7 @@ async(page,base='http://127.0.0.1:8769')=>{
     await page.getByText('第 2 / 10 题',{exact:false}).waitFor();
    }
    if(i<9)await page.getByText(`第 ${i+2} / 10 题`,{exact:false}).waitFor();
-   if(i===3){await page.setViewportSize({width:390,height:844});await page.screenshot({path:'output/playwright/v1.8-quiz-mobile.png',animations:'disabled'});await page.setViewportSize({width:1440,height:1050});}
+   if(i===3){await page.setViewportSize({width:390,height:844});await page.screenshot({path:'output/playwright/v1.9-quiz-mobile.png',animations:'disabled'});await page.setViewportSize({width:1440,height:1050});}
   }
   await page.locator('.exam-report-score').waitFor();
   state=await request('/exam');
@@ -101,7 +107,7 @@ async(page,base='http://127.0.0.1:8769')=>{
   await page.getByText('考前时间不足，',{exact:false}).waitFor();
   state=await request('/exam');if(state.plan.deferred<1)throw new Error('Missing budget warning');
   await page.setViewportSize({width:390,height:844});await page.evaluate(()=>scrollTo(0,0));
-  await page.screenshot({path:'output/playwright/v1.8-exam-mobile.png',animations:'disabled'});
+  await page.screenshot({path:'output/playwright/v1.9-exam-mobile.png',animations:'disabled'});
   if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Today overflow');
   const exported=await request('/export');if(!exported.exam_review.plan||exported.exam_review.attempts.length!==1)throw new Error('Export missing exam data');
   if(errors.length)throw new Error(JSON.stringify(errors));

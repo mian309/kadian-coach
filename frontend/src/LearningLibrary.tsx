@@ -9,6 +9,8 @@ import { TransferLesson } from './TransferLesson';
 import { filterKnowledge } from './knowledge';
 import { LearningWorkshop, WorkshopNav } from './LearningWorkshop';
 import type { WorkshopMode } from './LearningWorkshop';
+import { ChapterPicker, CourseMap, CourseLesson } from './CourseLesson';
+import { chapterOf } from './course';
 
 const lessons: Record<string, {intro:string; points:string[]; mistake:string; question:string; options:string[]; correct:number; explanation:string}> = {
   determinant: {intro:'把一个方阵变成一个数，先从最小的二阶情形开始。',points:['先找主对角线：左上角与右下角相乘。再找副对角线：右上角与左下角相乘。','两个乘积之间做减法。副对角线乘积如果为负数，减去它就相当于加上其绝对值。','对方阵，行列式为零意味着不可逆。二阶公式不能直接套在三阶矩阵上。'],mistake:'把 ad − bc 写成 ad + bc，或把对角线相乘写成相加。',question:'二阶方阵两行完全相同，它的行列式是多少？',options:['一定为 0','一定为 1','等于第一行元素之和'],correct:0,explanation:'两行相同时，ad 和 bc 两个乘积相等，相减后为 0。'},
@@ -22,15 +24,18 @@ export function ExerciseLibrary({exercises, knowledge, records, onStart}:{exerci
   const [query,setQuery]=useState('');
   const [topic,setTopic]=useState('all');
   const [level,setLevel]=useState('all');
+  const [chapter,setChapter]=useState('all');
   const completed=new Set(latestAttempts(records).filter(r=>r.diagnosis.status==='verified').map(r=>r.exercise_id));
-  const filtered=exercises.filter(e=>(topic==='all'||e.concept_id===topic)&&(level==='all'||e.difficulty===level)&&(`${e.title} ${e.topic} ${e.prompt}`).includes(query.trim()));
+  const inChapter=exercises.filter(e=>chapter==='all'||chapterOf(e.concept_id,e.chapter_id)===chapter);
+  const filtered=inChapter.filter(e=>(topic==='all'||e.concept_id===topic)&&(level==='all'||e.difficulty===level)&&(`${e.title} ${e.topic} ${e.prompt}`).includes(query.trim()));
   return <div className="learning-library">
-    <div className="page-heading"><div><span className="eyebrow">矩阵与初等变换</span><h1>挑一个问题，把它想明白。</h1><p>从一个概念到一次独立完成，每道题都可以成为起点。</p></div><div className="library-count"><strong>{exercises.length}</strong><span>道分步练习</span></div></div>
+    <div className="page-heading"><div><span className="eyebrow">线性代数 · 六章核心内容</span><h1>挑一个问题，把它想明白。</h1><p>从方程组到特征值、二次型，把每章的概念练成自己会做的题。</p></div><div className="library-count"><strong>{exercises.length}</strong><span>道分步练习</span></div></div>
+    <ChapterPicker value={chapter} onChange={id=>{setChapter(id);setTopic('all');}} label="筛选练习章节"/>
     <div className="library-toolbar"><label className="search-field"><Search size={19}/><input aria-label="搜索练习" placeholder="搜索题目、知识点或关键词" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="level-field"><SlidersHorizontal size={17}/><select aria-label="筛选难度" value={level} onChange={e=>setLevel(e.target.value)}><option value="all">全部难度</option>{[...new Set(exercises.map(e=>e.difficulty))].map(l=><option key={l}>{l}</option>)}</select></label></div>
-    <div className="topic-filters" aria-label="按知识点筛选"><button aria-pressed={topic==='all'} onClick={()=>setTopic('all')}>全部练习 <span>{exercises.length}</span></button>{knowledge.map(k=><button key={k.id} aria-pressed={topic===k.id} onClick={()=>setTopic(k.id)}>{exercises.find(e=>e.concept_id===k.id)?.topic}<span>{exercises.filter(e=>e.concept_id===k.id).length}</span></button>)}</div>
+    <div className="topic-filters" aria-label="按知识点筛选"><button aria-pressed={topic==='all'} onClick={()=>setTopic('all')}>本范围全部 <span>{inChapter.length}</span></button>{knowledge.filter(k=>chapter==='all'||chapterOf(k.id,k.chapter_id)===chapter).map(k=><button key={k.id} aria-pressed={topic===k.id} onClick={()=>setTopic(k.id)}>{exercises.find(e=>e.concept_id===k.id)?.topic}<span>{exercises.filter(e=>e.concept_id===k.id).length}</span></button>)}</div>
     <div className="library-results" role="status">找到 {filtered.length} 道练习<span>已完成核验 {completed.size} / {exercises.length} · 不等同于独立掌握</span></div>
     <div className="exercise-catalog">{filtered.map(e=><article className="exercise-tile" key={e.id}><div className="exercise-meta"><span>{e.topic}</span><span className={'level-tag '+e.difficulty}>{e.difficulty}</span></div><h2>{e.title}</h2><div className="exercise-equation"><MathBlock value={e.latex}/></div><p>{e.prompt}</p><footer><span><Clock3 size={15}/>{e.minutes} 分钟{completed.has(e.id)&&<CheckCircle2 size={17} aria-label="已完成核验"/>}</span><button className="text-button" onClick={()=>onStart(e.id)}>开始推导 <ArrowRight size={16}/></button></footer></article>)}</div>
-    {!filtered.length&&<div className="library-empty"><Search size={30}/><h2>没有找到匹配的练习</h2><p>试试“负数”“矩阵乘法”，或清除当前筛选。</p><button className="button secondary" onClick={()=>{setQuery('');setTopic('all');setLevel('all')}}>清除筛选</button></div>}
+    {!filtered.length&&<div className="library-empty"><Search size={30}/><h2>没有找到匹配的练习</h2><p>试试“负数”“矩阵乘法”，或清除当前筛选。</p><button className="button secondary" onClick={()=>{setQuery('');setTopic('all');setLevel('all');setChapter('all')}}>清除筛选</button></div>}
   </div>;
 }
 
@@ -45,6 +50,7 @@ function Lesson({card,onPractice,exercises,onStart,knowledge,onSelect}:{card:Kno
   const [choice,setChoice]=useState<number|null>(null);
   const [mode,setMode]=useState<'concept'|'practice'|'transfer'>('concept');
   const lesson=lessons[card.id];
+  if(card.course)return <CourseLesson card={card} knowledge={knowledge} exercises={exercises} onSelect={onSelect} onStart={onStart}/>;
   if(!lesson)return null;
   return <div className="lesson-detail">
     <div className="lesson-intro"><span className="lesson-kicker">概念 {card.section} · 自编教学资料</span><h2>{card.title}</h2><p>{lesson.intro}</p><MathBlock value={card.formula}/></div>
@@ -64,20 +70,23 @@ export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConc
   const [selected,setSelected]=useState(initialConcept);
   const [workshop,setWorkshop]=useState<WorkshopMode>('concept');
   const [query,setQuery]=useState('');
+  const [chapter,setChapter]=useState('all');
   const topics=Object.fromEntries(exercises.map(exercise=>[exercise.concept_id,exercise.topic]));
-  const filtered=filterKnowledge(knowledge,query,topics);
+  const filtered=filterKnowledge(knowledge,query,topics).filter(k=>chapter==='all'||chapterOf(k.id,k.chapter_id)===chapter);
   const card=filtered.find(k=>k.id===selected)||filtered[0];
-  const selectLesson=(id:string)=>{setWorkshop('concept');setSelected(id);setQuery('');requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));};
-  return <div className="knowledge-studio">
+  const selectLesson=(id:string)=>{setWorkshop('concept');setSelected(id);setQuery('');setChapter('all');requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));};
+  return <div className="knowledge-studio course-knowledge">
     {onReturn&&<button className="button secondary" onClick={onReturn}>{returnLabel}<ArrowRight size={16}/></button>}
     <div className="page-heading"><div><span className="eyebrow">先理解，再推导</span><h1>公式背后，也有清楚的道理。</h1><p>从适用条件与反例，学到完整推导、错解辨析和分层自测。</p></div><BookOpen size={34}/></div>
     <WorkshopNav mode={workshop} onMode={setWorkshop}/>
     <LearningWorkshop mode={workshop} onMode={setWorkshop} onConcept={selectLesson}/>
     <div hidden={workshop!=='concept'}>
-    <ChapterPath knowledge={knowledge} exercises={exercises} records={records} onSelect={selectLesson}/>
+    <CourseMap knowledge={knowledge} exercises={exercises} onSelect={selectLesson}/>
+    <details className="course-legacy-path"><summary>基础五专题的进阶路线</summary><ChapterPath knowledge={knowledge.filter(k=>!k.course)} exercises={exercises} records={records} onSelect={selectLesson}/></details>
+    <ChapterPicker value={chapter} onChange={setChapter} label="筛选知识章节"/>
     <div className="knowledge-search"><label className="search-field"><Search size={18}/><input aria-label="搜索知识内容" placeholder="搜索概念、条件或疑问，如：方阵、主元、面积" value={query} onChange={e=>setQuery(e.target.value)}/></label><span role="status">找到 {filtered.length} / {knowledge.length} 个知识点</span>{query&&<button className="text-button" onClick={()=>setQuery('')}>清除知识搜索</button>}</div>
-    <div className="studio-layout"><nav className="lesson-nav" aria-label="选择知识讲解">{filtered.map(k=><button key={k.id} aria-current={card?.id===k.id?'page':undefined} onClick={()=>selectLesson(k.id)}><span>{k.section}</span><strong>{topics[k.id]}</strong><ArrowRight size={15}/></button>)}</nav>
-      {card?<Lesson key={card.id} card={card} knowledge={knowledge} onSelect={selectLesson} exercises={exercises} onStart={onStart} onPractice={()=>{const e=exercises.find(e=>e.concept_id===card.id);if(e)onStart(e.id)}}/>:<div className="library-empty knowledge-empty"><Search size={30}/><h2>没有找到对应知识点</h2><p>试试“阶梯形”“可逆”或“乘法顺序”。多个关键词用空格隔开。</p><button className="button secondary" onClick={()=>setQuery('')}>查看全部知识点</button></div>}
+    <div className="studio-layout"><nav className="lesson-nav" aria-label="选择知识讲解">{filtered.map(k=><button key={k.id} aria-current={card?.id===k.id?'page':undefined} onClick={()=>setSelected(k.id)}><span>{k.section}</span><strong>{topics[k.id]}</strong><ArrowRight size={15}/></button>)}</nav>
+      {card?<Lesson key={card.id} card={card} knowledge={knowledge} onSelect={selectLesson} exercises={exercises} onStart={onStart} onPractice={()=>{const e=exercises.find(e=>e.concept_id===card.id);if(e)onStart(e.id)}}/>:<div className="library-empty knowledge-empty"><Search size={30}/><h2>没有找到对应知识点</h2><p>试试“阶梯形”“可逆”或“乘法顺序”。多个关键词用空格隔开。</p><button className="button secondary" onClick={()=>{setQuery('');setChapter('all');}}>查看全部知识点</button></div>}
     </div></div>
   </div>;
 }

@@ -261,6 +261,23 @@ EXERCISES.extend([{'id': 'det-03',
   'input_help': '用 rank(A) = 数值 填写结论。'}])
 
 
+from .course_catalog import TOPICS
+from .course_content import COURSE_LESSONS
+from .course_exercises import COURSE_EXERCISES, public_exercise
+
+for concept_id, lesson in COURSE_LESSONS.items():
+    meta = TOPICS[concept_id]
+    KNOWLEDGE[concept_id] = {'id': concept_id, 'title': meta['title'], 'section': meta['section'],
+        'chapter_id': meta['chapter_id'], 'prerequisites': meta['prerequisites'],
+        'keywords': lesson['keywords'], 'formula': lesson['formula'], 'body': lesson['intro'],
+        'source': '项目自编课程讲解', 'related': meta['prerequisites']}
+EXERCISES.extend(COURSE_EXERCISES)
+for concept_id, card in KNOWLEDGE.items():
+    card.update(chapter_id=TOPICS[concept_id]['chapter_id'], prerequisites=TOPICS[concept_id]['prerequisites'])
+for exercise in EXERCISES:
+    exercise['chapter_id'] = TOPICS[exercise['concept_id']]['chapter_id']
+
+
 def get_exercise(exercise_id: str) -> dict:
     for exercise in EXERCISES:
         if exercise['id'] == exercise_id:
@@ -269,4 +286,4 @@ def get_exercise(exercise_id: str) -> dict:
 
 
 def list_exercises() -> list[dict]:
-    return [deepcopy(x) for x in EXERCISES]
+    return [public_exercise(x) if x['kind'] == 'course' else deepcopy(x) for x in EXERCISES]
