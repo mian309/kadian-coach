@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.kadian.coach" android:versionCode="1" android:versionName="1.0.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.kadian.coach" android:versionCode="2" android:versionName="1.1.0">
     <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
     <uses-permission android:name="android.permission.INTERNET"/>
     <queries><intent><action android:name="android.media.action.IMAGE_CAPTURE"/></intent></queries>
-    <application android:allowBackup="false" android:usesCleartextTraffic="true" android:label="卡点教练" android:icon="@drawable/app_icon" android:theme="@style/AppTheme" android:supportsRtl="true">
+    <application android:allowBackup="false" android:usesCleartextTraffic="true" android:label="鍗＄偣鏁欑粌" android:icon="@drawable/app_icon" android:theme="@style/AppTheme" android:supportsRtl="true">
         <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="orientation|screenSize|keyboardHidden">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>

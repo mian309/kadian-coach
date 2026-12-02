@@ -69,9 +69,13 @@ import {
 } from "./api";
 import { MathBlock, Modal, Handwriting, CropImage } from "./components";
 
-type Page = "overview" | "workspace" | "practice" | "history" | "materials";
+import { ExerciseLibrary, KnowledgeStudio, LearningRoutes } from "./LearningLibrary";
+
+type Page = "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
 const NAV = [
   { id: "overview", title: "学习概览", icon: LayoutDashboard },
+  { id: "library", title: "练习题库", icon: BookOpen },
+  { id: "learn", title: "知识实验室", icon: GraduationCap },
   { id: "workspace", title: "卡点诊断", icon: Focus },
   { id: "practice", title: "独立练习", icon: Target },
   { id: "history", title: "学习记录", icon: History },
@@ -682,6 +686,8 @@ export default function App() {
             </div>
           ) : (
             <>
+              {page === "library" && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
+              {page === "learn" && <KnowledgeStudio knowledge={knowledge} exercises={exercises} onStart={start}/>}
               {page === "overview" && (
                 <div className="overview page-enter">
                   <div className="page-heading">
@@ -758,6 +764,7 @@ export default function App() {
                       </div>
                     </div>
                   </section>
+                  <LearningRoutes count={exercises.length} onLibrary={()=>navigate("library")} onLearn={()=>navigate("learn")}/>
                   <section className="stat-grid" aria-label="真实学习统计">
                     {[
                       {
@@ -804,11 +811,11 @@ export default function App() {
                           <h2>从这里开始</h2>
                           <p>一个章节，五个关键知识点</p>
                         </div>
-                        <span className="muted-label">6 道引导练习</span>
+                        <span className="muted-label">{exercises.length} 道引导练习</span>
                       </div>
                       <div className="topic-list">
                         {exercises
-                          .filter((e) => e.id !== "det-02")
+                          .filter((e, index, list) => list.findIndex(x => x.concept_id === e.concept_id) === index)
                           .map((problem, index) => (
                             <button
                               className="topic-row"

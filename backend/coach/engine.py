@@ -233,7 +233,8 @@ def generate_variant(exercise_id: str, seed: int | None = None) -> dict:
     exercise = get_exercise(exercise_id)
     rng = random.Random(seed)
     kind = exercise['kind']
-    matrix = sp.Matrix([[rng.randint(1, 6), rng.randint(-3, 5)], [rng.randint(1, 5), rng.randint(1, 6)]])
+    template = exercise['matrices'].get('A', [[1, 0], [0, 1]])
+    matrix = sp.Matrix(len(template), len(template[0]), lambda i, j: rng.randint(1, 6) if i == j else rng.randint(-3, 5))
     if kind == 'assumption':
         if rng.choice([True, False]):
             a, b = rng.randint(1, 5), rng.randint(1, 5)
@@ -246,7 +247,7 @@ def generate_variant(exercise_id: str, seed: int | None = None) -> dict:
         answer = '能' if matrix.det() != 0 else '不能'
         latex = 'A=' + sp.latex(matrix)
     elif kind == 'product':
-        other = sp.Matrix([[rng.randint(1, 4), rng.randint(1, 4)], [rng.randint(0, 4), rng.randint(1, 4)]])
+        other = sp.Matrix(matrix.cols, len(exercise['matrices']['B'][0]), lambda i, j: rng.randint(0, 4))
         prompt, answer = '独立计算 AB。结果用 [[第一行],[第二行]] 填写。', str((matrix*other).tolist())
         latex = 'A=' + sp.latex(matrix) + r',\quad B=' + sp.latex(other)
     elif kind == 'row':
