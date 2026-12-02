@@ -27,16 +27,16 @@ async(page,base='http://127.0.0.1:8769')=>{
  await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();await page.mouse.move(svg.x+svg.width*(275/450),svg.y+svg.height*(125/450),{steps:8});await page.mouse.up();
  if(await page.getByRole('spinbutton',{name:'几何矩阵第 1 行第 2 列',exact:true}).inputValue()!=='1'||await page.getByRole('spinbutton',{name:'几何矩阵第 2 行第 2 列',exact:true}).inputValue()!=='2')throw new Error('Pointer geometry failed');
  await page.getByRole('button',{name:'直接观察结果',exact:true}).click();
- await page.locator('.geometry-workspace').screenshot({path:'output/playwright/v1.5-geometry.png',animations:'disabled'});
+ await page.locator('.geometry-workspace').screenshot({path:'output/playwright/v1.6-geometry.png',animations:'disabled'});
  await page.getByRole('button',{name:'BA：先 A 后 B',exact:true}).click();
  await page.getByRole('button',{name:'前进一步',exact:true}).click();await page.getByRole('button',{name:'前进一步',exact:true}).click();
  if(!(await page.locator('.composition-lab annotation').allTextContents()).some(text=>text.includes('(-2,1)')))throw new Error('Composition order failed');
  await page.setViewportSize({width:390,height:844});await page.locator('.geometry-canvas').scrollIntoViewIfNeeded();
- await page.screenshot({path:'output/playwright/v1.5-geometry-mobile.png',animations:'disabled'});
+ await page.screenshot({path:'output/playwright/v1.6-geometry-mobile.png',animations:'disabled'});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Geometry mobile overflow');
  await page.setViewportSize({width:1440,height:1050});await nav.nth(3).click();
  await page.locator('.elimination-stage').waitFor();
- const response=()=>page.waitForResponse(r=>r.url().endsWith('/api/elimination')&&r.request().method()==='POST');
+ const response=()=>page.waitForResponse(r=>r.url().endsWith('/api/elimination/progress')&&r.request().method()==='POST');
  const act=async(name)=>{const pending=response();await page.getByRole('button',{name,exact:true}).click();const r=await pending;if(!r.ok())throw new Error('Elimination API '+r.status());return r.json();};
  const setOp=async(kind,target,source,factor)=>{
    await page.getByRole('combobox',{name:'行变换操作',exact:true}).selectOption(kind);
@@ -45,7 +45,7 @@ async(page,base='http://127.0.0.1:8769')=>{
    if(kind!=='swap')await page.getByRole('textbox',{name:'行变换倍数',exact:true}).fill(factor);
  };
  const fillRow=async(values)=>{for(let i=0;i<values.length;i++)await page.getByRole('textbox',{name:`目标行结果第 ${i+1} 列`,exact:true}).fill(values[i]);};
- const selectTask=async(id)=>{const pending=response();await page.getByRole('combobox',{name:'选择消元题目',exact:true}).selectOption(id);const data=await(await pending).json();await page.locator('.elimination-stage').waitFor();return data;};
+ const selectTask=async(id)=>{const pending=page.waitForResponse(r=>r.url().includes('/api/elimination/progress/'+id+'?'));await page.getByRole('combobox',{name:'选择消元题目',exact:true}).selectOption(id);const data=await(await pending).json();await page.locator('.elimination-stage').waitFor();return data;};
  await setOp('add',1,0,'-2');await fillRow(['0','1','3']);let state=await act('核验并执行');
  if(state.accepted||state.history.length||state.error_kind!=='arithmetic')throw new Error('Wrong row advanced');
  await fillRow(['0','1','2']);state=await act('核验并执行');if(!state.accepted)throw new Error('Correct row rejected');
@@ -61,20 +61,20 @@ async(page,base='http://127.0.0.1:8769')=>{
  if(state.summary.classification!=='none')throw new Error('Inconsistent solution failed');
  state=await selectTask('swap');
  for(let i=0;i<15&&!state.summary.is_reduced;i++){
-   await page.getByRole('button',{name:'需要一点提示',exact:true}).click();
+   state=await act('需要一点提示');
    await page.getByRole('button',{name:'填入操作，结果由我算',exact:true}).click();
    state=await act(state.next_hint.operation.kind==='swap'?'执行换行':'演示本步（不算自主完成）');
  }
  if(state.summary.solution.join(',')!=='1,1,2')throw new Error('Swap task failed');
  await page.setViewportSize({width:390,height:844});await page.locator('.elimination-conclusion').scrollIntoViewIfNeeded();
- await page.screenshot({path:'output/playwright/v1.5-elimination-mobile.png',animations:'disabled'});
+ await page.screenshot({path:'output/playwright/v1.6-elimination-mobile.png',animations:'disabled'});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Elimination mobile overflow');
- await page.setViewportSize({width:1440,height:1050});await selectTask('unique');await setOp('add',1,0,'-2');await fillRow(['0','1','2']);
+ await page.setViewportSize({width:1440,height:1050});await selectTask('unique');await act('从原题重来');await setOp('add',1,0,'-2');await fillRow(['0','1','2']);
  let release,seen;const hold=new Promise(resolve=>release=resolve),captured=new Promise(resolve=>seen=resolve);
  const handler=async route=>{const body=route.request().postDataJSON();if(body.task_id==='unique'&&body.operation){seen();await hold;}await route.continue();};
- await page.route('**/api/elimination',handler);
- const late=page.waitForResponse(r=>r.url().endsWith('/api/elimination')&&r.request().postDataJSON()?.task_id==='unique'&&r.request().postDataJSON()?.operation);await page.getByRole('button',{name:'核验并执行',exact:true}).click();await captured;
- const current=await selectTask('none');release();await late;await page.unroute('**/api/elimination',handler);
+ await page.route('**/api/elimination/progress',handler);
+ const late=page.waitForResponse(r=>r.url().endsWith('/api/elimination/progress')&&r.request().postDataJSON()?.task_id==='unique'&&r.request().postDataJSON()?.operation);await page.getByRole('button',{name:'核验并执行',exact:true}).click();await captured;
+ const current=await selectTask('none');await act('从原题重来');release();await late;await page.unroute('**/api/elimination/progress',handler);
  if(current.task_id!=='none'||await page.getByRole('combobox',{name:'选择消元题目',exact:true}).inputValue()!=='none')throw new Error('Late operation overwrote task');
  await page.waitForFunction(()=>document.querySelector('.elimination-stage .katex annotation')?.textContent.includes('5'));
  if(await page.locator('.elimination-history button').count()!==1)throw new Error('Late history leaked');

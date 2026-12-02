@@ -26,9 +26,10 @@ from .curriculum import KNOWLEDGE, get_exercise, list_exercises
 from .engine import get_hints, generate_variant, check_answer
 from .lessons import LESSONS
 from .knowledge_guides import GUIDES
-from .elimination import TASKS, EliminationBody, evaluate as evaluate_elimination
+from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
+from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
 from .providers import assess, provider_status, run_ocr_job
-from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document
+from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress
 
 ROOT = Path(__file__).resolve().parents[2]
 Image.MAX_IMAGE_PIXELS = 16_000_000
@@ -144,6 +145,7 @@ def create_app(data_dir=None, testing=False):
                     if hasattr(row, 'path'): Path(row.path).unlink(missing_ok=True)
                     db.delete(row)
                 db.flush()
+            db.execute(delete(WorkshopProgress).where(WorkshopProgress.updated_at < cutoff))
             db.execute(delete(Token).where(Token.expires_at < now()))
             db.commit()
 
@@ -280,8 +282,21 @@ def create_app(data_dir=None, testing=False):
     def exercises(): return list_exercises()
 
     @app.get('/api/elimination/tasks')
-    def elimination_tasks(user=Depends(current_user)):
-        return [{'id': key, **value} for key, value in TASKS.items()]
+    def elimination_tasks(mode: Mode = 'guided', user=Depends(current_user)):
+        return [{'id': key, **value} for key, value in (TASKS if mode == 'guided' else CHALLENGES).items()]
+
+    @app.get('/api/elimination/progress')
+    def progress_list(mode: Mode = 'guided', user=Depends(current_user), db=Depends(db_session)):
+        return [snapshot(row, row.task_id, row.mode) for row in db.scalars(select(WorkshopProgress).where(
+            WorkshopProgress.owner_id == user.id, WorkshopProgress.mode == mode))]
+
+    @app.get('/api/elimination/progress/{task_id}')
+    def progress_get(task_id: str, mode: Mode = 'guided', user=Depends(current_user), db=Depends(db_session)):
+        return snapshot(find_progress(db, user.id, task_id, mode), task_id, mode)
+
+    @app.post('/api/elimination/progress')
+    def progress_command(body: ProgressCommand, user=Depends(current_user), db=Depends(db_session)):
+        return execute_progress(db, user.id, body)
 
     @app.post('/api/elimination')
     def elimination(body: EliminationBody, user=Depends(current_user)):
@@ -555,7 +570,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/export')
     def export(user=Depends(current_user), db=Depends(db_session)):
-        return {'user': user_json(user), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))]}
+        return {'user': user_json(user), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))]}
 
     @app.delete('/api/account')
     def delete_account(body: DeleteAccountBody, user=Depends(current_user), db=Depends(db_session)):

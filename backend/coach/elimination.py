@@ -13,6 +13,14 @@ TASKS = {
 }
 
 
+CHALLENGES = {
+    'unique': {'title': '独立挑战 A · 二元方程组', 'description': '自主选择行变换，算出每一行，再从最简阶梯形读出结论。', 'matrix': [[2,1,5],[1,1,3]]},
+    'infinite': {'title': '独立挑战 B · 二元方程组', 'description': '检查各行是否提供独立约束。', 'matrix': [[1,-1,1],[3,-3,3]]},
+    'none': {'title': '独立挑战 C · 二元方程组', 'description': '每次操作都要带上增广列。', 'matrix': [[2,1,3],[4,2,7]]},
+    'swap': {'title': '独立挑战 D · 三元方程组', 'description': '使用换行、倍乘和消元完成三元方程组。', 'matrix': [[0,1,2,5],[1,1,1,6],[2,3,5,19]]},
+}
+
+
 class RowOperation(BaseModel):
     kind: Literal['swap', 'scale', 'add']
     target: int = Field(ge=0, le=2)
@@ -114,9 +122,10 @@ def next_hint(matrix):
 
 
 def evaluate(task_id, history, operation=None, row_result=None, demonstrate=False):
-    if task_id not in TASKS: raise ValueError('没有找到这道消元训练题。')
+    catalog = {**TASKS, **{'challenge-'+key: value for key, value in CHALLENGES.items()}}
+    if task_id not in catalog: raise ValueError('没有找到这道消元训练题。')
     if len(history) > 40: raise ValueError('最多保留 40 步操作，请撤销或重新开始。')
-    matrix = [[Fraction(value) for value in row] for row in TASKS[task_id]['matrix']]
+    matrix = [[Fraction(value) for value in row] for row in catalog[task_id]['matrix']]
     trace = [{'label':'原题', 'matrix':display(matrix), 'assisted':False}]
     for op in history:
         matrix, label = apply_operation(matrix, op)
