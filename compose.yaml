@@ -1,0 +1,68 @@
+services:
+  db:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: coach
+      POSTGRES_USER: coach
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U coach -d coach"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  redis:
+    image: redis:7-alpine
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    ports:
+      - "8765:8765"
+    environment: &environment
+      DATABASE_URL: postgresql+psycopg://coach:${POSTGRES_PASSWORD}@db:5432/coach
+      REDIS_URL: redis://redis:6379/0
+      DATA_DIR: /app/data
+      SEMANTIC_ENABLED: ${SEMANTIC_ENABLED:-0}
+      OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    volumes: &shared_volumes
+      - private:/app/data
+      - text_models:/usr/local/lib/python3.12/site-packages/rapidocr/models
+      - formula_models:/usr/local/lib/python3.12/site-packages/rapid_latex_ocr/models
+    depends_on:
+      db: { condition: service_healthy }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health', timeout=5)",
+        ]
+      interval: 15s
+      timeout: 8s
+      retries: 5
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  worker:
+    build: .
+    command: ["python", "-m", "coach.worker"]
+    environment: *environment
+    volumes: *shared_volumes
+    depends_on:
+      api: { condition: service_healthy }
+volumes:
+  postgres:
+  redis:
+  private:
+  text_models:
+  formula_models:

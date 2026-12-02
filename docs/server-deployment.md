@@ -1,0 +1,43 @@
+# 阿里云部署交接
+
+访问地址：https://112.126.95.49/kadian/ 。GitHub 私有仓库：https://github.com/mian309/kadian-coach 。
+
+## 实际配置
+
+- Ubuntu 24.04，独立系统用户 kadian；systemd 服务 kadian.service，开机启动。
+- 应用 /opt/kadian/app；虚拟环境 /opt/kadian/venv；私有数据库和文件 /opt/kadian/data，目录权限 700。
+- 后端只监听 127.0.0.1:4312，Nginx 使用原有已验证的 IP HTTPS 证书代理 /kadian/。
+- 原有映序的 / 路由、4311 服务和证书续期配置保留。只在其 HTTPS server 块中增加一个独立片段 include。
+- Nginx 限制每 IP 每秒 10 请求（突发 30）；上传限额 21 MB。服务内存上限 700 MB、CPU 上限一个核心、单进程 OCR 队列。
+- RapidOCR 文字识别模型已经部署，无需运行时下载。公式 OCR、Ollama 未启用；不代表完整双模型版本上线。
+- GitHub 不包含 SSH 私钥、令牌、环境文件、学习数据库、模型或工具缓存。现有用户作业没有上传。
+
+## 验证
+
+本机和服务器分别通过 45 项后端测试；6 项前端测试涵盖身份切换和路径前缀。实际 HTTPS 验证访客账号、首错定位、提示、修订、变式和图片 OCR，测试账号随后删除。印刷测试图识别为 `det(A) = 2 * 4 - 3 * 1`，不代表手写准确率。原映序入口同时返回 HTTP 200。
+
+真实 Edge 桌面和 390px 手机宽度下完成公网诊断，页面无横向溢出、KaTeX 错误或 JavaScript 异常。测试时 OCR 后服务常驻约 358 MiB，峰值约 698 MiB，未发生重启；峰值接近 700 MiB 上限，较大图片或并发仍需进一步容量验证。
+
+## 管理与更新
+
+SSH 使用原部署交接文件指定的本机专用身份和已记录的主机指纹；本仓库不保存私钥。
+
+```bash
+systemctl status kadian
+journalctl -u kadian -n 100 --no-pager
+systemctl restart kadian
+```
+
+本地先运行 `npm --prefix frontend ci`、`npm --prefix frontend test` 和 `npm --prefix frontend run build`。打包 backend、frontend/dist、deploy 三个目录为 deploy.tar.gz，模型压缩包包含三个文字 ONNX 模型文件。上传到 /opt/kadian/，初次部署先 `python3 -m venv /opt/kadian/venv`，再执行 deploy/install.sh。
+
+更新前将 /opt/kadian/app 备份到 /opt/kadian/backups 下的新目录；数据库需要使用 SQLite 在线备份，或暂停 kadian 后复制整个 data 目录（包括 WAL 文件）。更新仅替换 app，不覆盖 data。服务器依赖版本固定在 deploy/requirements-server-lock.txt。
+
+运行 `python scripts/check_deployment.py` 可做公网完整冒烟检查，需要本地 output/ocr-printed-fixture.png 测试图（模型准备脚本可生成）。
+
+## 回滚
+
+应用回滚：停止 kadian，用更新前备份恢复 app，然后启动；数据库结构变化需单独执行匹配的迁移或恢复策略。
+
+撤下入口：从 /etc/nginx/sites-available/yingxu-acme 删除且仅删除 `include /etc/nginx/snippets/kadian.conf;`，执行 `nginx -t` 通过后 reload，再 `systemctl disable --now kadian`。保留私有 data 目录。不要覆盖映序其他配置。初次修改前的 Nginx 备份在 /opt/kadian/backups；若期间有其他配置更新，不应直接用旧备份覆盖。
+
+当前属于试运行部署：尚未执行持续高并发/容量压力测试，也没有替代人工学习效果实验。

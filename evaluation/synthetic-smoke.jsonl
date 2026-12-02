@@ -1,0 +1,6 @@
+{"id":"synthetic-01","source":"synthetic","annotation_confirmed":true,"exercise_id":"det-01","steps":["det(A)=2*4-3*1","det(A)=11"],"first_issue":1}
+{"id":"synthetic-02","source":"synthetic","annotation_confirmed":true,"exercise_id":"det-02","steps":["det(A)=3*1+(-2)*4"],"first_issue":0}
+{"id":"synthetic-03","source":"synthetic","annotation_confirmed":true,"exercise_id":"product-01","steps":["AB=BA"],"first_issue":0}
+{"id":"synthetic-04","source":"synthetic","annotation_confirmed":true,"exercise_id":"row-01","steps":["R2 <- R2 - 2*R1","A=[[1,2],[0,2]]"],"first_issue":1}
+{"id":"synthetic-05","source":"synthetic","annotation_confirmed":true,"exercise_id":"inverse-01","steps":["A 是对称矩阵","所以 A 可逆"],"first_issue":1}
+{"id":"synthetic-06","source":"synthetic","annotation_confirmed":true,"exercise_id":"rank-01","steps":["rank(A)=2"],"first_issue":0}

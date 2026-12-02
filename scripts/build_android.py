@@ -1,0 +1,51 @@
+"""Build a real debug-signed APK using official aapt, javac, D8 and apksigner.
+
+No Gradle download is necessary for this dependency-free Android shell.
+"""
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import zipfile
+
+ROOT = Path(__file__).resolve().parents[1]
+paths = json.loads((ROOT/'.tools/android-paths.json').read_text(encoding='utf-8'))
+jdk, platform, tools = (Path(paths[key]) for key in ('jdk', 'platform', 'build_tools'))
+src = ROOT/'android/app/src/main'
+build = ROOT/'android/build/manual'
+output = ROOT/'output'
+for directory in [build/'gen', build/'classes', build/'dex', output]:
+    directory.mkdir(parents=True, exist_ok=True)
+assets = src/'assets/web'
+# This directory contains generated web build artifacts only. Verify its boundary first.
+if assets.exists():
+    if assets.resolve() != (ROOT/'android/app/src/main/assets/web').resolve() or not assets.resolve().is_relative_to(ROOT.resolve()):
+        raise RuntimeError('Refusing to clean an unexpected asset directory')
+    shutil.rmtree(assets)
+assets.mkdir(parents=True, exist_ok=True)
+shutil.copytree(ROOT/'frontend/dist', assets, dirs_exist_ok=True)
+env = dict(os.environ, JAVA_HOME=str(jdk), PATH=str(jdk/'bin')+os.pathsep+os.environ.get('PATH', ''))
+
+def run(args):
+    print('Running ' + Path(str(args[0])).name, flush=True)
+    # aapt's ZIP reader on Windows rejects non-ASCII absolute paths.
+    # Every build input is inside ROOT, so ASCII relative paths avoid that limitation.
+    command = [str(a.relative_to(ROOT)) if isinstance(a, Path) and a.is_relative_to(ROOT) else str(a) for a in args]
+    subprocess.run(command, check=True, env=env, cwd=ROOT)
+
+run([tools/'aapt.exe', 'package', '-f', '-M', src/'AndroidManifest.xml', '-S', src/'res', '-A', src/'assets', '-I', platform/'android.jar', '-F', build/'unsigned.apk', '-J', build/'gen'])
+sources = [*src.rglob('*.java'), *(build/'gen').rglob('*.java')]
+run([jdk/'bin/javac.exe', '-encoding', 'UTF-8', '-source', '8', '-target', '8', '-classpath', platform/'android.jar', '-d', build/'classes', *sources])
+run([jdk/'bin/jar.exe', 'cf', build/'classes.jar', '-C', build/'classes', '.'])
+run([jdk/'bin/java.exe', '-cp', tools/'lib/d8.jar', 'com.android.tools.r8.D8', '--min-api', '26', '--lib', platform/'android.jar', '--output', build/'dex', build/'classes.jar'])
+with zipfile.ZipFile(build/'unsigned.apk', 'a', compression=zipfile.ZIP_DEFLATED) as apk:
+    for dex in (build/'dex').glob('*.dex'): apk.write(dex, dex.name)
+run([tools/'zipalign.exe', '-p', '-f', '4', build/'unsigned.apk', build/'aligned.apk'])
+keystore = ROOT/'android/debug.keystore'
+if not keystore.exists():
+    run([jdk/'bin/keytool.exe', '-genkeypair', '-keystore', keystore, '-storepass', 'android', '-alias', 'androiddebugkey', '-keypass', 'android', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=KadianCoach Development,O=Student Project,C=CN'])
+apk_path = output/'卡点教练-debug.apk'
+run([jdk/'bin/java.exe', '-jar', tools/'lib/apksigner.jar', 'sign', '--ks', keystore, '--ks-key-alias', 'androiddebugkey', '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', apk_path, build/'aligned.apk'])
+run([jdk/'bin/java.exe', '-jar', tools/'lib/apksigner.jar', 'verify', '--verbose', apk_path])
+print(f'APK built: {apk_path} ({apk_path.stat().st_size} bytes)', flush=True)

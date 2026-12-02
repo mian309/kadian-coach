@@ -1,0 +1,333 @@
+export type User = {
+  id: string;
+  name: string;
+  username: string | null;
+  guest: boolean;
+};
+export type Exercise = {
+  id: string;
+  title: string;
+  topic: string;
+  concept_id: string;
+  prompt: string;
+  latex: string;
+  difficulty: string;
+  minutes: number;
+  sample_steps: string[];
+  input_help: string;
+  kind: string;
+};
+export type Step = {
+  index: number;
+  text: string;
+  status: string;
+  reason: string;
+  confidence: number;
+  channel: string;
+  concept_id: string;
+};
+export type Diagnosis = {
+  status: string;
+  first_issue: number | null;
+  steps: Step[];
+  summary: string;
+  confidence_note: string;
+  semantic: { enabled: boolean; state: string; note?: string };
+};
+export type Citation = {
+  id: string;
+  title: string;
+  source: string;
+  section: string;
+  text: string;
+  document?: {
+    id: string;
+    name: string;
+    page: number;
+    excerpt: string;
+    note: string;
+  };
+};
+export type Hint = {
+  level: number;
+  text: string;
+  citation: Citation;
+  at: string;
+};
+export type Session = {
+  id: string;
+  exercise_id: string;
+  title: string;
+  input_mode: string;
+  upload_id: string | null;
+  steps: string[];
+  diagnosis: Diagnosis;
+  max_hint: number;
+  hints: Hint[];
+  created_at: string;
+  updated_at: string;
+  revision_count: number;
+  revisions: { steps: string[]; diagnosis: Diagnosis; at: string }[];
+  appeals: { reason: string; at: string; status: string }[];
+};
+export type Variant = {
+  id: string;
+  session_id: string;
+  title: string;
+  exercise_id: string;
+  concept_id: string;
+  instruction: string;
+  latex: string;
+  attempts: number;
+  completed: boolean;
+  first_correct: boolean | null;
+  due_at: string | null;
+  is_retest: boolean;
+};
+export type Progress = {
+  sessions: number;
+  corrected: number;
+  independent_correct: number;
+  independent_attempted: number;
+  retest_correct: number;
+  retest_attempted: number;
+  due_count: number;
+  hint_count: number;
+  note: string;
+  concepts: {
+    id: string;
+    title: string;
+    sessions: number;
+    issues: number;
+    hints: number;
+    independent_correct: number;
+    independent_attempted: number;
+  }[];
+  week: { date: string; count: number }[];
+};
+export type Knowledge = {
+  id: string;
+  title: string;
+  section: string;
+  body: string;
+  formula: string;
+  source: string;
+  related: string[];
+};
+export type Document = {
+  id: string;
+  name: string;
+  pages: number;
+  created_at: string;
+};
+export type Health = {
+  ok: boolean;
+  chapter: string;
+  providers: {
+    text_ocr_installed: boolean;
+    formula_ocr_installed: boolean;
+    text_ocr_loaded: boolean;
+    formula_ocr_loaded: boolean;
+    semantic: { enabled: boolean; ready: boolean; model: string };
+  };
+  retention_days: number;
+};
+export type OCRResult = {
+  text: string;
+  steps: string[];
+  lines: { text: string; confidence: number; uncertain: boolean }[];
+  engine: string;
+  note: string;
+};
+export type Job = {
+  id: string;
+  status: string;
+  error?: string;
+  result?: OCRResult;
+};
+
+const defaultBase = typeof document === "undefined" ? "" : (document.querySelector<HTMLMetaElement>('meta[name="coach-api-base"]')?.content || "");
+const TOKEN = "stuck-coach-token";
+const SERVER = "stuck-coach-server";
+let activeToken = localStorage.getItem(TOKEN) || "";
+let activeServer = localStorage.getItem(SERVER) || "";
+export const token = () => activeToken;
+export const setToken = (value: string) => {
+  activeToken = value;
+  value ? localStorage.setItem(TOKEN, value) : localStorage.removeItem(TOKEN);
+};
+export const backend = () => activeServer;
+type Connection = { token: string; server: string };
+function assertConnection(connection: Connection) {
+  if (
+    connection.token !== activeToken || connection.server !== activeServer ||
+    (localStorage.getItem(TOKEN) || "") !== connection.token ||
+    (localStorage.getItem(SERVER) || "") !== connection.server
+  ) throw new APIError(409, "账号或服务已在其他窗口切换，请刷新页面后继续。");
+}
+function connection(): Connection {
+  const current = { token: activeToken, server: activeServer };
+  assertConnection(current);
+  return current;
+}
+export function watchIdentityChanges(onChange: () => void) {
+  const check = () => {
+    if ((localStorage.getItem(TOKEN) || "") !== activeToken || (localStorage.getItem(SERVER) || "") !== activeServer) onChange();
+  };
+  const listener = (event: StorageEvent) => {
+    if (event.key === TOKEN || event.key === SERVER || event.key === null) {
+      check();
+    }
+  };
+  window.addEventListener("storage", listener);
+  window.addEventListener("focus", check);
+  window.addEventListener("pageshow", check);
+  return () => {
+    window.removeEventListener("storage", listener);
+    window.removeEventListener("focus", check);
+    window.removeEventListener("pageshow", check);
+  };
+}
+export function setBackend(value: string) {
+  connection();
+  let cleaned = value.trim().replace(/\/+$/, "");
+  if (cleaned) {
+    const url = new URL(cleaned);
+    if (
+      !["http:", "https:"].includes(url.protocol) ||
+      url.username ||
+      url.password ||
+      !/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(url.pathname) || url.search || url.hash
+    )
+      throw new Error(
+        "请输入 http:// 或 https:// 开头的服务地址，可含项目路径，不含查询参数或密码。",
+      );
+    cleaned = url.origin + url.pathname.replace(/\/+$/, "");
+    if (cleaned === window.location?.origin + defaultBase) cleaned = "";
+  }
+  if (cleaned === activeServer) return false;
+  activeServer = cleaned;
+  localStorage.setItem(SERVER, cleaned);
+  setToken("");
+  return true;
+}
+export class APIError extends Error {
+  constructor(
+    public status: number,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+export async function api<T>(
+  path: string,
+  method = "GET",
+  data?: unknown,
+): Promise<T> {
+  const current = connection();
+  const form = data instanceof FormData;
+  const controller = new AbortController();
+  const timeout = window.setTimeout(() => controller.abort(), 70000);
+  try {
+    const response = await fetch((current.server || defaultBase) + "/api" + path, {
+      method,
+      headers: {
+        ...(current.token ? { Authorization: "Bearer " + current.token } : {}),
+        ...(!form && data !== undefined
+          ? { "Content-Type": "application/json" }
+          : {}),
+      },
+      body: data === undefined ? undefined : form ? data : JSON.stringify(data),
+      signal: controller.signal,
+    });
+    assertConnection(current);
+    if (!response.ok) {
+      const body = await response.json().catch(() => ({}));
+      const detail =
+        typeof body.detail === "string"
+          ? body.detail
+          : Array.isArray(body.detail)
+            ? body.detail.map((d: { msg: string }) => d.msg).join("；")
+            : "请求失败，请重试。";
+      throw new APIError(response.status, detail);
+    }
+    const result = (await response.json()) as T;
+    assertConnection(current);
+    return result;
+  } catch (error) {
+    if (error instanceof APIError) throw error;
+    throw new Error(
+      "未能连接学习服务。请检查网络连接及账号设置中的服务地址。",
+    );
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+export async function privateFile(path: string): Promise<string> {
+  const current = connection();
+  const response = await fetch((current.server || defaultBase) + "/api" + path, {
+    headers: { Authorization: "Bearer " + current.token },
+  });
+  if (!response.ok) throw new Error("文件无法打开，可能已过期或被删除。");
+  const blob = await response.blob();
+  assertConnection(current);
+  return URL.createObjectURL(blob);
+}
+export function saveJSON(data: unknown, name: string) {
+  connection();
+  const json = JSON.stringify(data, null, 2);
+  if (nativeShare(name, "application/json", new TextEncoder().encode(json)))
+    return;
+  const url = URL.createObjectURL(
+    new Blob([json], { type: "application/json;charset=utf-8" }),
+  );
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+export function nativeShare(
+  name: string,
+  mime: string,
+  bytes: Uint8Array,
+): boolean {
+  const bridge = (
+    window as Window & {
+      CoachFiles?: {
+        share: (name: string, mime: string, base64: string) => void;
+      };
+    }
+  ).CoachFiles;
+  if (!bridge) return false;
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  bridge.share(name, mime, btoa(binary));
+  return true;
+}
+export async function shareOrOpenFile(
+  path: string,
+  name: string,
+  mime: string,
+  page = 1,
+): Promise<void> {
+  const current = connection();
+  const response = await fetch((current.server || defaultBase) + "/api" + path, {
+    headers: { Authorization: "Bearer " + current.token },
+  });
+  if (!response.ok) throw new Error("文件无法打开，可能已过期或被删除。");
+  const blob = await response.blob();
+  const bytes = new Uint8Array(await blob.arrayBuffer());
+  assertConnection(current);
+  if (nativeShare(name, mime, bytes)) return;
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url + (mime === "application/pdf" ? "#page=" + page : "");
+  if (mime === "application/pdf") {
+    anchor.target = "_blank";
+    anchor.rel = "noopener";
+  } else anchor.download = name;
+  anchor.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
