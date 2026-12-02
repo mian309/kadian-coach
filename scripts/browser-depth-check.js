@@ -8,6 +8,7 @@ async(page,base='http://127.0.0.1:8769')=>{
  const answers=[[1,0,2],[0,1,2],[1,2,0],[1,2,0],[0,1,2]];
  for(let i=0;i<5;i++){
    await page.locator('.lesson-nav button').nth(i).click();
+   await page.getByRole('button',{name:'例题与自测',exact:true}).click();
    if(await page.locator('.worked-steps li').count()!==1)throw new Error('Example should start with one step');
    await page.getByRole('button',{name:'展开下一步',exact:true}).click();
    await page.getByRole('button',{name:'展开下一步',exact:true}).click();

@@ -25,6 +25,7 @@ from sqlalchemy.exc import IntegrityError
 from .curriculum import KNOWLEDGE, get_exercise, list_exercises
 from .engine import get_hints, generate_variant, check_answer
 from .lessons import LESSONS
+from .knowledge_guides import GUIDES
 from .providers import assess, provider_status, run_ocr_job
 from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document
 
@@ -278,7 +279,13 @@ def create_app(data_dir=None, testing=False):
     def exercises(): return list_exercises()
 
     @app.get('/api/knowledge')
-    def knowledge(): return [{'id': key, **value, 'lesson': LESSONS[key]} for key, value in KNOWLEDGE.items()]
+    def knowledge():
+        result = []
+        for key, value in KNOWLEDGE.items():
+            guide = GUIDES[key]
+            public_example = {k: v for k, v in guide['counterexample'].items() if k not in {'matrices', 'checks'}}
+            result.append({'id': key, **value, 'lesson': LESSONS[key], 'guide': {**guide, 'counterexample': public_example}})
+        return result
 
     @app.post('/api/uploads')
     async def upload(file: UploadFile = File(), user=Depends(current_user), db=Depends(db_session)):

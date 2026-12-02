@@ -105,7 +105,17 @@ export type Progress = {
   }[];
   week: { date: string; count: number }[];
 };
+export type KnowledgeGuide = {
+  intuition: string;
+  application: string;
+  notation: {symbol:string;meaning:string}[];
+  rules: {title:string;condition:string;formula:string;explanation:string}[];
+  counterexample: {claim:string;prompt:string;given:string;result:string;explanation:string};
+  method: string[];
+  connections: {id:string;reason:string}[];
+};
 export type Knowledge = {
+  guide?: KnowledgeGuide;
   lesson?: {
     aims: string[];
     prerequisites: string;
