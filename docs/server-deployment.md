@@ -81,3 +81,9 @@ systemctl restart kadian
 使用 update_ui.py 仅发布前端，备份为 `/opt/kadian/backups/ui-before-20261203000404459868`。原子替换 HTML，保留旧哈希资源；未重启后端、修改数据库或改动映序配置。kadian/yingxu 均为 active，健康接口正常，映序根入口 HTTP 200。公网 40 个页面布局、20 个知识模块布局和消元保存/独立挑战流程通过。
 
 SOURCE_REVISION 保持 v1.6 后端版本，UI_REVISION 记录本次前端提交。回滚时按前文“仅更新页面”恢复该备份的入口 HTML。
+
+## v1.7 内容与页面更新（2026-12-03）
+
+新增公开的知识拓展内容和对应阅读分区，知识 API 增加 extension 字段，原有 lesson/guide 字段不变。数据库结构不变，未启用额外模型或更改数据保留策略。
+
+完整 app/data 备份保存在 `/opt/kadian/backups/before-v1.7-20261203002224`（目录权限 700），停止 kadian 后复制完整 data，再部署启动。服务器 202 项测试通过，公网六组浏览器验收通过；kadian/yingxu 为 active，映序根入口 HTTP 200。回滚应用时恢复本次 app 备份并保留当前 data 即可；不要用旧数据库覆盖新增学习记录。

@@ -22,7 +22,8 @@ async(page,base='http://127.0.0.1:8769')=>{
  if(!(await page.locator('.lesson-nav button[aria-current="page"]').innerText()).includes('行变换'))throw new Error('Related concept route failed');
  const search=page.getByRole('textbox',{name:'搜索知识内容',exact:true});
  await search.fill('主元');
- if(await page.locator('.lesson-nav button').count()!==1||!(await page.locator('.lesson-nav').innerText()).includes('秩'))throw new Error('Full text search failed');
+ const pivotMatches=await page.locator('.lesson-nav button').allTextContents();
+ if(pivotMatches.length!==3||!['行变换','逆矩阵','秩'].every(word=>pivotMatches.some(text=>text.includes(word))))throw new Error('Full text search failed');
  await search.fill('完全不存在123');
  await page.getByRole('heading',{name:'没有找到对应知识点',exact:true}).waitFor();
  await page.getByRole('button',{name:'查看全部知识点',exact:true}).click();

@@ -115,6 +115,7 @@ export type KnowledgeGuide = {
   connections: {id:string;reason:string}[];
 };
 export type Knowledge = {
+  extension?: KnowledgeExtension;
   guide?: KnowledgeGuide;
   lesson?: {
     aims: string[];
@@ -132,6 +133,20 @@ export type Knowledge = {
   formula: string;
   source: string;
   related: string[];
+};
+export type TransferQuestion = {
+  id?: string; level?: '基础'|'应用'|'迁移'; question: string; options: string[];
+  answer: number; explanation: string; reference: number; formula?: string;
+};
+export type KnowledgeExtension = {
+  title: string; intro: string;
+  principles: {title:string;condition:string;formula:string;reasoning:string[]}[];
+  cases: {id:string;title:string;prompt:string;given:string;steps:{formula:string;reason:string}[];takeaway:string}[];
+  questions: (TransferQuestion & {id:string;level:'基础'|'应用'|'迁移'})[];
+  repair: TransferQuestion;
+  checklist: string[];
+  practice: string[];
+  sources: {title:string;url:string;question:string}[];
 };
 export type Document = {
   id: string;

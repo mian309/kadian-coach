@@ -18,3 +18,12 @@ test('all search words must match one concept; unknown query returns no result',
   assert.equal(filterKnowledge(cards,'不存在的知识点').length,0);
   assert.equal(filterKnowledge(cards,'入门',{rank:'入门知识'})[0].id,'rank');
 });
+
+test('deeper lesson search includes conditions, worked reasoning and transfer explanations',()=>{
+ const extended=[{...cards[1],extension:{title:'自由程度',intro:'先看相容性',principles:[{title:'秩定理',condition:'未知数个数等于列数',formula:'n-r',reasoning:['独立自由方向']}],cases:[{title:'两个秩',prompt:'检查增广列',given:'A',steps:[{formula:'x=p+sv',reason:'特解加齐次解'}],takeaway:'有解才能参数化'}],questions:[{question:'是否相容',options:['无解','有解'],explanation:'增广秩大于系数秩则矛盾'}],repair:{question:'满行秩是否唯一',options:['不一定'],explanation:'仍有自由变量'},checklist:['先比较两个秩']}}];
+ assert.equal(filterKnowledge(extended,'未知数 列数').length,1);
+ assert.equal(filterKnowledge(extended,'特解 齐次解').length,1);
+ assert.equal(filterKnowledge(extended,'增广秩 矛盾').length,1);
+ assert.equal(filterKnowledge(extended,'满行秩').length,1);
+ assert.equal(filterKnowledge(extended,'不存在的进阶概念').length,0);
+});

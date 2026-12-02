@@ -26,6 +26,7 @@ from .curriculum import KNOWLEDGE, get_exercise, list_exercises
 from .engine import get_hints, generate_variant, check_answer
 from .lessons import LESSONS
 from .knowledge_guides import GUIDES
+from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
 from .providers import assess, provider_status, run_ocr_job
@@ -313,7 +314,7 @@ def create_app(data_dir=None, testing=False):
         for key, value in KNOWLEDGE.items():
             guide = GUIDES[key]
             public_example = {k: v for k, v in guide['counterexample'].items() if k not in {'matrices', 'checks'}}
-            result.append({'id': key, **value, 'lesson': LESSONS[key], 'guide': {**guide, 'counterexample': public_example}})
+            result.append({'id': key, **value, 'lesson': LESSONS[key], 'guide': {**guide, 'counterexample': public_example}, 'extension': public_extension(key)})
         return result
 
     @app.post('/api/uploads')

@@ -5,6 +5,7 @@ import { MathBlock } from './components';
 import { DeepLesson, ChapterPath } from './DeepLesson';
 import { latestAttempts } from './review';
 import { ConceptGuide } from './ConceptGuide';
+import { TransferLesson } from './TransferLesson';
 import { filterKnowledge } from './knowledge';
 import { LearningWorkshop, WorkshopNav } from './LearningWorkshop';
 import type { WorkshopMode } from './LearningWorkshop';
@@ -42,18 +43,19 @@ function MatrixExplorer(){
 
 function Lesson({card,onPractice,exercises,onStart,knowledge,onSelect}:{card:Knowledge;onPractice:()=>void;exercises:Exercise[];onStart:(id:string)=>void;knowledge:Knowledge[];onSelect:(id:string)=>void}) {
   const [choice,setChoice]=useState<number|null>(null);
-  const [mode,setMode]=useState<'concept'|'practice'>('concept');
+  const [mode,setMode]=useState<'concept'|'practice'|'transfer'>('concept');
   const lesson=lessons[card.id];
   if(!lesson)return null;
   return <div className="lesson-detail">
     <div className="lesson-intro"><span className="lesson-kicker">概念 {card.section} · 自编教学资料</span><h2>{card.title}</h2><p>{lesson.intro}</p><MathBlock value={card.formula}/></div>
-    <nav className="lesson-mode" aria-label="讲解分区"><button aria-pressed={mode==='concept'} onClick={()=>setMode('concept')}>概念与方法</button><button aria-pressed={mode==='practice'} onClick={()=>setMode('practice')}>例题与自测</button></nav>
+    <nav className="lesson-mode" aria-label="讲解分区"><button aria-pressed={mode==='concept'} onClick={()=>setMode('concept')}>概念与方法</button><button aria-pressed={mode==='practice'} onClick={()=>setMode('practice')}>例题与自测</button>{card.extension&&<button aria-pressed={mode==='transfer'} onClick={()=>setMode('transfer')}>推导与迁移</button>}</nav>
     <div className="lesson-panel" hidden={mode!=='concept'}>
       <ConceptGuide card={card} knowledge={knowledge} onSelect={onSelect}/>
       <details className="lesson-recap" open={!card.guide || undefined}><summary>快速回顾与一分钟自测</summary><div className="lesson-body"><section><h3>把要点再过一遍</h3><ol>{lesson.points.map(p=><li key={p}>{p}</li>)}</ol><div className="mistake-note"><Lightbulb size={21}/><div><strong>最容易卡住的地方</strong><p>{lesson.mistake}</p></div></div></section>
       <section className="concept-check"><h3>{lesson.question}</h3><div>{lesson.options.map((option,i)=><button key={option} aria-pressed={choice===i} onClick={()=>setChoice(i)} className={choice===i?'chosen':''}><span>{String.fromCharCode(65+i)}</span>{option}</button>)}</div>{choice!==null&&<div role="status" className={'check-feedback '+(choice===lesson.correct?'correct':'retry')}><strong>{choice===lesson.correct?'理解正确':'再核对一下概念'}</strong><p>{lesson.explanation}</p><button className="text-button" onClick={()=>setChoice(null)}><RotateCcw size={14}/>重新思考</button></div>}<small>概念自测不计入独立练习成绩。</small></section></div></details>
     </div>
     <div className="lesson-panel" hidden={mode!=='practice'}>{card.id==='matrix-product'&&<MatrixExplorer/>}<DeepLesson card={card} exercises={exercises} onStart={onStart}/></div>
+    {card.extension&&<div className="lesson-panel" hidden={mode!=='transfer'}><TransferLesson card={card} exercises={exercises} onStart={onStart}/></div>}
     <div className="lesson-next"><div><strong>理解了，就自己写一遍。</strong><p>保留推导过程，教练会帮你定位需要核对的那一步。</p></div><button className="button primary" onClick={onPractice}>练一题 <ArrowRight size={16}/></button></div>
   </div>;
 }
@@ -68,7 +70,7 @@ export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConc
   const selectLesson=(id:string)=>{setWorkshop('concept');setSelected(id);setQuery('');requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));};
   return <div className="knowledge-studio">
     {onReturn&&<button className="button secondary" onClick={onReturn}>{returnLabel}<ArrowRight size={16}/></button>}
-    <div className="page-heading"><div><span className="eyebrow">先理解，再推导</span><h1>公式背后，也有清楚的道理。</h1><p>把适用条件、反例和解题方法连起来理解。</p></div><BookOpen size={34}/></div>
+    <div className="page-heading"><div><span className="eyebrow">先理解，再推导</span><h1>公式背后，也有清楚的道理。</h1><p>从适用条件与反例，学到完整推导、错解辨析和分层自测。</p></div><BookOpen size={34}/></div>
     <WorkshopNav mode={workshop} onMode={setWorkshop}/>
     <LearningWorkshop mode={workshop} onMode={setWorkshop} onConcept={selectLesson}/>
     <div hidden={workshop!=='concept'}>
