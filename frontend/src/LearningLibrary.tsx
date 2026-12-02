@@ -6,6 +6,8 @@ import { DeepLesson, ChapterPath } from './DeepLesson';
 import { latestAttempts } from './review';
 import { ConceptGuide } from './ConceptGuide';
 import { filterKnowledge } from './knowledge';
+import { LearningWorkshop, WorkshopNav } from './LearningWorkshop';
+import type { WorkshopMode } from './LearningWorkshop';
 
 const lessons: Record<string, {intro:string; points:string[]; mistake:string; question:string; options:string[]; correct:number; explanation:string}> = {
   determinant: {intro:'把一个方阵变成一个数，先从最小的二阶情形开始。',points:['先找主对角线：左上角与右下角相乘。再找副对角线：右上角与左下角相乘。','两个乘积之间做减法。副对角线乘积如果为负数，减去它就相当于加上其绝对值。','对方阵，行列式为零意味着不可逆。二阶公式不能直接套在三阶矩阵上。'],mistake:'把 ad − bc 写成 ad + bc，或把对角线相乘写成相加。',question:'二阶方阵两行完全相同，它的行列式是多少？',options:['一定为 0','一定为 1','等于第一行元素之和'],correct:0,explanation:'两行相同时，ad 和 bc 两个乘积相等，相减后为 0。'},
@@ -58,19 +60,23 @@ function Lesson({card,onPractice,exercises,onStart,knowledge,onSelect}:{card:Kno
 
 export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConcept="determinant",onReturn,returnLabel}:{onReturn?:()=>void;returnLabel?:string;initialConcept?:string;knowledge:Knowledge[];exercises:Exercise[];records:Session[];onStart:(id:string)=>void}){
   const [selected,setSelected]=useState(initialConcept);
+  const [workshop,setWorkshop]=useState<WorkshopMode>('concept');
   const [query,setQuery]=useState('');
   const topics=Object.fromEntries(exercises.map(exercise=>[exercise.concept_id,exercise.topic]));
   const filtered=filterKnowledge(knowledge,query,topics);
   const card=filtered.find(k=>k.id===selected)||filtered[0];
-  const selectLesson=(id:string)=>{setSelected(id);setQuery('');requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));};
+  const selectLesson=(id:string)=>{setWorkshop('concept');setSelected(id);setQuery('');requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));};
   return <div className="knowledge-studio">
     {onReturn&&<button className="button secondary" onClick={onReturn}>{returnLabel}<ArrowRight size={16}/></button>}
     <div className="page-heading"><div><span className="eyebrow">先理解，再推导</span><h1>公式背后，也有清楚的道理。</h1><p>把适用条件、反例和解题方法连起来理解。</p></div><BookOpen size={34}/></div>
+    <WorkshopNav mode={workshop} onMode={setWorkshop}/>
+    <LearningWorkshop mode={workshop} onMode={setWorkshop} onConcept={selectLesson}/>
+    <div hidden={workshop!=='concept'}>
     <ChapterPath knowledge={knowledge} exercises={exercises} records={records} onSelect={selectLesson}/>
     <div className="knowledge-search"><label className="search-field"><Search size={18}/><input aria-label="搜索知识内容" placeholder="搜索概念、条件或疑问，如：方阵、主元、面积" value={query} onChange={e=>setQuery(e.target.value)}/></label><span role="status">找到 {filtered.length} / {knowledge.length} 个知识点</span>{query&&<button className="text-button" onClick={()=>setQuery('')}>清除知识搜索</button>}</div>
     <div className="studio-layout"><nav className="lesson-nav" aria-label="选择知识讲解">{filtered.map(k=><button key={k.id} aria-current={card?.id===k.id?'page':undefined} onClick={()=>selectLesson(k.id)}><span>{k.section}</span><strong>{topics[k.id]}</strong><ArrowRight size={15}/></button>)}</nav>
       {card?<Lesson key={card.id} card={card} knowledge={knowledge} onSelect={selectLesson} exercises={exercises} onStart={onStart} onPractice={()=>{const e=exercises.find(e=>e.concept_id===card.id);if(e)onStart(e.id)}}/>:<div className="library-empty knowledge-empty"><Search size={30}/><h2>没有找到对应知识点</h2><p>试试“阶梯形”“可逆”或“乘法顺序”。多个关键词用空格隔开。</p><button className="button secondary" onClick={()=>setQuery('')}>查看全部知识点</button></div>}
-    </div>
+    </div></div>
   </div>;
 }
 

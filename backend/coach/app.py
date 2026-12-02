@@ -26,6 +26,7 @@ from .curriculum import KNOWLEDGE, get_exercise, list_exercises
 from .engine import get_hints, generate_variant, check_answer
 from .lessons import LESSONS
 from .knowledge_guides import GUIDES
+from .elimination import TASKS, EliminationBody, evaluate as evaluate_elimination
 from .providers import assess, provider_status, run_ocr_job
 from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document
 
@@ -277,6 +278,19 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/exercises')
     def exercises(): return list_exercises()
+
+    @app.get('/api/elimination/tasks')
+    def elimination_tasks(user=Depends(current_user)):
+        return [{'id': key, **value} for key, value in TASKS.items()]
+
+    @app.post('/api/elimination')
+    def elimination(body: EliminationBody, user=Depends(current_user)):
+        try:
+            return evaluate_elimination(body.task_id, [op.model_dump() for op in body.history],
+                                        body.operation.model_dump() if body.operation else None,
+                                        body.row_result, body.demonstrate)
+        except ValueError as error:
+            raise HTTPException(400, str(error)) from error
 
     @app.get('/api/knowledge')
     def knowledge():

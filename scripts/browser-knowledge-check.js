@@ -33,10 +33,10 @@ async(page,base='http://127.0.0.1:8769')=>{
  await page.locator('.lesson-nav button').first().click();
  await page.getByRole('button',{name:'例题与自测',exact:true}).click();
  await page.getByRole('button',{name:'展开下一步',exact:true}).click();
- await page.locator('.quiz-item').first().locator('.quiz-options button').nth(1).click();
+ await page.locator('.deep-lesson .quiz-item').first().locator('.quiz-options button').nth(1).click();
  await page.getByRole('button',{name:'概念与方法',exact:true}).click();
  await page.getByRole('button',{name:'例题与自测',exact:true}).click();
- if(await page.locator('.worked-steps li').count()!==2||await page.locator('.quiz-explanation.correct').count()!==1)throw new Error('Switching sections lost progress');
+ if(await page.locator('.worked-steps li').count()!==2||await page.locator('.deep-lesson .quiz-explanation.correct').count()!==1)throw new Error('Switching sections lost progress');
  await page.getByRole('button',{name:'概念与方法',exact:true}).click();
  await page.locator('.lesson-recap>summary').click();
  await page.locator('.concept-check>div>button').first().click();

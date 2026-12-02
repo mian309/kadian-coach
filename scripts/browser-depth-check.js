@@ -13,8 +13,8 @@ async(page,base='http://127.0.0.1:8769')=>{
    await page.getByRole('button',{name:'展开下一步',exact:true}).click();
    await page.getByRole('button',{name:'展开下一步',exact:true}).click();
    if(await page.locator('.worked-steps li').count()!==3)throw new Error('Example expansion failed');
-   for(let j=0;j<3;j++)await page.locator('.quiz-item').nth(j).locator('.quiz-options button').nth(answers[i][j]).click();
-   if(await page.locator('.quiz-explanation.correct').count()!==3)throw new Error('Consolidation feedback failed');
+   for(let j=0;j<3;j++)await page.locator('.deep-lesson .quiz-item').nth(j).locator('.quiz-options button').nth(answers[i][j]).click();
+   if(await page.locator('.deep-lesson .quiz-explanation.correct').count()!==3)throw new Error('Consolidation feedback failed');
    await page.locator('.lesson-faq summary').first().click();
    if(await page.locator('.related-practice>button').count()!==3)throw new Error('Practice links missing');
    if(await page.locator('.katex-error').count())throw new Error('Math rendering error in lesson '+i);

@@ -1,0 +1,84 @@
+async(page,base='http://127.0.0.1:8769')=>{
+ const errors=[];page.on('pageerror',error=>errors.push(String(error)));
+ await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1440,height:1050});await page.goto(base);
+ await page.getByRole('button',{name:'开始一次练习',exact:true}).waitFor();
+ await page.getByRole('button',{name:'知识实验室',exact:true}).click();
+ const nav=page.locator('.workshop-switcher button');await nav.nth(1).click();
+ const answers=[[0,1],[1,2],[1,2]];
+ for(let i=0;i<3;i++){
+   await page.locator('.foundation-tabs button').nth(i).click();
+   for(let j=0;j<2;j++)await page.locator('.foundation-checks .quiz-item').nth(j).locator('.quiz-options button').nth(answers[i][j]).click();
+   if(await page.locator('.foundation-checks .quiz-explanation.correct').count()!==2)throw new Error('Foundation feedback failed');
+ }
+ await page.setViewportSize({width:390,height:844});
+ if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Foundation mobile overflow');
+ await page.setViewportSize({width:1440,height:1050});await nav.nth(2).click();
+ await page.getByRole('button',{name:'压成直线',exact:true}).click();
+ await page.getByRole('button',{name:'面积归零',exact:true}).click();await page.getByRole('button',{name:'核对预测',exact:true}).click();
+ if(!(await page.locator('.geometry-result').innerText()).includes('预测正确')||!(await page.locator('.geometry-result').innerText()).includes('不可逆'))throw new Error('Singular prediction failed');
+ await page.getByRole('button',{name:'左右翻转',exact:true}).click();
+ if(await page.locator('.geometry-result').count())throw new Error('Stale prediction survived changed matrix');
+ await page.getByRole('button',{name:'面积不变',exact:true}).click();await page.getByRole('button',{name:'核对预测',exact:true}).click();
+ if(!(await page.locator('.geometry-result').innerText()).includes('方向翻转'))throw new Error('Orientation failed');
+ await page.getByRole('button',{name:'单位矩阵',exact:true}).click();
+ const handles=page.locator('.geometry-workspace circle[role=button]');await handles.first().focus();await handles.first().press('ArrowRight');
+ if(await page.getByRole('spinbutton',{name:'几何矩阵第 1 行第 1 列',exact:true}).inputValue()!=='1.5')throw new Error('Keyboard geometry failed');
+ const svg=await page.locator('.geometry-workspace svg.transformation-plot').boundingBox(),handle=await handles.nth(1).boundingBox();
+ await page.mouse.move(handle.x+handle.width/2,handle.y+handle.height/2);await page.mouse.down();await page.mouse.move(svg.x+svg.width*(275/450),svg.y+svg.height*(125/450),{steps:8});await page.mouse.up();
+ if(await page.getByRole('spinbutton',{name:'几何矩阵第 1 行第 2 列',exact:true}).inputValue()!=='1'||await page.getByRole('spinbutton',{name:'几何矩阵第 2 行第 2 列',exact:true}).inputValue()!=='2')throw new Error('Pointer geometry failed');
+ await page.getByRole('button',{name:'直接观察结果',exact:true}).click();
+ await page.locator('.geometry-workspace').screenshot({path:'output/playwright/v1.5-geometry.png',animations:'disabled'});
+ await page.getByRole('button',{name:'BA：先 A 后 B',exact:true}).click();
+ await page.getByRole('button',{name:'前进一步',exact:true}).click();await page.getByRole('button',{name:'前进一步',exact:true}).click();
+ if(!(await page.locator('.composition-lab annotation').allTextContents()).some(text=>text.includes('(-2,1)')))throw new Error('Composition order failed');
+ await page.setViewportSize({width:390,height:844});await page.locator('.geometry-canvas').scrollIntoViewIfNeeded();
+ await page.screenshot({path:'output/playwright/v1.5-geometry-mobile.png',animations:'disabled'});
+ if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Geometry mobile overflow');
+ await page.setViewportSize({width:1440,height:1050});await nav.nth(3).click();
+ await page.locator('.elimination-stage').waitFor();
+ const response=()=>page.waitForResponse(r=>r.url().endsWith('/api/elimination')&&r.request().method()==='POST');
+ const act=async(name)=>{const pending=response();await page.getByRole('button',{name,exact:true}).click();const r=await pending;if(!r.ok())throw new Error('Elimination API '+r.status());return r.json();};
+ const setOp=async(kind,target,source,factor)=>{
+   await page.getByRole('combobox',{name:'行变换操作',exact:true}).selectOption(kind);
+   await page.getByRole('combobox',{name:'目标行',exact:true}).selectOption(String(target));
+   if(kind!=='scale')await page.getByRole('combobox',{name:'来源行',exact:true}).selectOption(String(source));
+   if(kind!=='swap')await page.getByRole('textbox',{name:'行变换倍数',exact:true}).fill(factor);
+ };
+ const fillRow=async(values)=>{for(let i=0;i<values.length;i++)await page.getByRole('textbox',{name:`目标行结果第 ${i+1} 列`,exact:true}).fill(values[i]);};
+ const selectTask=async(id)=>{const pending=response();await page.getByRole('combobox',{name:'选择消元题目',exact:true}).selectOption(id);const data=await(await pending).json();await page.locator('.elimination-stage').waitFor();return data;};
+ await setOp('add',1,0,'-2');await fillRow(['0','1','3']);let state=await act('核验并执行');
+ if(state.accepted||state.history.length||state.error_kind!=='arithmetic')throw new Error('Wrong row advanced');
+ await fillRow(['0','1','2']);state=await act('核验并执行');if(!state.accepted)throw new Error('Correct row rejected');
+ await page.locator('.elimination-history button').first().click();if(!await page.getByRole('combobox',{name:'行变换操作',exact:true}).isDisabled())throw new Error('Historical matrix editable');
+ await page.getByRole('button',{name:'返回当前矩阵',exact:true}).click();state=await act('撤销最近一步');if(state.history.length)throw new Error('Undo failed');
+ await setOp('add',1,0,'-2');await fillRow(['0','1','2']);state=await act('核验并执行');
+ await setOp('add',0,1,'-1');await fillRow(['1','0','1']);state=await act('核验并执行');
+ if(state.summary.classification!=='unique'||state.summary.solution.join(',')!=='1,2')throw new Error('Unique solution failed');
+ await selectTask('infinite');await setOp('add',1,0,'-2');await fillRow(['0','0','0']);state=await act('核验并执行');
+ if(state.summary.classification!=='infinite')throw new Error('Infinite solution failed');
+ await selectTask('none');await setOp('add',1,0,'-2');await fillRow(['0','0','1']);state=await act('核验并执行');
+ await setOp('add',0,1,'-2');await fillRow(['1','1','0']);state=await act('核验并执行');
+ if(state.summary.classification!=='none')throw new Error('Inconsistent solution failed');
+ state=await selectTask('swap');
+ for(let i=0;i<15&&!state.summary.is_reduced;i++){
+   await page.getByRole('button',{name:'需要一点提示',exact:true}).click();
+   await page.getByRole('button',{name:'填入操作，结果由我算',exact:true}).click();
+   state=await act(state.next_hint.operation.kind==='swap'?'执行换行':'演示本步（不算自主完成）');
+ }
+ if(state.summary.solution.join(',')!=='1,1,2')throw new Error('Swap task failed');
+ await page.setViewportSize({width:390,height:844});await page.locator('.elimination-conclusion').scrollIntoViewIfNeeded();
+ await page.screenshot({path:'output/playwright/v1.5-elimination-mobile.png',animations:'disabled'});
+ if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Elimination mobile overflow');
+ await page.setViewportSize({width:1440,height:1050});await selectTask('unique');await setOp('add',1,0,'-2');await fillRow(['0','1','2']);
+ let release,seen;const hold=new Promise(resolve=>release=resolve),captured=new Promise(resolve=>seen=resolve);
+ const handler=async route=>{const body=route.request().postDataJSON();if(body.task_id==='unique'&&body.operation){seen();await hold;}await route.continue();};
+ await page.route('**/api/elimination',handler);
+ const late=page.waitForResponse(r=>r.url().endsWith('/api/elimination')&&r.request().postDataJSON()?.task_id==='unique'&&r.request().postDataJSON()?.operation);await page.getByRole('button',{name:'核验并执行',exact:true}).click();await captured;
+ const current=await selectTask('none');release();await late;await page.unroute('**/api/elimination',handler);
+ if(current.task_id!=='none'||await page.getByRole('combobox',{name:'选择消元题目',exact:true}).inputValue()!=='none')throw new Error('Late operation overwrote task');
+ await page.waitForFunction(()=>document.querySelector('.elimination-stage .katex annotation')?.textContent.includes('5'));
+ if(await page.locator('.elimination-history button').count()!==1)throw new Error('Late history leaked');
+ if(await page.locator('.katex-error').count()||errors.length)throw new Error(JSON.stringify(errors));
+ await page.evaluate(async()=>{const prefix=document.querySelector('meta[name="coach-api-base"]')?.content||'';const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};const me=await(await fetch(prefix+'/api/me',{headers})).json();const deleted=await fetch(prefix+'/api/account',{method:'DELETE',headers,body:JSON.stringify({account_id:me.id})});if(!deleted.ok)throw new Error('Cleanup failed');localStorage.removeItem('stuck-coach-token');});
+ return {foundationLessons:3,foundationChecks:6,geometryPointer:true,geometryKeyboard:true,predictionReset:true,composition:true,eliminationTasks:4,wrongRowPreserved:true,undoReplay:true,lateResponseIsolated:true,mobileOverflow:false,mathErrors:0,errors,testAccountRemoved:true};
+}
