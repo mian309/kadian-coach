@@ -32,7 +32,7 @@
 - [x] 3. 选题：新建 practice_selection.py、test_practice_selection.py；近期错误/样例/未练题/旧任务回退及绑定测试；修改 exam.save_plan/decorate。
 - [x] 4. UI：RemediationDesk.tsx、SynthesisStudio.tsx、remediation.css，接入 ExamCenter/LearningLibrary/CourseLesson、API 类型；验证筛选与入口。
 - [x] 5. 回归：全部后端/前端、真实浏览器新增流程与旧流程；独立审查修复。
-- [ ] 6. 发布：v1.10.0/code12；备份部署、服务器回归、APK、公开 GitHub 及源码包。
+- [x] 6. 发布：v1.10.0/code12；备份部署、服务器回归、APK、公开 GitHub 及源码包。
 
 ## Interfaces
 
@@ -51,3 +51,7 @@ choose_practice(concept_id,sessions) -> {exercise_id,selection_reason}；不变�
 本地后端 793 项、前端 33 项通过，生产构建通过；新增补弱专项和既有六章、期末、知识、布局、保存进度浏览器流程全部通过。内容专项 44 项验证 17 个反例、6 个案例及 30 条公式。独立只读审查另跑 63 项专项及内存计划回归，核对全部 17 个旧入口、选题冻结、异题证据隔离和预算。
 
 审查发现并修复：正交变换条件不能写成必要条件；变式首答原按秒截断，同秒稍晚作答可能漏计。前者新增非正交但偶然相等的反例，后者仅对作答时间保存微秒，以检测前、同时、稍后三种 API 用例验证，不放宽时间比较。历史秒级记录无法恢复同秒先后，保守不计该边界证据。当前无遗留 P1/P2。
+
+发布完成：应用及前端版本 `1bda5a6edd808890964acac98fdcb5b5f13e9092`；[公开 v1.10.0](https://github.com/mian309/kadian-coach/releases/tag/v1.10.0)。服务器 792 项通过、1 项 Node/KaTeX 开发依赖检查跳过；相同公式已在本地及公网浏览器通过。公网六组流程通过，测试账号均清理。112 个部署文件与发布版本逐一一致，SOURCE_REVISION/UI_REVISION 均已登记。备份 `/opt/kadian/backups/before-v1.10-20261203145702` 权限 700，kadian/yingxu 正常。
+
+Android 1.10.0/code12 已校验 v2/v3 签名及 64 个网页资源。公开 APK 为 1,141,214 字节、SHA256 `7d857499bcb0061eea5c92456843d9001d9b206f351a1b4b261689adef9daabb`；源码包为 6,828,168 字节、SHA256 `2013af28241c0650af26e824bb0a039ce1ae155044c5c8bd29ecc05bd2467e08`。两个远端附件大小及摘要已核对；源码包未含私有数据或密钥。本次收尾提交只记录验收结果，发布与部署继续对应上述应用提交。
