@@ -15,6 +15,8 @@ from .course_exam import BeginCommand, AnswerCommand, CancelCommand, begin_attem
 
 CARDS = {**LEGACY_CARDS, **COURSE_CARDS}
 from .storage import ExamAttempt, StudyPlan, LearningSession, Variant, now
+from .practice_selection import choose_practice, task_exercise
+from .remediation import build_remediation
 
 
 def local_day(value=None):
@@ -93,7 +95,7 @@ def decorate(tasks, plan, sessions, variants):
         elif kind == 'check':
             task['action'] = {'kind': 'check', 'id': task['id'], 'scope': task.get('scope', list(LEGACY_TOPICS))}
         else:
-            exercise = CARDS[concept]['exercise_id']
+            exercise = task_exercise(task)
             # A hint/read event also changes updated_at; it must not turn an old
             # solved example into new evidence for this plan.
             session = next((s for s in sessions if s.exercise_id == exercise and s.created_at >= plan.created_at), None)
@@ -182,7 +184,7 @@ def dashboard(db, owner):
             'draft': attempt_json(next(a for a in attempts if a.active_key), db) if any(a.active_key for a in attempts) else None,
             'latest': attempt_json(latest_report, db) if latest_report else None,
             'history': [{'id': a.id, 'form': a.form, 'correct': a.report['correct'], 'total': a.report['total'], 'updated_at': iso(a.updated_at)} for a in attempts if a.report][:6],
-            'evidence': evidence, 'due': due_tasks(variants)}
+            'evidence': evidence, 'due': due_tasks(variants), 'remediation': build_remediation(attempts, sessions, variants)}
 
 
 def save_plan(db, owner, body):
@@ -207,10 +209,14 @@ def save_plan(db, owner, body):
     tasks = []
     for key in scope:
         card = CARDS[key]
+        previous_practice = next((t for t in row.tasks if t.get('concept_id') == key and t['kind'] == 'exercise'), None) if row else None
+        practice = {'exercise_id': task_exercise(previous_practice),
+                    'selection_reason': previous_practice.get('selection_reason', '保留本轮已经安排的练习，历史进度继续有效。')} if previous_practice else choose_practice(key, sessions)
         reason = priorities.get(key, {}).get('reason', '尚无摸底结果，先按章节基础顺序建立学习证据。')
         if key in recent and recent[key].diagnosis['status'] != 'verified': reason = '最近一次推导还需修正；先核对条件，再用一道基础题检验。'
         for kind, minutes, title in [('read', 5, '梳理条件'), ('exercise', 10, '写出推导'), ('independent', 8, '换题独立做'), ('recall', 4, '合上资料回忆')]:
-            tasks.append({'id': f'{kind}:{key}', 'kind': kind, 'concept_id': key, 'title': card['title'] + ' · ' + title, 'minutes': minutes, 'reason': reason})
+            tasks.append({'id': f'{kind}:{key}', 'kind': kind, 'concept_id': key, 'title': card['title'] + ' · ' + title, 'minutes': minutes, 'reason': reason,
+                          **(practice if kind in ('exercise','independent') else {})})
     if set(scope) == set(LEGACY_TOPICS):
         tasks.append({'id': 'check:chapter', 'kind': 'check', 'title': '基础专题混合检测', 'scope': list(LEGACY_TOPICS), 'minutes': 10, 'reason': '交叉检查已选的五个基础专题，结果按专题分别展示。'})
     else:

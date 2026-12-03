@@ -109,3 +109,17 @@ Android 1.7.0（versionCode 9）通过 v2/v3 签名和 APK 与当前 frontend/di
 Android 1.9.0（versionCode 11）通过 v2/v3 签名与 64 个内置网页文件逐字节一致性检查，APK SHA256 为 `b3b1f4dbc8fc34a7c952f4c6420ad443f83b2e17e9956dbad623d3b4d17f9f24`。未进行实体手机、PostgreSQL 或真实学生提分效果验收。本轮未重复 OCR 性能、负载压力测试。
 
 证据：output/backend-tests.log、frontend-tests.log、server-tests-v19.log、browser-course-{local,cloud}.log、browser-exam-{local,cloud}.log、browser-ui-{local,cloud}.log、browser-progress-{local,cloud}.log，以及 v1.9- 截图。
+
+## v1.10 补弱与综合串讲（2026-12-03）
+
+本地后端 793 项、前端 33 项测试和生产构建通过。服务器 792 项通过、1 项跳过：服务器不安装 Node/KaTeX 开发依赖，因此跳过 Python 发起的公式渲染检查；30 条新增公式已在本地和公网真实浏览器验证。服务器另有测试客户端依赖的弃用提示。
+
+新增 17 条易混辨析、6 个综合案例、24 步推导和 6 个迁移问题。44 项内容测试以 SymPy 独立核对反例、参数分支、零空间、最小二乘、重根、对角化与合同惯性，并核对内容中的实际矩阵。独立只读审阅发现一处把正交的充分条件写成必要条件的表述，已修正并加入非正交但偶然相等的反例；另发现同秒首答时间截断导致漏计，已只对作答时间保留微秒，并验证检测前、同时、检测后三个边界。历史秒级记录无法恢复同秒先后，按保守规则不计该边界证据。无遗留 P1/P2。
+
+本地和公网六组浏览器流程通过：补弱与串讲、六章课程、原十题期末流程、多尺寸布局、旧五专题知识查阅、消元保存进度。补弱专项实测跨试卷保留、最新原题正确后销项、信号筛选、定向检测、选择近期错题、重排冻结和指定练习完成证据；逐节检查 17 条辨析并展开 6 个案例的全部 24 步。四种宽度下无页面溢出、数学渲染错误或 JavaScript 异常。
+
+原 45 组页面布局、20 组知识模块布局、刷新续答、取消确认、等价特征向量、74 项六章计划、预算限制和双窗口 409 冲突继续通过。每组流程均删除自己的临时测试账号。API 测试覆盖草稿答案不进入补弱、账号隔离、相同 ID 内容更新的历史独立性、旧计划兼容，以及其他题不能完成指定计划任务。
+
+Android 1.10.0（versionCode 12）通过 v2/v3 签名和与 frontend/dist 的 64 个内置文件逐字节核对；APK SHA256 为 `7d857499bcb0061eea5c92456843d9001d9b206f351a1b4b261689adef9daabb`。未进行实体手机、PostgreSQL、OCR 压力或真实学生提分效果验收。
+
+证据：output/backend-tests.log、frontend-tests.log、server-tests-v110.log、browser-remediation-{local,cloud}.log、browser-course-{local,cloud}.log、browser-exam-{local,cloud}.log、browser-ui-{local,cloud}.log、browser-knowledge-{local,cloud}.log、browser-progress-{local,cloud}.log 和 v1.10- 截图。

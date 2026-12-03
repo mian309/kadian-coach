@@ -30,6 +30,7 @@ from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
 from . import exam
+from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
 from .course_catalog import CHAPTERS, TOPICS
 from .course_content import COURSE_LESSONS
 from .providers import assess, provider_status, run_ocr_job
@@ -39,8 +40,8 @@ ROOT = Path(__file__).resolve().parents[2]
 Image.MAX_IMAGE_PIXELS = 16_000_000
 
 
-def stamp(value):
-    return value.isoformat(timespec='seconds') + 'Z' if value else None
+def stamp(value, *, timespec='seconds'):
+    return value.isoformat(timespec=timespec) + 'Z' if value else None
 
 
 def password_hash(password, salt=None):
@@ -339,12 +340,15 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/course')
     def course_catalog():
-        return {'chapters': CHAPTERS, 'topics': TOPICS, 'exercise_count': len(list_exercises()), 'diagnostic_question_count': 68}
+        return {'chapters': CHAPTERS, 'topics': TOPICS, 'exercise_count': len(list_exercises()), 'diagnostic_question_count': 68,
+                'misconceptions': MISCONCEPTIONS, 'synthesis_cases': SYNTHESIS_CASES}
 
     @app.get('/api/knowledge')
     def knowledge():
         result = []
         for key, value in KNOWLEDGE.items():
+            value = {**value, 'misconception': MISCONCEPTIONS[key],
+                     'synthesis_ids': [case['id'] for case in SYNTHESIS_CASES if key in case['concept_ids']]}
             if key in COURSE_LESSONS:
                 result.append({'id': key, **value, 'course': COURSE_LESSONS[key]})
                 continue
@@ -526,7 +530,8 @@ def create_app(data_dir=None, testing=False):
             Variant.id == row.id, Variant.owner_id == user.id,
             Variant.attempts == row.attempts, Variant.completed.is_(False)
         ).values(attempts=attempts, first_correct=first_correct, completed=correct,
-                 due_at=due_at, submissions=[*row.submissions, {'response': body.answer, 'correct': correct, 'at': stamp(now())}]
+                 # Retain order against microsecond exam timestamps, even within one second.
+                 due_at=due_at, submissions=[*row.submissions, {'response': body.answer, 'correct': correct, 'at': stamp(now(), timespec='microseconds')}]
         ).execution_options(synchronize_session=False))
         if changed.rowcount != 1:
             db.rollback()

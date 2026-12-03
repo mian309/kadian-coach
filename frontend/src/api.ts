@@ -1,4 +1,5 @@
 import type { CourseLessonData } from './course';
+import type { Misconception } from './remediation';
 
 export type User = {
   id: string;
@@ -118,6 +119,8 @@ export type KnowledgeGuide = {
   connections: {id:string;reason:string}[];
 };
 export type Knowledge = {
+  misconception?: Misconception;
+  synthesis_ids?: string[];
   chapter_id?: string;
   prerequisites?: string[];
   course?: CourseLessonData;

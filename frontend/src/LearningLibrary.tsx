@@ -11,6 +11,8 @@ import { LearningWorkshop, WorkshopNav } from './LearningWorkshop';
 import type { WorkshopMode } from './LearningWorkshop';
 import { ChapterPicker, CourseMap, CourseLesson } from './CourseLesson';
 import { chapterOf } from './course';
+import { MisconceptionCard } from './MisconceptionCard';
+import { SynthesisStudio } from './SynthesisStudio';
 
 const lessons: Record<string, {intro:string; points:string[]; mistake:string; question:string; options:string[]; correct:number; explanation:string}> = {
   determinant: {intro:'把一个方阵变成一个数，先从最小的二阶情形开始。',points:['先找主对角线：左上角与右下角相乘。再找副对角线：右上角与左下角相乘。','两个乘积之间做减法。副对角线乘积如果为负数，减去它就相当于加上其绝对值。','对方阵，行列式为零意味着不可逆。二阶公式不能直接套在三阶矩阵上。'],mistake:'把 ad − bc 写成 ad + bc，或把对角线相乘写成相加。',question:'二阶方阵两行完全相同，它的行列式是多少？',options:['一定为 0','一定为 1','等于第一行元素之和'],correct:0,explanation:'两行相同时，ad 和 bc 两个乘积相等，相减后为 0。'},
@@ -56,6 +58,7 @@ function Lesson({card,onPractice,exercises,onStart,knowledge,onSelect}:{card:Kno
     <div className="lesson-intro"><span className="lesson-kicker">概念 {card.section} · 自编教学资料</span><h2>{card.title}</h2><p>{lesson.intro}</p><MathBlock value={card.formula}/></div>
     <nav className="lesson-mode" aria-label="讲解分区"><button aria-pressed={mode==='concept'} onClick={()=>setMode('concept')}>概念与方法</button><button aria-pressed={mode==='practice'} onClick={()=>setMode('practice')}>例题与自测</button>{card.extension&&<button aria-pressed={mode==='transfer'} onClick={()=>setMode('transfer')}>推导与迁移</button>}</nav>
     <div className="lesson-panel" hidden={mode!=='concept'}>
+      {card.misconception&&<MisconceptionCard item={card.misconception}/>}
       <ConceptGuide card={card} knowledge={knowledge} onSelect={onSelect}/>
       <details className="lesson-recap" open={!card.guide || undefined}><summary>快速回顾与一分钟自测</summary><div className="lesson-body"><section><h3>把要点再过一遍</h3><ol>{lesson.points.map(p=><li key={p}>{p}</li>)}</ol><div className="mistake-note"><Lightbulb size={21}/><div><strong>最容易卡住的地方</strong><p>{lesson.mistake}</p></div></div></section>
       <section className="concept-check"><h3>{lesson.question}</h3><div>{lesson.options.map((option,i)=><button key={option} aria-pressed={choice===i} onClick={()=>setChoice(i)} className={choice===i?'chosen':''}><span>{String.fromCharCode(65+i)}</span>{option}</button>)}</div>{choice!==null&&<div role="status" className={'check-feedback '+(choice===lesson.correct?'correct':'retry')}><strong>{choice===lesson.correct?'理解正确':'再核对一下概念'}</strong><p>{lesson.explanation}</p><button className="text-button" onClick={()=>setChoice(null)}><RotateCcw size={14}/>重新思考</button></div>}<small>概念自测不计入独立练习成绩。</small></section></div></details>
@@ -68,22 +71,27 @@ function Lesson({card,onPractice,exercises,onStart,knowledge,onSelect}:{card:Kno
 
 export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConcept="determinant",onReturn,returnLabel}:{onReturn?:()=>void;returnLabel?:string;initialConcept?:string;knowledge:Knowledge[];exercises:Exercise[];records:Session[];onStart:(id:string)=>void}){
   const [selected,setSelected]=useState(initialConcept);
+  const [synthesis,setSynthesis]=useState(false);
+  const [synthesisCase,setSynthesisCase]=useState('');
   const [workshop,setWorkshop]=useState<WorkshopMode>('concept');
   const [query,setQuery]=useState('');
   const [chapter,setChapter]=useState('all');
   const topics=Object.fromEntries(exercises.map(exercise=>[exercise.concept_id,exercise.topic]));
   const filtered=filterKnowledge(knowledge,query,topics).filter(k=>chapter==='all'||chapterOf(k.id,k.chapter_id)===chapter);
   const card=filtered.find(k=>k.id===selected)||filtered[0];
-  const selectLesson=(id:string)=>{setWorkshop('concept');setSelected(id);setQuery('');setChapter('all');requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));};
+  const selectLesson=(id:string)=>{setSynthesis(false);setWorkshop('concept');setSelected(id);setQuery('');setChapter('all');requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));};
   return <div className="knowledge-studio course-knowledge">
     {onReturn&&<button className="button secondary" onClick={onReturn}>{returnLabel}<ArrowRight size={16}/></button>}
     <div className="page-heading"><div><span className="eyebrow">先理解，再推导</span><h1>公式背后，也有清楚的道理。</h1><p>从适用条件与反例，学到完整推导、错解辨析和分层自测。</p></div><BookOpen size={34}/></div>
-    <WorkshopNav mode={workshop} onMode={setWorkshop}/>
-    <LearningWorkshop mode={workshop} onMode={setWorkshop} onConcept={selectLesson}/>
-    <div hidden={workshop!=='concept'}>
+    <WorkshopNav mode={workshop} onMode={mode=>{setSynthesis(false);setWorkshop(mode);}}/>
+    <div className="synthesis-entry"><div><strong>单个概念会了，综合题怎么连起来？</strong><p>用六个案例练习选方法、核对条件和解释结论。</p></div><button className="button secondary" aria-pressed={synthesis} onClick={()=>setSynthesis(!synthesis)}>综合串讲 <ArrowRight size={16}/></button></div>
+    {synthesis&&<SynthesisStudio initialCase={synthesisCase} exercises={exercises} onLearn={selectLesson} onStart={onStart} onClose={()=>setSynthesis(false)}/>}
+    <div hidden={synthesis}><LearningWorkshop mode={workshop} onMode={setWorkshop} onConcept={selectLesson}/></div>
+    <div hidden={synthesis||workshop!=='concept'}>
     <CourseMap knowledge={knowledge} exercises={exercises} onSelect={selectLesson}/>
     <details className="course-legacy-path"><summary>基础五专题的进阶路线</summary><ChapterPath knowledge={knowledge.filter(k=>!k.course)} exercises={exercises} records={records} onSelect={selectLesson}/></details>
     <ChapterPicker value={chapter} onChange={setChapter} label="筛选知识章节"/>
+    {!!card?.synthesis_ids?.length&&<div className="synthesis-related"><span>正在学习：{card.title}</span><button className="text-button" onClick={()=>{setSynthesisCase(card.synthesis_ids![0]);setSynthesis(true);}}>放进综合题理解 <ArrowRight size={14}/></button></div>}
     <div className="knowledge-search"><label className="search-field"><Search size={18}/><input aria-label="搜索知识内容" placeholder="搜索概念、条件或疑问，如：方阵、主元、面积" value={query} onChange={e=>setQuery(e.target.value)}/></label><span role="status">找到 {filtered.length} / {knowledge.length} 个知识点</span>{query&&<button className="text-button" onClick={()=>setQuery('')}>清除知识搜索</button>}</div>
     <div className="studio-layout"><nav className="lesson-nav" aria-label="选择知识讲解">{filtered.map(k=><button key={k.id} aria-current={card?.id===k.id?'page':undefined} onClick={()=>setSelected(k.id)}><span>{k.section}</span><strong>{topics[k.id]}</strong><ArrowRight size={15}/></button>)}</nav>
       {card?<Lesson key={card.id} card={card} knowledge={knowledge} onSelect={selectLesson} exercises={exercises} onStart={onStart} onPractice={()=>{const e=exercises.find(e=>e.concept_id===card.id);if(e)onStart(e.id)}}/>:<div className="library-empty knowledge-empty"><Search size={30}/><h2>没有找到对应知识点</h2><p>试试“阶梯形”“可逆”或“乘法顺序”。多个关键词用空格隔开。</p><button className="button secondary" onClick={()=>{setQuery('');setChapter('all');}}>查看全部知识点</button></div>}

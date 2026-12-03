@@ -12,6 +12,7 @@ import "./experience.css";
 import "./transfer.css";
 import "./exam.css";
 import "./course.css";
+import "./remediation.css";
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

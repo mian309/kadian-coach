@@ -149,7 +149,11 @@ def test_learning_evidence_retest_timing_and_old_hint_cannot_complete_plan(tmp_p
             db.commit()
         state = client.get('/api/exam', headers=headers).json()
         assert not next(t for t in state['plan']['tasks'] if t['id']=='exercise:determinant')['done']
-        session = client.post('/api/sessions', headers=headers, json={'exercise_id':'det-01','steps':['det(A) = 5']}).json()
+        from coach.curriculum import get_exercise
+        from sympy import Matrix
+        planned = next(t for t in state['plan']['tasks'] if t['id']=='exercise:determinant')['exercise_id']
+        expected_det = Matrix(get_exercise(planned)['matrices']['A']).det()
+        session = client.post('/api/sessions', headers=headers, json={'exercise_id':planned,'steps':[f'det(A) = {expected_det}']}).json()
         generated = client.post('/api/sessions/'+session['id']+'/variant', headers=headers).json()
         with app.state.db() as db:
             value = db.get(Variant, generated['id'])

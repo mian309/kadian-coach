@@ -4,11 +4,12 @@ import { api } from './api';
 import { ChapterPicker } from './CourseLesson';
 import { CourseScope } from './CourseScope';
 import { scopeMinutes } from './course';
+import { RemediationDesk } from './RemediationDesk';
 import { MathBlock } from './components';
 import { dayOffset, daysBetween, todayQueue, type ExamAction, type ExamAnswer, type ExamAttempt, type ExamDashboard, type ExamTask, type ReviewCard } from './exam';
 
-type Tab = 'today' | 'schedule' | 'check' | 'cards';
-const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习' }, { id: 'schedule', title: '复习日程' }, { id: 'check', title: '章节摸底' }, { id: 'cards', title: '考前速记' }];
+type Tab = 'today' | 'schedule' | 'check' | 'cards' | 'repair';
+const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习' }, { id: 'schedule', title: '复习日程' }, { id: 'check', title: '章节摸底' }, { id: 'cards', title: '考前速记' }, { id: 'repair', title: '补弱清单' }];
 const KIND = { read: '补条件', exercise: '写推导', independent: '独立做', recall: '主动回忆', check: '混合检测' };
 const SIGNAL: Record<string, string> = { confident_error: '有把握却答错', needs_review: '需要补习', fragile_correct: '答对但把握不足', secure_correct: '答对且有把握' };
 
@@ -120,10 +121,11 @@ export function ExamCenter({ onAction, onLearn }: { onAction: (action: ExamActio
         {plan.deferred > 0 && <div className="exam-alert">考前时间不足，{plan.deferred} 项尚未排入。建议缩小复习范围或增加每天的时间。<button className="text-button" onClick={openEditor}>调整安排</button></div>}
         {days !== null && days >= 0 && days < 3 && <p className="exam-soft-note">距离考试不足三天，今天新做的独立练习来不及在考前完成三日复测；可考后继续检验。</p>}
       </section>}
+      {!!data.remediation?.items.length&&<section className="remediation-entry"><div><strong>还有 {data.remediation.items.length} 道检测题值得回看</strong><p>包括有把握却答错和答对但不确定的题，已按专题整理。</p></div><button className="button secondary" onClick={()=>setTab('repair')}>打开补弱清单 <ArrowRight size={16}/></button></section>}
       <Evidence data={data} onLearn={onLearn} />
     </>}
     {plan?.prerequisite_gaps && plan.prerequisite_gaps.length > 0 && <details className="course-gap"><summary>所选范围有前置知识未纳入计划</summary><p>计划尊重你的考试范围；遇到这些卡点时，可以先回看下面的知识。</p>{plan.prerequisite_gaps.map(gap => <div key={gap.id}><strong>{data.cards[gap.id].title}</strong><span> 建议先理解：</span>{gap.needs.map(id => <button className="text-button" key={id} onClick={() => onLearn(id)}>{data.cards[id].title}</button>)}</div>)}</details>}
-    {tab === 'schedule' && plan && <section className="exam-schedule"><div className="exam-section-heading"><div><h2>每天都有具体的一步</h2><p>完成情况自动核验；“补条件”和“主动回忆”为本人确认。更改范围只影响安排，历史作答保留。</p></div><button className="text-button" onClick={openEditor}><RefreshCw size={15} />从今天重排</button></div>
+    {tab === 'schedule' && plan && <section className="exam-schedule"><div className="exam-section-heading"><div><h2>每天都有具体的一步</h2><p>完成情况自动核验；“补条件”和“主动回忆”为本人确认。重排保留已安排题目，练习与独立题按同题核验。</p></div><button className="text-button" onClick={openEditor}><RefreshCw size={15} />从今天重排</button></div>
       {Array.from(new Set(plan.tasks.map(t => t.date))).sort((a, b) => (a || '9999').localeCompare(b || '9999')).map(day => <section className="exam-day" key={day || 'deferred'}><div className="exam-day-label"><strong>{day ? day.slice(5).replace('-', ' / ') : '待安排'}</strong><span>{day === data.today ? '今天' : day && day < data.today ? '此前安排' : day ? '复习日' : '预算不足'}</span><small>约 {plan.tasks.filter(t => t.date === day).reduce((n, t) => n + t.minutes, 0)} 分钟</small></div><div className="exam-day-tasks">{plan.tasks.filter(t => t.date === day).map(task => <TaskRow key={task.id} task={task} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}</div></section>)}
       <p className="exam-soft-note">到期的三日复测会在“今日复习”优先出现，占用当天预算。没有排满的日期可以休息，不会自动添加无关任务。</p>
     </section>}
@@ -139,6 +141,7 @@ export function ExamCenter({ onAction, onLearn }: { onAction: (action: ExamActio
       </div> : <div className="exam-empty"><Target size={30} /><h3>正确答案和把握程度，一起看</h3><p>“猜对”会安排换题验证；“有把握却答错”会优先核对概念条件。选出最真实的把握程度即可。</p></div>}
       {data.history.length > 0 && <details className="exam-history"><summary>最近的检测记录（最多显示 6 次）</summary>{data.history.map(item => <p key={item.id}>{new Date(item.updated_at).toLocaleString('zh-CN')} · {item.form} 卷 · {item.correct}/{item.total} 题正确</p>)}<small>题目相同或近似，分数变化不能直接证明学习效果。</small></details>}
     </section>}
+    {tab === 'repair' && <RemediationDesk data={data} onLearn={onLearn} onAction={onAction} onCheck={scope=>{setCheckScope(scope);setTab('check');}}/>}
     {tab === 'cards' && <section className="exam-cards"><div className="exam-section-heading"><div><h2>考前速记，也要记住条件</h2><p>{Object.keys(data.cards).length} 个专题，{Object.values(data.cards).reduce((sum, card) => sum + card.recall.length, 0)} 个主动回忆问题。先合上答案说一遍，再展开核对。</p></div></div><ChapterPicker value={cardChapter} onChange={id => { setCardChapter(id); const next = Object.keys(data.cards).find(key => id === 'all' || data.topics[key].chapter_id === id); if (next) setCardId(next); }} label="筛选速记章节"/><div className="exam-card-picker" aria-label="复习专题">{Object.entries(data.cards).filter(([id]) => cardChapter === 'all' || data.topics[id].chapter_id === cardChapter).map(([id, card]) => <button key={id} aria-pressed={cardId === id} onClick={() => setCardId(id)}>{card.title}</button>)}</div><RevisionCard key={cardId} card={data.cards[cardId]} onLearn={() => onLearn(cardId)} onPractice={() => onAction({ kind: 'exercise', id: data.cards[cardId].exercise_id })} />
       {plan && <div className="exam-card-ack">{plan.tasks.filter(t => t.concept_id === cardId && ['read','recall'].includes(t.kind)).map(task => <button key={task.id} className="button secondary" disabled={busy} onClick={() => acknowledge(task)}>{task.done && <Check size={15} />}{task.done ? `撤销：${KIND[task.kind]}` : task.kind === 'read' ? '我已读完并核对条件' : '我已独立回忆后核对'}</button>)}<small>这是自报学习记录；独立作答和复测另行检验。</small></div>}
     </section>}
@@ -164,7 +167,7 @@ function PlanEditor({ data, busy, onSave, onClose }: { data: ExamDashboard; busy
 }
 
 function TaskRow({ task, busy, onAct, onAcknowledge }: { task: ExamTask; busy: boolean; onAct: (action: ExamAction) => void; onAcknowledge: (task: ExamTask) => void }) {
-  return <article className={`exam-task${task.done ? ' exam-task-done' : ''}`}><div className="exam-task-icon">{task.done ? <CheckCircle2 size={21} /> : task.kind === 'read' || task.kind === 'recall' ? <BookOpen size={21} /> : <Target size={21} />}</div><div className="exam-task-copy"><span className="exam-task-kind">{KIND[task.kind]}</span><h3>{task.title}</h3><p>{task.done ? task.evidence : task.reason}</p>{!task.done && task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) && <small>先完成同专题推导核验，再生成一道新的独立题。</small>}</div><span className="exam-minutes">约 {task.minutes} 分钟</span><div className="exam-task-controls"><button className="button secondary" disabled={busy} onClick={() => onAct(task.action)}>{task.done ? '再次查看' : task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) ? '先完成推导' : '开始任务'}</button>{['read','recall'].includes(task.kind) && <button className="text-button" disabled={busy} onClick={() => onAcknowledge(task)}>{task.done ? '撤销确认' : '确认已完成'}</button>}</div></article>;
+  return <article className={`exam-task${task.done ? ' exam-task-done' : ''}`}><div className="exam-task-icon">{task.done ? <CheckCircle2 size={21} /> : task.kind === 'read' || task.kind === 'recall' ? <BookOpen size={21} /> : <Target size={21} />}</div><div className="exam-task-copy"><span className="exam-task-kind">{KIND[task.kind]}</span><h3>{task.title}</h3><p>{task.done ? task.evidence : task.reason}</p>{task.selection_reason&&<p className="exam-task-selection">选题依据：{task.selection_reason}</p>}{!task.done && task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) && <small>先完成同专题推导核验，再生成一道新的独立题。</small>}</div><span className="exam-minutes">约 {task.minutes} 分钟</span><div className="exam-task-controls"><button className="button secondary" disabled={busy} onClick={() => onAct(task.action)}>{task.done ? '再次查看' : task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) ? '先完成推导' : '开始任务'}</button>{['read','recall'].includes(task.kind) && <button className="text-button" disabled={busy} onClick={() => onAcknowledge(task)}>{task.done ? '撤销确认' : '确认已完成'}</button>}</div></article>;
 }
 
 function Evidence({ data, onLearn }: { data: ExamDashboard; onLearn: (id: string) => void }) {

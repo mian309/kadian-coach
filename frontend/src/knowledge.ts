@@ -4,7 +4,7 @@ export function filterKnowledge(cards:Knowledge[],query:string,topics:Record<str
   const words=query.trim().toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return cards.filter(card=>{
     const guide=card.guide,lesson=card.lesson,extension=card.extension,course=card.course;
-    const parts=[card.title,card.body,card.formula,topics[card.id]||'',
+    const parts=[...(card.misconception?Object.values(card.misconception):[]),card.title,card.body,card.formula,topics[card.id]||'',
       guide?.intuition,guide?.application,...(guide?.notation.flatMap(item=>[item.symbol,item.meaning])||[]),
       ...(guide?.rules.flatMap(rule=>[rule.title,rule.condition,rule.formula,rule.explanation])||[]),
       ...(guide?Object.values(guide.counterexample):[]),...(guide?.method||[]),

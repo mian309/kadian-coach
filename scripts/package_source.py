@@ -29,6 +29,7 @@ with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compressleve
     evidence_names.update({'browser-ui-cloud.log', 'browser-ui-local.log', 'browser-depth-local.log', 'browser-knowledge-local.log', 'browser-workshop-local.log', 'browser-progress-local.log', 'browser-transfer-local.log', 'browser-transfer-cloud.log'})
     evidence_names.update({'browser-exam-local.log', 'browser-exam-cloud.log', 'server-tests-v18.log'})
     evidence_names.update({'browser-course-local.log', 'browser-course-cloud.log', 'server-tests-v19.log'})
+    evidence_names.update({'browser-remediation-local.log', 'browser-remediation-cloud.log', 'server-tests-v110.log'})
     evidence = [path for path in (ROOT/'output').iterdir() if path.is_file() and path.name in evidence_names]
     evidence.extend((ROOT/'output/playwright').glob('*.png'))
     for path in evidence:

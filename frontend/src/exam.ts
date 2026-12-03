@@ -1,7 +1,9 @@
 import type { CourseChapter, CourseTopic } from './course';
+import type { RemediationData } from './remediation';
 export type ExamAction = { kind: 'card' | 'check' | 'exercise' | 'session' | 'variant' | 'generate' | 'retest'; id: string; scope?: string[] };
 export type ExamTask = {
   id: string; kind: 'read' | 'recall' | 'exercise' | 'independent' | 'check'; concept_id?: string;
+  exercise_id?: string; selection_reason?: string;
   title: string; minutes: number; reason: string; date: string | null; done: boolean; evidence: string; action: ExamAction;
 };
 export type ReviewCard = { title: string; exercise_id: string; summary: string; formula: string; conditions: string[]; pitfalls: string[]; recall: { question: string; answer: string }[] };
@@ -16,6 +18,7 @@ export type ExamAttempt = { id: string; form: string; version: number; scope: st
 export type ExamPlan = { version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number; prerequisite_gaps?: {id: string; needs: string[]}[] };
 export type DueReview = { id: string; concept_id: string; title: string; minutes: number; due_at: string; action: ExamAction };
 export type ExamDashboard = {
+  remediation?: RemediationData;
   chapters: CourseChapter[]; topics: Record<string, CourseTopic>;
   today: string; cards: Record<string, ReviewCard>; plan: ExamPlan | null; draft: ExamAttempt | null; latest: ExamAttempt | null;
   evidence: Record<string, { steps: number; independent: number; retest: number }>;
