@@ -26,6 +26,12 @@ async (page) => {
       ['structure-fractions-clean', String.raw`\begin{pmatrix}\frac{1}{2}&0\\0&\frac{3}{4}\end{pmatrix}`],
       ['structure-two-matrices-clean', String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}\begin{pmatrix}5&6\\7&8\end{pmatrix}`],
       ['structure-rect-tiny', String.raw`C=\begin{pmatrix}7&-4&2\\0&8&-3\end{pmatrix}`],
+      ['complex-letters-case-clean', String.raw`\begin{pmatrix}A&a\\C&c\end{pmatrix}`],
+      ['complex-letters-indexed-small', String.raw`\begin{pmatrix}a_{11}&a_{12}\\a_{21}&a_{22}\end{pmatrix}`],
+      ['complex-fraction-full-small', String.raw`\begin{pmatrix}\frac{1}{3}&\frac{2}{5}\\\frac{3}{7}&\frac{4}{9}\end{pmatrix}`],
+      ['complex-fraction-nested-clean', String.raw`\begin{pmatrix}\frac{1}{\frac{2}{3}}&0\\0&1\end{pmatrix}`],
+      ['complex-fraction-power-small', String.raw`\begin{pmatrix}\frac{2^{3}}{4}&0\\0&1\end{pmatrix}`],
+      ['complex-product-plus-small', String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}+\begin{pmatrix}5&6\\7&8\end{pmatrix}`],
     ];
     for (const [index, [file, expected]] of samples.entries()) {
       if (index) await input.setInputFiles('evaluation/formula-ocr/images/' + file + '.png');

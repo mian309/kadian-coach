@@ -104,6 +104,9 @@ def recognize_structure(image, single, reader, *, layout_override=None):
             row = []
             for c, box in enumerate(boxes):
                 crop = image.crop(box)
+                from .formula_advanced_cells import fraction_strokes
+                if fraction_strokes(crop)[1]:
+                    return None  # A visible fraction bar cannot become an integer.
                 if not is_baseline_text(crop,min_letters=1):
                     return None
                 reading = read_consensus(crop,reader,minimum=.94)

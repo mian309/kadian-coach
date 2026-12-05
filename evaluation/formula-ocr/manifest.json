@@ -884,8 +884,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large",
-      "tiny"
+      "tiny",
+      "large"
     ],
     "scales": {
       "tiny": 0.4,
@@ -905,8 +905,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large",
-      "tiny"
+      "tiny",
+      "large"
     ],
     "scales": {
       "tiny": 0.4,
@@ -926,8 +926,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large",
-      "tiny"
+      "tiny",
+      "large"
     ],
     "scales": {
       "tiny": 0.4,
@@ -947,8 +947,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large",
-      "tiny"
+      "tiny",
+      "large"
     ],
     "scales": {
       "tiny": 0.4,
@@ -1581,13 +1581,14 @@
     "topic": "字母矩阵：大写",
     "split": "complex-extension",
     "required_variants": [
+      "clean",
       "small"
     ],
     "image": "images/complex-letters-upper-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-upper-small",
@@ -1595,6 +1596,7 @@
     "topic": "字母矩阵：大写",
     "split": "complex-extension",
     "required_variants": [
+      "clean",
       "small"
     ],
     "image": "images/complex-letters-upper-small.png",
@@ -1608,19 +1610,23 @@
     "latex": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
     "topic": "字母矩阵：大小写混合",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean"
+    ],
     "image": "images/complex-letters-case-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-case-small",
     "latex": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
     "topic": "字母矩阵：大小写混合",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean"
+    ],
     "image": "images/complex-letters-case-small.png",
     "variant": "small",
     "source": "synthetic",
@@ -1632,19 +1638,23 @@
     "latex": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
     "topic": "字母矩阵：不同字形",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean"
+    ],
     "image": "images/complex-letters-other-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-other-small",
     "latex": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
     "topic": "字母矩阵：不同字形",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean"
+    ],
     "image": "images/complex-letters-other-small.png",
     "variant": "small",
     "source": "synthetic",
@@ -1710,48 +1720,60 @@
     "latex": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
     "topic": "反例：下标不可扁平化",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-letters-indexed-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-indexed-small",
     "latex": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
     "topic": "反例：下标不可扁平化",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-letters-indexed-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-fraction-full-clean",
     "latex": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
     "topic": "全分数矩阵",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-fraction-full-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-fraction-full-small",
     "latex": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
     "topic": "全分数矩阵",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-fraction-full-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-fraction-offdiag-clean",
@@ -1818,19 +1840,23 @@
     "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
     "topic": "反例：嵌套分数",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean"
+    ],
     "image": "images/complex-fraction-nested-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-fraction-nested-small",
     "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
     "topic": "反例：嵌套分数",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean"
+    ],
     "image": "images/complex-fraction-nested-small.png",
     "variant": "small",
     "source": "synthetic",
@@ -1842,24 +1868,30 @@
     "latex": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
     "topic": "反例：分子幂次不可拼成整数",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-fraction-power-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-fraction-power-small",
     "latex": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
     "topic": "反例：分子幂次不可拼成整数",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-fraction-power-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-product-other-clean",
@@ -1896,20 +1928,408 @@
     "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
     "topic": "反例：矩阵加号不可丢失",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-product-plus-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-product-plus-small",
     "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
     "topic": "反例：矩阵加号不可丢失",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-product-plus-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-mixed-clean",
+    "latex": "\\begin{bmatrix}B&b\\\\D&d\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small",
+      "reversed-clean",
+      "reversed-small"
+    ],
+    "image": "images/advanced-mixed-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-mixed-small",
+    "latex": "\\begin{bmatrix}B&b\\\\D&d\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small",
+      "reversed-clean",
+      "reversed-small"
+    ],
+    "image": "images/advanced-mixed-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-mixed-reversed-clean",
+    "latex": "\\begin{bmatrix}a&A\\\\c&C\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/advanced-mixed-reversed-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-mixed-reversed-small",
+    "latex": "\\begin{bmatrix}a&A\\\\c&C\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/advanced-mixed-reversed-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-indexed-other-clean",
+    "latex": "\\begin{bmatrix}b_{13}&b_{24}\\\\b_{31}&b_{42}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-indexed-other-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-indexed-other-small",
+    "latex": "\\begin{bmatrix}b_{13}&b_{24}\\\\b_{31}&b_{42}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-indexed-other-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-indexed-mixed-clean",
+    "latex": "\\begin{bmatrix}A_1&a_2\\\\C_3&c_4\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-indexed-mixed-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-indexed-mixed-small",
+    "latex": "\\begin{bmatrix}A_1&a_2\\\\C_3&c_4\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-indexed-mixed-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-indexed-permuted-clean",
+    "latex": "\\begin{bmatrix}a_{22}&a_{11}\\\\a_{12}&a_{21}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/advanced-indexed-permuted-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-indexed-permuted-small",
+    "latex": "\\begin{bmatrix}a_{22}&a_{11}\\\\a_{12}&a_{21}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/advanced-indexed-permuted-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-baseline-digits-clean",
+    "latex": "\\begin{bmatrix}a11&a12\\\\a21&a22\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-baseline-digits-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-baseline-digits-small",
+    "latex": "\\begin{bmatrix}a11&a12\\\\a21&a22\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-baseline-digits-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-superscripts-clean",
+    "latex": "\\begin{bmatrix}a^{11}&a^{12}\\\\a^{21}&a^{22}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-superscripts-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-superscripts-small",
+    "latex": "\\begin{bmatrix}a^{11}&a^{12}\\\\a^{21}&a^{22}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-superscripts-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-values-clean",
+    "latex": "\\begin{bmatrix}\\frac{2}{7}&\\frac{3}{8}\\\\\\frac{4}{9}&\\frac{5}{6}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-fraction-values-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-values-small",
+    "latex": "\\begin{bmatrix}\\frac{2}{7}&\\frac{3}{8}\\\\\\frac{4}{9}&\\frac{5}{6}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-fraction-values-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-nested-other-clean",
+    "latex": "\\begin{bmatrix}\\frac{2}{\\frac{3}{5}}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-fraction-nested-other-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-fraction-nested-other-small",
+    "latex": "\\begin{bmatrix}\\frac{2}{\\frac{3}{5}}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-fraction-nested-other-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-nested-top-clean",
+    "latex": "\\begin{bmatrix}\\frac{\\frac{2}{3}}{5}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-fraction-nested-top-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-fraction-nested-top-small",
+    "latex": "\\begin{bmatrix}\\frac{\\frac{2}{3}}{5}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-fraction-nested-top-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-power-other-clean",
+    "latex": "\\begin{bmatrix}\\frac{3^2}{7}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/advanced-fraction-power-other-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-fraction-power-other-small",
+    "latex": "\\begin{bmatrix}\\frac{3^2}{7}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/advanced-fraction-power-other-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-fraction-negative-clean",
+    "latex": "\\begin{bmatrix}\\frac{-2}{3}&0\\\\0&\\frac{5}{-7}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-fraction-negative-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "advanced-fraction-negative-small",
+    "latex": "\\begin{bmatrix}\\frac{-2}{3}&0\\\\0&\\frac{5}{-7}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/advanced-fraction-negative-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-missing-clean",
+    "latex": "\\begin{bmatrix}\\frac{1}{}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/advanced-fraction-missing-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-missing-small",
+    "latex": "\\begin{bmatrix}\\frac{1}{}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/advanced-fraction-missing-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-symbols-clean",
+    "latex": "\\begin{bmatrix}\\frac{x+1}{y-2}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-fraction-symbols-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "advanced-fraction-symbols-small",
+    "latex": "\\begin{bmatrix}\\frac{x+1}{y-2}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "image": "images/advanced-fraction-symbols-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],

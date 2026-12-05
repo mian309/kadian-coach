@@ -88,6 +88,9 @@ def recognize_formula(model, image, text_reader=None):
             if structure is None:
                 from .formula_complex import recognize_complex
                 structure = recognize_complex(image,lambda crop:single_formula(model,crop),text_reader,result['text'])
+            if structure is None:
+                from .formula_advanced import recognize_advanced
+                structure = recognize_advanced(image,lambda crop:single_formula(model,crop),text_reader)
         except Exception as exc:
             import logging
             logging.getLogger('coach.ocr').warning('Supplemental formula OCR unavailable: %s',type(exc).__name__)

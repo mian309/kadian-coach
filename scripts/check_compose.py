@@ -98,7 +98,10 @@ try:
     for sample_id,method in [('structure-aug4-clean','matrix-cells'),('structure-system3-clean','system-rows'),('plain-det-clean','plain-text'),
                              ('holdout-quadratic-clean','quadratic-sides'),('structure-symbolic-clean','symbolic-matrix'),
                              ('structure-fractions-clean','fraction-matrix'),('structure-two-matrices-clean','matrix-product'),
-                             ('structure-rect-tiny','faint-matrix')]:
+                             ('structure-rect-tiny','faint-matrix'),('complex-letters-indexed-small','indexed-matrix'),
+                             ('complex-letters-case-clean','indexed-matrix'),('complex-fraction-full-small','recursive-fraction-matrix'),
+                             ('complex-fraction-nested-clean','recursive-fraction-matrix'),('complex-fraction-power-small','recursive-fraction-matrix'),
+                             ('complex-product-plus-small','matrix-operation')]:
         sample=next(row for row in manifest if row['id']==sample_id)
         raw=(root/'evaluation/formula-ocr'/sample['image']).read_bytes()
         sample_upload=call('POST','uploads',files={'file':(sample_id+'.png',raw,'image/png')})

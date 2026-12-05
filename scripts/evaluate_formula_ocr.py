@@ -80,12 +80,14 @@ def main():
         except Exception as exc:
             record.update(error=type(exc).__name__, match=False)
         record['required'] = row.get('required', False)
+        record['must_abstain'] = row.get('must_abstain', False)
         results.append(record)
         print(json.dumps({'id': row['id'], 'match': record['match'], 'legacy_match': record.get('legacy_match')},ensure_ascii=True),flush=True)
     report = {'scope': 'synthetic printed formulas; not handwriting or classroom accuracy', 'samples': len(results),
               'matches': sum(r['match'] for r in results), 'results': results,
               'previous_matches': sum(r.get('previous_match',False) for r in results),
               'previous_regressions': [r['id'] for r in results if r.get('previous_match') and not r['match']]}
+    report['unexpected_promotions']=[r['id'] for r in results if r['must_abstain'] and r.get('structure')]
     if baseline:
         report.update(compare_baseline(results,baseline))
     # RapidOCR flags persist between calls. A formula cell uses rec-only, while
@@ -104,7 +106,7 @@ def main():
     target = ROOT/args.report; target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({k:v for k,v in report.items() if k!='results'},ensure_ascii=False))
-    if args.check and (any(r['required'] and not r['match'] for r in results) or report.get('regressions') or report['previous_regressions'] or report.get('baseline_regressions') or report.get('baseline_fixture_changes') or not report['text_after_formula']['passed']):
+    if args.check and (any(r['required'] and not r['match'] for r in results) or report['unexpected_promotions'] or report.get('regressions') or report['previous_regressions'] or report.get('baseline_regressions') or report.get('baseline_fixture_changes') or not report['text_after_formula']['passed']):
         raise SystemExit('A required formula OCR regression failed; inspect the report.')
 
 

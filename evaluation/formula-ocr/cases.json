@@ -250,8 +250,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large",
-      "tiny"
+      "tiny",
+      "large"
     ],
     "scales": {
       "tiny": 0.4,
@@ -452,6 +452,7 @@
     "topic": "字母矩阵：大写",
     "split": "complex-extension",
     "required_variants": [
+      "clean",
       "small"
     ]
   },
@@ -460,14 +461,18 @@
     "latex": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
     "topic": "字母矩阵：大小写混合",
     "split": "complex-extension",
-    "required_variants": []
+    "required_variants": [
+      "clean"
+    ]
   },
   {
     "id": "complex-letters-other",
     "latex": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
     "topic": "字母矩阵：不同字形",
     "split": "complex-extension",
-    "required_variants": []
+    "required_variants": [
+      "clean"
+    ]
   },
   {
     "id": "complex-letters-numeric",
@@ -491,14 +496,20 @@
     "latex": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
     "topic": "反例：下标不可扁平化",
     "split": "complex-extension",
-    "required_variants": []
+    "required_variants": [
+      "clean",
+      "small"
+    ]
   },
   {
     "id": "complex-fraction-full",
     "latex": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
     "topic": "全分数矩阵",
     "split": "complex-extension",
-    "required_variants": []
+    "required_variants": [
+      "clean",
+      "small"
+    ]
   },
   {
     "id": "complex-fraction-offdiag",
@@ -525,14 +536,19 @@
     "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
     "topic": "反例：嵌套分数",
     "split": "complex-extension",
-    "required_variants": []
+    "required_variants": [
+      "clean"
+    ]
   },
   {
     "id": "complex-fraction-power",
     "latex": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
     "topic": "反例：分子幂次不可拼成整数",
     "split": "complex-extension",
-    "required_variants": []
+    "required_variants": [
+      "clean",
+      "small"
+    ]
   },
   {
     "id": "complex-product-other",
@@ -549,6 +565,130 @@
     "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
     "topic": "反例：矩阵加号不可丢失",
     "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "advanced-mixed",
+    "latex": "\\begin{bmatrix}B&b\\\\D&d\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small",
+      "reversed-clean",
+      "reversed-small"
+    ]
+  },
+  {
+    "id": "advanced-mixed-reversed",
+    "latex": "\\begin{bmatrix}a&A\\\\c&C\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "advanced-indexed-other",
+    "latex": "\\begin{bmatrix}b_{13}&b_{24}\\\\b_{31}&b_{42}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "advanced-indexed-mixed",
+    "latex": "\\begin{bmatrix}A_1&a_2\\\\C_3&c_4\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": []
+  },
+  {
+    "id": "advanced-indexed-permuted",
+    "latex": "\\begin{bmatrix}a_{22}&a_{11}\\\\a_{12}&a_{21}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "advanced-baseline-digits",
+    "latex": "\\begin{bmatrix}a11&a12\\\\a21&a22\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": []
+  },
+  {
+    "id": "advanced-superscripts",
+    "latex": "\\begin{bmatrix}a^{11}&a^{12}\\\\a^{21}&a^{22}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": []
+  },
+  {
+    "id": "advanced-fraction-values",
+    "latex": "\\begin{bmatrix}\\frac{2}{7}&\\frac{3}{8}\\\\\\frac{4}{9}&\\frac{5}{6}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": []
+  },
+  {
+    "id": "advanced-fraction-nested-other",
+    "latex": "\\begin{bmatrix}\\frac{2}{\\frac{3}{5}}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "advanced-fraction-nested-top",
+    "latex": "\\begin{bmatrix}\\frac{\\frac{2}{3}}{5}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "advanced-fraction-power-other",
+    "latex": "\\begin{bmatrix}\\frac{3^2}{7}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "advanced-fraction-negative",
+    "latex": "\\begin{bmatrix}\\frac{-2}{3}&0\\\\0&\\frac{5}{-7}\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "advanced-fraction-missing",
+    "latex": "\\begin{bmatrix}\\frac{1}{}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
+    "required_variants": [],
+    "must_abstain": true
+  },
+  {
+    "id": "advanced-fraction-symbols",
+    "latex": "\\begin{bmatrix}\\frac{x+1}{y-2}&0\\\\0&1\\end{bmatrix}",
+    "topic": "混合大小写、下标与复杂分数边界",
+    "split": "holdout",
     "required_variants": []
   }
 ]
