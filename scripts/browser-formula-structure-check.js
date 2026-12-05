@@ -16,7 +16,6 @@ async (page) => {
     await input.setInputFiles('evaluation/formula-ocr/images/structure-aug4-clean.png');
     await reread.waitFor({ state: 'visible', timeout: 60000 });
     await page.getByRole('combobox', { name: '识别方式' }).selectOption('formula');
-    await reread.click();
     const samples = [
       ['structure-aug4-clean', String.raw`\left[\begin{array}{ccc|c}1&0&-2&5\\0&1&3&-4\end{array}\right]`],
       ['structure-system3-clean', String.raw`\begin{cases}x_{1}+2x_{2}-x_{3}=4\\2x_{1}-x_{2}+3x_{3}=5\\x_{1}+x_{2}+x_{3}=6\end{cases}`],
@@ -44,8 +43,23 @@ async (page) => {
       ['complex-polynomial-fraction-small', String.raw`f(x)=\frac{x_{1}^{2}}{2}+x_{2}^{2}`],
     ];
     for (const [index, [file, expected]] of samples.entries()) {
+      // Consecutive images can have identical text. Wait for THIS job, not the
+      // previous textarea value, before uploading the next image.
+      const started = page.waitForResponse(response => response.request().method() === 'POST' && /\/uploads\/[^/]+\/recognize$/.test(response.url()), { timeout: 60000 });
+      const finished = page.waitForResponse(async response => {
+        if (response.request().method() !== 'GET' || !/\/jobs\/[^/]+$/.test(response.url())) return false;
+        const job = await (await started).json();
+        if (!response.url().endsWith('/jobs/' + job.id)) return false;
+        return ['done', 'failed'].includes((await response.json()).status);
+      }, { timeout: 60000 });
       if (index) await input.setInputFiles('evaluation/formula-ocr/images/' + file + '.png');
+      else await reread.click();
+      const [, completion] = await Promise.all([started, finished]);
+      const job = await completion.json();
+      if (job.status !== 'done' || job.result.text !== expected)
+        throw Error('Formula job failed or returned unexpected text: ' + file + ' ' + JSON.stringify(job));
       await page.waitForFunction(expected => Array.from(document.querySelectorAll('textarea')).some(t => t.value === expected), expected, { timeout: 60000 });
+      await page.waitForFunction(() => Array.from(document.querySelectorAll('button')).some(b => b.textContent === '重新识别选区' && !b.disabled), null, { timeout: 60000 });
       const text = await page.getByRole('textbox', { name: '第 1 步', exact: true }).inputValue();
       const confirmed = await page.getByRole('checkbox', { name: '我已对照原稿检查，并修改了识别错误。' }).isChecked();
       const gated = await page.getByRole('button', { name: '找到我的卡点' }).isDisabled();
