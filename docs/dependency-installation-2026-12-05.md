@@ -15,4 +15,4 @@
 - 新增依赖漂移回归比较本地/服务器共同锁定且已安装的包；对 FastAPI 0.165.1 实际失败，重新安装 requirements 后自动降至 0.165.0，测试通过。
 - 提供 docs/ci-clean-installation.yml 配置模板，覆盖 Windows setup 的纯文字和默认 OCR 路径，以及 Linux pip。GitHub 拒绝工作流上传：现有 OAuth 登录缺少 workflow scope，因此未启用远程 CI；安装修复及测试照常同步，不将模板存在当作 CI 通过。
 
-本机无 Docker，Dockerfile 仅完成构建输入、相对约束路径和指令检查，未执行容器构建；本次不重新下载 OCR 模型、不测试识别性能。现有阿里云运行版本已固定依赖，无需因安装入口修复而重启服务。验收日志位于 output/install-clean-*.log、output/install-pip*.log、output/dependency-*.log。
+本次依赖专项检查当时只检查了 Dockerfile 的构建输入、相对约束路径和指令；随后用户完成 workflow 授权，已在 GitHub 托管运行器完成实际构建、模型准备和完整 Compose 联调，详见 [后续验收记录](compose-validation-2026-12-05.md)。Clean installation 配置仍为模板，Compose 工作流已启用。现有阿里云运行版本已固定依赖，无需因安装入口修复而重启服务。验收日志位于 output/install-clean-*.log、output/install-pip*.log、output/dependency-*.log。

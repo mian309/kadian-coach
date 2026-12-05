@@ -25,4 +25,4 @@
 
 ## 验证边界
 
-本机没有 Docker，未执行容器构建或 PostgreSQL/Redis/OCR worker 的完整 Compose 联调；本轮未下载模型或验证 OCR 性能。Linux 测试使用服务替身，不等同于真实故障停机演练。安装器是既有阿里云结构的更新脚本，不是通用空机初始化器，也不是无停机发布。CI 模板仍因现有 GitHub 登录缺少 workflow 授权而未启用。
+本次安装专项检查当时未执行容器构建或完整 Compose 联调；随后用户完成 workflow 授权，已在 GitHub 托管运行器补做真实构建、PostgreSQL/Redis/OCR 测试，见 [后续 Compose 验收](compose-validation-2026-12-05.md)。本机仍没有 Docker。Linux 安装器测试使用服务替身，不等同于真实故障停机演练；安装器是既有阿里云结构的更新脚本，不是通用空机初始化器，也不是无停机发布。Clean installation 配置仍为模板，Compose 工作流已启用。

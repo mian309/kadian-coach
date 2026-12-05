@@ -236,15 +236,30 @@ uv pip check --python .venv/Scripts/python.exe
 # 没有 uv：使用 .venv/Scripts/python.exe -m pip install / check
 ```
 
-不要单独升级 FastAPI、Starlette 或 OpenTelemetry 后沿用原验收结果。升级依赖需更新锁文件，并在全新 Python 3.12 环境验证基础、OCR 安装与完整后端测试；`pip check` 仅检查包声明的依赖关系，无法代替 TestClient 等运行时测试。[Clean installation 配置模板](docs/ci-clean-installation.yml)覆盖 Windows 的两种 setup 路径及 Linux pip 基础安装。当前 GitHub 登录缺少 workflow 授权，模板尚未启用；有相应权限后可将其放入 `.github/workflows/install.yml`。
+不要单独升级 FastAPI、Starlette 或 OpenTelemetry 后沿用原验收结果。升级依赖需更新锁文件，并在全新 Python 3.12 环境验证基础、OCR 安装与完整后端测试；`pip check` 仅检查包声明的依赖关系，无法代替 TestClient 等运行时测试。[Clean installation 配置模板](docs/ci-clean-installation.yml)覆盖 Windows 的两种 setup 路径及 Linux pip 基础安装，目前仍为模板。已启用的 [Docker Compose integration](.github/workflows/compose.yml) 在 GitHub 托管运行器执行完整镜像构建、PostgreSQL/Redis 与真实 OCR 联调。
 
 ## Docker Compose
 
-提供 PostgreSQL + Redis/RQ + API + OCR worker 配置，本机没有 Docker，**尚未实机验证这条部署路径**。
+提供 PostgreSQL + Redis/RQ + API + OCR worker 配置，已在 GitHub 托管 Linux x86_64 运行器完成完整构建与真实联调。需要可运行 Linux 容器的 Docker Engine / Docker Desktop 及 Compose v2；仅安装 Docker 命令但未启动引擎不够。镜像内安装前后端依赖，宿主机无需运行 setup.ps1。
 
-1. 复制 `.env.example` 为 `.env`，更改数据库密码。密码建议使用长随机字母数字，包含 URI 特殊字符时需先编码。
-2. 如未配置宿主机可访问的 Ollama，将 `SEMANTIC_ENABLED=0`。容器内默认通过 `host.docker.internal:11434` 访问，可用 `DOCKER_OLLAMA_URL` 调整；宿主机需允许容器连接。
-3. 运行 `docker compose up --build -d`，访问 8765 端口。
+1. 在项目根目录操作。首次安装时复制 `.env.example` 为 `.env`，已有配置不要覆盖。保留 `COMPOSE_PROJECT_NAME=kadian-coach`，避免中文目录被当作无效项目名；已有部署必须沿用原项目名，以继续使用原数据卷。
+2. 将 `POSTGRES_PASSWORD` 改成长随机密码。现在由程序自动处理数据库 URL 编码，**不要手动百分号编码密码**；Compose `.env` 中含 `$` 等字符的密码使用单引号包裹，具体语法见 [Docker 文档](https://docs.docker.com/compose/how-tos/environment-variables/variable-interpolation/)。宿主机同名环境变量会覆盖 `.env`。
+3. 如未配置容器可访问的 Ollama，将 `.env` 的 `SEMANTIC_ENABLED=0`。启用时默认通过 `host.docker.internal:11434` 访问，可在 `.env` 用 `DOCKER_OLLAMA_URL` 调整。宿主机 Ollama 使用 11435 时也需要相应设置此变量。
+4. 先构建并准备模型，再启动服务。每行成功后再执行下一行；首次构建和模型准备需要联网下载。
+
+```text
+docker info
+docker compose version
+docker compose config --quiet
+docker compose build
+docker compose run --rm --no-deps worker python -c "from rapidocr import RapidOCR; from rapid_latex_ocr import LaTeXOCR; RapidOCR(); LaTeXOCR()"
+docker compose up -d --wait --wait-timeout 180
+docker compose ps -a
+```
+
+浏览器打开 `http://127.0.0.1:8765`；上传一张清晰图片并分别尝试文字/公式识别，确认任务完成。`/api/health` 应显示 `storage=postgresql`、`queue=redis`，但这不能代替实际 OCR 检查。排错先看 `docker compose logs --tail 100 api worker db redis`。详细的重启、数据保留、密码修改与故障排查见 [Compose 部署与验收记录](docs/compose-validation-2026-12-05.md)。
+
+日常停止用 `docker compose stop`，再次启动用上述 `up` 命令。`docker compose down` 保留命名数据卷；**不要对真实数据执行 `down -v`**，它会删除数据库、上传文件和模型缓存。不要随意改变项目名或运行目录后另起一套空数据卷。
 
 该配置是本地/受控局域网部署基础。公开互联网部署还需要 HTTPS、代理限流、备份策略和隐私管理；当前默认不提供找回密码、老师审核后台或运营权限管理。
 
