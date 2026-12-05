@@ -286,6 +286,29 @@
     "required": true
   },
   {
+    "id": "quadratic-tiny",
+    "latex": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+    "topic": "二次型上下标",
+    "image": "images/quadratic-tiny.png",
+    "variant": "tiny",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "quadratic-large",
+    "latex": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+    "topic": "二次型上下标",
+    "image": "images/quadratic-large.png",
+    "variant": "large",
+    "source": "synthetic",
+    "accepted": [
+      "q(\\mathbf{x})=x_1^2-2x_1x_2+\\mathbf{3}x_2^2",
+      "q(\\mathbf{x})=x_1^2-2x_1x_2+{\\bf3}x_2^2"
+    ],
+    "required": true
+  },
+  {
     "id": "orthogonal-clean",
     "latex": "Q^{T}Q=I",
     "topic": "正交矩阵",
@@ -566,6 +589,30 @@
     "topic": "独立复验：方程组",
     "split": "holdout",
     "image": "images/holdout-system-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "plain-det-clean",
+    "latex": "\\det(A)=2\\ast4-3\\ast1",
+    "topic": "普通字体行列式：仍需核对",
+    "split": "plain-font",
+    "plain_text": "det(A) = 2 * 4 - 3 * 1",
+    "image": "images/plain-det-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "plain-det-small",
+    "latex": "\\det(A)=2\\ast4-3\\ast1",
+    "topic": "普通字体行列式：仍需核对",
+    "split": "plain-font",
+    "plain_text": "det(A) = 2 * 4 - 3 * 1",
+    "image": "images/plain-det-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],

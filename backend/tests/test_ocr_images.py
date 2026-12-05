@@ -76,6 +76,15 @@ def test_single_tall_system_delimiter_preserves_multiline_structure():
     assert meta['matrix_like'] and not meta['applied']
 
 
+def test_tiny_glyphs_do_not_promote_an_upsampled_candidate():
+    pytest.importorskip('cv2')
+    from coach.formula_images import normalize_formula_image
+    image=Image.new('RGB',(90,30),'white'); draw=ImageDraw.Draw(image)
+    for x in (10,25,40): draw.rectangle((x,10,x+4,16),fill='black')
+    _,meta=normalize_formula_image(image)
+    assert not meta['applied']
+
+
 def test_palette_transparency_keeps_white_background_and_negative_stroke():
     image=Image.new('P',(60,40),0)
     image.putpalette([0,0,0,0,0,0]+[0,0,0]*254)

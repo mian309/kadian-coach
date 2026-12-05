@@ -34,7 +34,10 @@ def normalize_formula_image(image):
     scale = min(4., max(.25, 12./glyph_height))
     size = (max(1, round(image.width*scale)), max(1, round(image.height*scale)))
     normalized = gray.resize(size, Image.Resampling.LANCZOS).convert('RGB')
-    return normalized, {'applied': not matrix_like, 'matrix_like': matrix_like, 'glyph_height': glyph_height}
+    # Very small glyphs lose shape during enlargement (e.g. x becomes c).
+    # Keep the original strategy below the calibrated resolution range.
+    return normalized, {'applied': not matrix_like and glyph_height >= 10,
+                        'matrix_like': matrix_like, 'glyph_height': glyph_height}
 
 
 def recognize_formula(model, image):
@@ -46,6 +49,8 @@ def recognize_formula(model, image):
     normalized, metadata = normalize_formula_image(image)
     selected = original
     warnings = []
+    if metadata.get('glyph_height', 10) < 10:
+        warnings.append('原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。')
     if metadata['applied']:
         try:
             # The learned resizer can overscale small mathematical glyphs. Run a

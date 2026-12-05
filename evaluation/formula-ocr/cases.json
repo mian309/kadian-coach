@@ -22,5 +22,6 @@
   {"id":"holdout-fraction","latex":"\\lambda=\\frac{3-\\sqrt{5}}{2}","topic":"独立复验：根式分式","split":"holdout"},
   {"id":"holdout-dot","latex":"u^Tv=0.5","topic":"独立复验：小数点","split":"holdout"},
   {"id":"holdout-matrix","latex":"B=\\begin{bmatrix}-1&0\\\\2&5\\end{bmatrix}","topic":"独立复验：方括号矩阵","split":"holdout"},
-  {"id":"holdout-system","latex":"\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}","topic":"独立复验：方程组","split":"holdout"}
+  {"id":"holdout-system","latex":"\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}","topic":"独立复验：方程组","split":"holdout"},
+  {"id":"plain-det","latex":"\\det(A)=2\\ast4-3\\ast1","topic":"普通字体行列式：仍需核对","split":"plain-font","plain_text":"det(A) = 2 * 4 - 3 * 1"}
 ]
