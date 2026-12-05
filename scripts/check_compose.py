@@ -77,6 +77,15 @@ try:
     again=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'text'})
     wait_job(again['id'])
     evidence['postgres_files_models_survive_recreate']=True
+    compose('stop','worker','redis')
+    started=time.monotonic()
+    unavailable=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'text'})
+    assert unavailable['status']=='failed' and time.monotonic()-started<20,unavailable
+    assert call('GET','sessions/'+session['id'])['id']==session['id']
+    compose('up','-d','--wait','--wait-timeout','120')
+    recovered=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'text'})
+    wait_job(recovered['id'])
+    evidence['redis_outage_fails_clearly_and_recovers']=True
     # Formula OCR uses a separate model cache and the same worker/shared upload path.
     formula=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'formula'})
     evidence['formula_ocr']=wait_job(formula['id'])['result']['text']

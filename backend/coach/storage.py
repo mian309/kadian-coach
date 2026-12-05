@@ -4,6 +4,19 @@ from datetime import datetime, timezone
 from uuid import uuid4
 from sqlalchemy import create_engine, event, String, Text, DateTime, Integer, Boolean, JSON, ForeignKey, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, sessionmaker
+from sqlalchemy.engine import URL
+
+
+def configured_database_url():
+    if os.getenv('DATABASE_URL'):
+        return os.environ['DATABASE_URL']
+    if not os.getenv('POSTGRES_HOST'):
+        return None
+    if not os.getenv('POSTGRES_PASSWORD'):
+        raise ValueError('POSTGRES_PASSWORD is required when POSTGRES_HOST is set')
+    return URL.create('postgresql+psycopg', username=os.getenv('POSTGRES_USER', 'coach'),
+                      password=os.environ['POSTGRES_PASSWORD'], host=os.environ['POSTGRES_HOST'],
+                      port=int(os.getenv('POSTGRES_PORT', '5432')), database=os.getenv('POSTGRES_DB', 'coach')).render_as_string(hide_password=False)
 
 
 def now():

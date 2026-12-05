@@ -137,7 +137,8 @@ def create_app(data_dir=None, testing=False):
     data_dir = Path(data_dir or os.getenv('DATA_DIR', ROOT / 'data')).resolve()
     files_dir = data_dir / 'private'
     files_dir.mkdir(parents=True, exist_ok=True)
-    database_url = None if testing else os.getenv('DATABASE_URL')
+    from .storage import configured_database_url
+    database_url = None if testing else configured_database_url()
     engine, factory = database(data_dir, database_url)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='local-ocr')
     limits = {}

@@ -20,11 +20,15 @@ jobs:
           python-version: '3.12'
       - name: Generate isolated test credentials
         run: |
-          password=$(python -c 'import secrets; print(secrets.token_hex(24))')
+          password=$(python -c 'import secrets; print(secrets.token_hex(24) + ":@/#%+")')
           echo "::add-mask::$password"
           echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
       - run: python -m pip install -r backend/requirements.txt
-      - run: docker compose build --progress plain
+      - run: docker compose --progress plain build
+      - name: Prepare OCR caches on empty model volumes
+        run: >-
+          docker compose run --rm --no-deps worker python -c
+          "from rapidocr import RapidOCR; from rapid_latex_ocr import LaTeXOCR; RapidOCR(); LaTeXOCR()"
       - run: docker compose up -d --wait --wait-timeout 180
       - run: python scripts/check_compose.py
       - name: Collect service logs
