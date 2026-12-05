@@ -4,6 +4,7 @@ import io
 import json
 import re
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,20 +57,35 @@ def main():
             result = providers.recognize(str(path), 'formula')
             record.update(actual=result['text'], match=matches(result['text'],row), elapsed=result['elapsed'],
                           raw_text=result['raw_text'], preprocessing=result['preprocessing'], warnings=result['warnings'])
+            record.update(previous=result.get('previous_text',result['text']),
+                          previous_match=matches(result.get('previous_text',result['text']),row),
+                          structure=result.get('structure'))
         except Exception as exc:
             record.update(error=type(exc).__name__, match=False)
         record['required'] = row.get('required', False)
         results.append(record)
         print(json.dumps({'id': row['id'], 'match': record['match'], 'legacy_match': record.get('legacy_match')},ensure_ascii=True),flush=True)
     report = {'scope': 'synthetic printed formulas; not handwriting or classroom accuracy', 'samples': len(results),
-              'matches': sum(r['match'] for r in results), 'results': results}
+              'matches': sum(r['match'] for r in results), 'results': results,
+              'previous_matches': sum(r.get('previous_match',False) for r in results),
+              'previous_regressions': [r['id'] for r in results if r.get('previous_match') and not r['match']]}
+    # RapidOCR flags persist between calls. A formula cell uses rec-only, while
+    # an ordinary multi-line upload must still detect both separate lines.
+    with Image.open(ROOT/'evaluation/formula-ocr/images/plain-det-clean.png') as line:
+        multi = Image.new('RGB',(line.width,line.height*2),'white')
+        multi.paste(line,(0,0)); multi.paste(line,(0,line.height))
+    with tempfile.TemporaryDirectory(prefix='kadian-text-after-formula-') as directory:
+        image_path=Path(directory)/'two-lines.png'; multi.save(image_path)
+        text_result=providers.recognize(str(image_path),'text')
+    recognized_lines=[re.sub(r'\s+','',v['text']) for v in text_result['lines']]
+    report['text_after_formula']={'lines':recognized_lines,'passed':len(recognized_lines)==2 and all('det(A)' in v for v in recognized_lines)}
     if args.compare_legacy:
         report['legacy_matches'] = sum(r['legacy_match'] for r in results)
         report['regressions'] = [r['id'] for r in results if r['legacy_match'] and not r['match']]
     target = ROOT/args.report; target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({k:v for k,v in report.items() if k!='results'},ensure_ascii=False))
-    if args.check and (any(r['required'] and not r['match'] for r in results) or report.get('regressions')):
+    if args.check and (any(r['required'] and not r['match'] for r in results) or report.get('regressions') or report['previous_regressions'] or not report['text_after_formula']['passed']):
         raise SystemExit('A required formula OCR regression failed; inspect the report.')
 
 

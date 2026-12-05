@@ -30,6 +30,8 @@ def main():
         elif case['id']=='holdout-matrix':
             accepted=[r'B=\left[\begin{array}{cc}{{-1}}&{{0}}\\{{2}}&{{5}}\end{array}\right]']
         variants={'clean':image,'small':image.resize((image.width//2,image.height//2),Image.Resampling.LANCZOS)}
+        for name,scale in case.get('scales',{}).items():
+            variants[name]=image.resize((round(image.width*scale),round(image.height*scale)),Image.Resampling.BICUBIC)
         if case['id']=='quadratic':
             variants['tiny']=image.resize((round(image.width*.4),round(image.height*.4)),Image.Resampling.BICUBIC)
             variants['large']=image.resize((round(image.width*1.25),round(image.height*1.25)),Image.Resampling.BICUBIC)
@@ -46,6 +48,8 @@ def main():
                          r'q(\mathbf{x})=x_1^2-2x_1x_2+{\bf3}x_2^2']
             rows.append({**case,'id':identity,'image':path,'variant':name,'source':'synthetic',
                          'accepted':aliases,'required':case['id'] not in ('matrix','det-bars','augmented','diagonal','holdout-quadratic','holdout-system','holdout-matrix','plain-det') or (case['id']=='holdout-matrix' and name=='clean')})
+            if 'required_variants' in case:
+                rows[-1]['required']=name in case['required_variants']
     (target/'manifest.json').write_text(json.dumps(rows,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
     print(f'Prepared {len(rows)} synthetic images.')
 

@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import subprocess
 import time
+import sys
 
 import httpx
 from PIL import Image, ImageDraw, ImageFont
@@ -13,6 +14,8 @@ project = os.environ.get('COMPOSE_PROJECT_NAME', '')
 if not project.startswith('kadian-ci-'):
     raise SystemExit('Use a disposable COMPOSE_PROJECT_NAME starting with kadian-ci-. Never run against production.')
 root = Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(root/'scripts'))
+from evaluate_formula_ocr import matches
 (root/'output').mkdir(exist_ok=True)
 evidence = {}
 
@@ -89,6 +92,19 @@ try:
     # Formula OCR uses a separate model cache and the same worker/shared upload path.
     formula=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'formula'})
     evidence['formula_ocr']=wait_job(formula['id'])['result']['text']
+    # Real structural results must survive Redis delivery and PostgreSQL JSON.
+    manifest=json.loads((root/'evaluation/formula-ocr/manifest.json').read_text(encoding='utf-8'))
+    evidence['structured_formula_jobs']=[]
+    for sample_id,method in [('structure-aug4-clean','matrix-cells'),('structure-system3-clean','system-rows'),('plain-det-clean','plain-text')]:
+        sample=next(row for row in manifest if row['id']==sample_id)
+        raw=(root/'evaluation/formula-ocr'/sample['image']).read_bytes()
+        sample_upload=call('POST','uploads',files={'file':(sample_id+'.png',raw,'image/png')})
+        sample_job=call('POST','uploads/'+sample_upload['id']+'/recognize',json={'mode':'formula'})
+        recognized=wait_job(sample_job['id'])['result']
+        assert matches(recognized['text'],sample),recognized
+        assert recognized['structure']['method']==method and recognized['needs_confirmation'] is True,recognized
+        assert recognized['raw_text'] and recognized['alternatives'],recognized
+        evidence['structured_formula_jobs'].append({'id':sample_id,'text':recognized['text'],'method':method})
     call('DELETE','account',json={'account_id':auth['user']['id']})
     assert client.get('sessions').status_code==401
     client.headers['Authorization']='Bearer '+other['token']

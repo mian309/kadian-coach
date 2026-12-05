@@ -69,12 +69,20 @@ def recognize(path: str, mode='text', crop=None):
                 if _formula_model is None:
                     _formula_model = LaTeXOCR()
                 from .formula_images import recognize_formula
-                return recognize_formula(_formula_model, image)
+                def read_text(crop, detect):
+                    global _text_model
+                    from rapidocr import RapidOCR
+                    import numpy as np
+                    if _text_model is None:
+                        _text_model = RapidOCR()
+                    value = _text_model(np.asarray(crop),use_det=detect,use_cls=False,use_rec=True)
+                    return list(zip(value.txts or [], value.scores or []))
+                return recognize_formula(_formula_model, image, text_reader=read_text)
             from rapidocr import RapidOCR
             import numpy as np
             if _text_model is None:
                 _text_model = RapidOCR()
-            result = _text_model(np.asarray(image))
+            result = _text_model(np.asarray(image),use_det=True,use_cls=True,use_rec=True)
             texts = list(result.txts or [])
             scores = list(result.scores or [])
             lines = [{'text': str(t), 'confidence': float(s), 'uncertain': float(s) < .85} for t, s in zip(texts, scores)]

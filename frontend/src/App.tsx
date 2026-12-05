@@ -1046,7 +1046,7 @@ export default function App() {
                           >
                             <option value="text">文字与多行步骤</option>
                             <option value="formula" disabled={health?.providers.formula_ocr_installed === false}>
-                              {health?.providers.formula_ocr_installed === false ? "单行公式 · 当前服务未启用" : "单行公式 · 建议框选"}
+                              {health?.providers.formula_ocr_installed === false ? "公式 / 矩阵 · 当前服务未启用" : "公式 / 矩阵 · 建议框选"}
                             </option>
                           </select>
                           <button

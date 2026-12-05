@@ -40,7 +40,7 @@ def normalize_formula_image(image):
                         'matrix_like': matrix_like, 'glyph_height': glyph_height}
 
 
-def recognize_formula(model, image):
+def single_formula(model, image):
     import numpy as np
     started = time.perf_counter()
     raw = io.BytesIO(); image.save(raw, format='PNG')
@@ -70,8 +70,34 @@ def recognize_formula(model, image):
     if selected != original:
         alternatives.append({'label': '原模型识别（未调整字符尺寸）', 'text': original})
         warnings.append('两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。')
-    note = '公式识别没有可靠的置信分数。请核对负号、小数点、上下标、转置 T、逆矩阵 −1、λ 与 I/1；多行推导请逐行裁剪。'
+    note = '公式识别没有可靠的置信分数。请核对负号、小数点、上下标、转置 T、逆矩阵 −1、λ 与 I/1；矩阵和方程组请保留完整括号及全部行列，其他多行推导请逐行裁剪。'
     return {'text': selected, 'steps': [selected] if selected else [], 'lines': [],
             'raw_text': original, 'alternatives': alternatives, 'warnings': warnings,
             'preprocessing': metadata, 'engine': 'RapidLaTeXOCR / pix2tex ONNX',
             'elapsed': time.perf_counter()-started, 'needs_confirmation': True, 'note': note}
+
+
+def recognize_formula(model, image, text_reader=None):
+    started = time.perf_counter()
+    result = single_formula(model,image)
+    result['previous_text'] = result['text']
+    if text_reader is not None:
+        from .formula_structure import recognize_structure
+        try:
+            structure = recognize_structure(image,lambda crop:single_formula(model,crop),text_reader)
+        except Exception as exc:
+            import logging
+            logging.getLogger('coach.ocr').warning('Supplemental formula OCR unavailable: %s',type(exc).__name__)
+            result['warnings'].append('结构补充识别未完成，已保留原公式通道结果。')
+            structure = None
+        if structure and structure['text'] != result['text']:
+            previous = result['text']
+            if not any(a['text']==previous for a in result['alternatives']):
+                result['alternatives'].append({'label':'整图公式识别（供对照）','text':previous})
+            result['text'] = structure['text']
+            result['steps'] = [structure['text']]
+            result['structure'] = structure
+            result['engine'] += ' + RapidOCR (structure)'
+            result['warnings'].append('已结合原图布局与文字通道读取。请逐格核对行列、负号和小数点；分数或字母矩阵仍需人工确认。' if structure['method']=='matrix-cells' else '已结合分行或文字通道读取，请对照原图核对每一项；识别一致不代表数学正确。')
+    result['elapsed'] = time.perf_counter()-started
+    return result

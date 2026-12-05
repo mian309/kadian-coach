@@ -1,27 +1,385 @@
 [
-  {"id":"det-product","latex":"\\det(A)=2\\cdot4-3\\cdot1","topic":"行列式与乘号"},
-  {"id":"negative-det","latex":"\\det(A)=3\\cdot1-(-2)\\cdot4","topic":"负号与括号"},
-  {"id":"matrix","latex":"A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}","topic":"矩阵行列"},
-  {"id":"det-bars","latex":"\\begin{vmatrix}2&3\\\\1&4\\end{vmatrix}=5","topic":"行列式竖线"},
-  {"id":"transpose","latex":"(AB)^{T}=B^{T}A^{T}","topic":"转置与乘积次序"},
-  {"id":"inverse","latex":"A^{-1}A=I","topic":"逆矩阵与单位阵"},
-  {"id":"eigen","latex":"A\\mathbf{x}=\\lambda\\mathbf{x}","topic":"特征值与向量"},
-  {"id":"characteristic","latex":"\\det(\\lambda I-A)=0","topic":"特征多项式"},
-  {"id":"rank","latex":"\\operatorname{rank}(A)=2","topic":"矩阵的秩"},
-  {"id":"row-operation","latex":"R_2\\leftarrow R_2-2R_1","topic":"行变换与下标"},
-  {"id":"fraction","latex":"A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)","topic":"分式与伴随矩阵"},
-  {"id":"quadratic","latex":"q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2","topic":"二次型上下标"},
-  {"id":"orthogonal","latex":"Q^{T}Q=I","topic":"正交矩阵"},
-  {"id":"augmented","latex":"\\left[\\begin{array}{cc|c}1&-2&3\\\\0&1&4\\end{array}\\right]","topic":"增广矩阵"},
-  {"id":"nonzero","latex":"\\det(A)\\ne0","topic":"不等号"},
-  {"id":"diagonal","latex":"P^{-1}AP=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}","topic":"对角化与零元素"},
-  {"id":"holdout-inverse-product","latex":"(AB)^{-1}=B^{-1}A^{-1}","topic":"独立复验：逆矩阵次序","split":"holdout"},
-  {"id":"holdout-eigenvalue","latex":"Av=\\mu v","topic":"独立复验：希腊字母","split":"holdout"},
-  {"id":"holdout-row","latex":"R_3\\leftarrow R_3+3R_2","topic":"独立复验：行变换","split":"holdout"},
-  {"id":"holdout-quadratic","latex":"f(x)=2x_1^2+4x_1x_2-x_2^2","topic":"独立复验：二次型","split":"holdout"},
-  {"id":"holdout-fraction","latex":"\\lambda=\\frac{3-\\sqrt{5}}{2}","topic":"独立复验：根式分式","split":"holdout"},
-  {"id":"holdout-dot","latex":"u^Tv=0.5","topic":"独立复验：小数点","split":"holdout"},
-  {"id":"holdout-matrix","latex":"B=\\begin{bmatrix}-1&0\\\\2&5\\end{bmatrix}","topic":"独立复验：方括号矩阵","split":"holdout"},
-  {"id":"holdout-system","latex":"\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}","topic":"独立复验：方程组","split":"holdout"},
-  {"id":"plain-det","latex":"\\det(A)=2\\ast4-3\\ast1","topic":"普通字体行列式：仍需核对","split":"plain-font","plain_text":"det(A) = 2 * 4 - 3 * 1"}
+  {
+    "id": "det-product",
+    "latex": "\\det(A)=2\\cdot4-3\\cdot1",
+    "topic": "行列式与乘号",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "negative-det",
+    "latex": "\\det(A)=3\\cdot1-(-2)\\cdot4",
+    "topic": "负号与括号",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "matrix",
+    "latex": "A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}",
+    "topic": "矩阵行列",
+    "required_variants": [
+      "clean",
+      "small",
+      "transparent"
+    ]
+  },
+  {
+    "id": "det-bars",
+    "latex": "\\begin{vmatrix}2&3\\\\1&4\\end{vmatrix}=5",
+    "topic": "行列式竖线",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "transpose",
+    "latex": "(AB)^{T}=B^{T}A^{T}",
+    "topic": "转置与乘积次序",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "inverse",
+    "latex": "A^{-1}A=I",
+    "topic": "逆矩阵与单位阵",
+    "required_variants": [
+      "clean",
+      "small",
+      "transparent"
+    ]
+  },
+  {
+    "id": "eigen",
+    "latex": "A\\mathbf{x}=\\lambda\\mathbf{x}",
+    "topic": "特征值与向量",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "characteristic",
+    "latex": "\\det(\\lambda I-A)=0",
+    "topic": "特征多项式",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "rank",
+    "latex": "\\operatorname{rank}(A)=2",
+    "topic": "矩阵的秩",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "row-operation",
+    "latex": "R_2\\leftarrow R_2-2R_1",
+    "topic": "行变换与下标",
+    "required_variants": [
+      "clean",
+      "small",
+      "transparent"
+    ]
+  },
+  {
+    "id": "fraction",
+    "latex": "A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)",
+    "topic": "分式与伴随矩阵",
+    "required_variants": [
+      "clean",
+      "small",
+      "transparent"
+    ]
+  },
+  {
+    "id": "quadratic",
+    "latex": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+    "topic": "二次型上下标",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny",
+      "large"
+    ]
+  },
+  {
+    "id": "orthogonal",
+    "latex": "Q^{T}Q=I",
+    "topic": "正交矩阵",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "augmented",
+    "latex": "\\left[\\begin{array}{cc|c}1&-2&3\\\\0&1&4\\end{array}\\right]",
+    "topic": "增广矩阵",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "nonzero",
+    "latex": "\\det(A)\\ne0",
+    "topic": "不等号",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "diagonal",
+    "latex": "P^{-1}AP=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}",
+    "topic": "对角化与零元素",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "holdout-inverse-product",
+    "latex": "(AB)^{-1}=B^{-1}A^{-1}",
+    "topic": "独立复验：逆矩阵次序",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "holdout-eigenvalue",
+    "latex": "Av=\\mu v",
+    "topic": "独立复验：希腊字母",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "holdout-row",
+    "latex": "R_3\\leftarrow R_3+3R_2",
+    "topic": "独立复验：行变换",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small",
+      "transparent"
+    ]
+  },
+  {
+    "id": "holdout-quadratic",
+    "latex": "f(x)=2x_1^2+4x_1x_2-x_2^2",
+    "topic": "独立复验：二次型",
+    "split": "holdout",
+    "required_variants": []
+  },
+  {
+    "id": "holdout-fraction",
+    "latex": "\\lambda=\\frac{3-\\sqrt{5}}{2}",
+    "topic": "独立复验：根式分式",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "holdout-dot",
+    "latex": "u^Tv=0.5",
+    "topic": "独立复验：小数点",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small",
+      "transparent"
+    ]
+  },
+  {
+    "id": "holdout-matrix",
+    "latex": "B=\\begin{bmatrix}-1&0\\\\2&5\\end{bmatrix}",
+    "topic": "独立复验：方括号矩阵",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "holdout-system",
+    "latex": "\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}",
+    "topic": "独立复验：方程组",
+    "split": "holdout",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "plain-det",
+    "latex": "\\det(A)=2\\ast4-3\\ast1",
+    "topic": "普通字体行列式",
+    "split": "plain-font",
+    "plain_text": "det(A) = 2 * 4 - 3 * 1",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-rect",
+    "latex": "C=\\begin{pmatrix}7&-4&2\\\\0&8&-3\\end{pmatrix}",
+    "topic": "三列矩阵与负号",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "large"
+    ],
+    "scales": {
+      "tiny": 0.4,
+      "large": 1.25
+    }
+  },
+  {
+    "id": "structure-square",
+    "latex": "\\begin{bmatrix}1&0&-2\\\\3&4&5\\\\-6&7&8\\end{bmatrix}",
+    "topic": "三阶矩阵",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-decimal",
+    "latex": "D=\\begin{pmatrix}1.5&-0.5\\\\2&10\\end{pmatrix}",
+    "topic": "小数和多位数矩阵",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-det3",
+    "latex": "\\begin{vmatrix}1&2&0\\\\0&3&-1\\\\4&0&2\\end{vmatrix}",
+    "topic": "三阶行列式",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-aug4",
+    "latex": "\\left[\\begin{array}{ccc|c}1&0&-2&5\\\\0&1&3&-4\\end{array}\\right]",
+    "topic": "四列增广矩阵",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-system3",
+    "latex": "\\begin{cases}x_1+2x_2-x_3=4\\\\2x_1-x_2+3x_3=5\\\\x_1+x_2+x_3=6\\end{cases}",
+    "topic": "三元一次方程组",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-systemxy",
+    "latex": "\\begin{cases}2x-3y=7\\\\4x+y=-2\\end{cases}",
+    "topic": "双变量方程组与负常数",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "large"
+    ],
+    "scales": {
+      "large": 1.25
+    }
+  },
+  {
+    "id": "structure-transpose",
+    "latex": "A^T=\\begin{pmatrix}2&4\\\\-3&1\\end{pmatrix}",
+    "topic": "矩阵前缀转置不能扁平化",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-symbolic",
+    "latex": "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
+    "topic": "拒绝数字路由：字母矩阵",
+    "split": "negative-control",
+    "required_variants": []
+  },
+  {
+    "id": "structure-fractions",
+    "latex": "\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}",
+    "topic": "拒绝数字路由：分数矩阵",
+    "split": "negative-control",
+    "required_variants": []
+  },
+  {
+    "id": "structure-two-matrices",
+    "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+    "topic": "拒绝拼接：双矩阵乘积",
+    "split": "negative-control",
+    "required_variants": []
+  },
+  {
+    "id": "structure-det-negative",
+    "latex": "\\det(B)=(-2)\\ast5-3\\ast4",
+    "plain_text": "det(B) = (-2) * 5 - 3 * 4",
+    "topic": "普通字体负号括号",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-det-decimal",
+    "latex": "\\det(C)=1.5\\ast4-2\\ast0.5",
+    "plain_text": "det(C) = 1.5 * 4 - 2 * 0.5",
+    "topic": "普通字体小数点",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "structure-rank",
+    "latex": "\\operatorname{rank}(B)=3",
+    "plain_text": "rank(B) = 3",
+    "topic": "普通字体矩阵的秩",
+    "split": "structure-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  }
 ]
