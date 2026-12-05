@@ -8,12 +8,12 @@ import cv2
 from PIL import ImageOps
 
 
-def ink_data(image):
+def ink_data(image, threshold=160):
     gray = ImageOps.autocontrast(image.convert('L'))
     data = np.array(gray)
     if np.median(data) < 128:
         data = 255-data
-    mask = data < 160
+    mask = data < threshold
     _, _, stats, _ = cv2.connectedComponentsWithStats(mask.astype('uint8'), connectivity=8)
     components = [tuple(map(int, row)) for row in stats[1:]]
     heights = [h for _, _, w, h, area in components if h >= 6 and .2 <= w/h <= 2 and area >= 10]
@@ -56,8 +56,8 @@ def delimiter(mask, box, side):
     return None
 
 
-def detect_layout(image):
-    mask, components, glyph = ink_data(image)
+def detect_layout(image, threshold=160):
+    mask, components, glyph = ink_data(image,threshold=threshold)
     if glyph < 6 or len(components) > 600:
         return None
     tall = sorted([s for s in components if s[3] > 2.5*glyph and s[3] > 2*s[2]], key=lambda s:s[0])

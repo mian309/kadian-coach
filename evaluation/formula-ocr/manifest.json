@@ -884,7 +884,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large"
+      "large",
+      "tiny"
     ],
     "scales": {
       "tiny": 0.4,
@@ -904,7 +905,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large"
+      "large",
+      "tiny"
     ],
     "scales": {
       "tiny": 0.4,
@@ -924,7 +926,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large"
+      "large",
+      "tiny"
     ],
     "scales": {
       "tiny": 0.4,
@@ -934,7 +937,7 @@
     "variant": "tiny",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "structure-rect-large",
@@ -944,7 +947,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large"
+      "large",
+      "tiny"
     ],
     "scales": {
       "tiny": 0.4,

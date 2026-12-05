@@ -250,7 +250,8 @@
     "required_variants": [
       "clean",
       "small",
-      "large"
+      "large",
+      "tiny"
     ],
     "scales": {
       "tiny": 0.4,

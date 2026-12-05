@@ -97,7 +97,8 @@ try:
     evidence['structured_formula_jobs']=[]
     for sample_id,method in [('structure-aug4-clean','matrix-cells'),('structure-system3-clean','system-rows'),('plain-det-clean','plain-text'),
                              ('holdout-quadratic-clean','quadratic-sides'),('structure-symbolic-clean','symbolic-matrix'),
-                             ('structure-fractions-clean','fraction-matrix'),('structure-two-matrices-clean','matrix-product')]:
+                             ('structure-fractions-clean','fraction-matrix'),('structure-two-matrices-clean','matrix-product'),
+                             ('structure-rect-tiny','faint-matrix')]:
         sample=next(row for row in manifest if row['id']==sample_id)
         raw=(root/'evaluation/formula-ocr'/sample['image']).read_bytes()
         sample_upload=call('POST','uploads',files={'file':(sample_id+'.png',raw,'image/png')})

@@ -25,6 +25,7 @@ async (page) => {
       ['structure-symbolic-clean', String.raw`\begin{pmatrix}a&b\\c&d\end{pmatrix}`],
       ['structure-fractions-clean', String.raw`\begin{pmatrix}\frac{1}{2}&0\\0&\frac{3}{4}\end{pmatrix}`],
       ['structure-two-matrices-clean', String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}\begin{pmatrix}5&6\\7&8\end{pmatrix}`],
+      ['structure-rect-tiny', String.raw`C=\begin{pmatrix}7&-4&2\\0&8&-3\end{pmatrix}`],
     ];
     for (const [index, [file, expected]] of samples.entries()) {
       if (index) await input.setInputFiles('evaluation/formula-ocr/images/' + file + '.png');

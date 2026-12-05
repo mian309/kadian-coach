@@ -98,6 +98,23 @@ def fraction_matrix(image,layout,single,reader):
     return matrix_result(image,layout,rows,evidence,'fraction-matrix',single,reader)
 
 
+def faint_matrix(image,single,reader):
+    _,_,glyph=ink_data(image)
+    if not 8<=glyph<=12:
+        return None
+    layouts=[detect_layout(image,threshold=value) for value in (180,200)]
+    if not layouts[0] or layouts[0]!=layouts[1] or layouts[0]['kind']!='matrix':
+        return None
+    # Thresholds affect layout only. Recognition still sees the ORIGINAL gray
+    # pixels, with the unchanged two-read numeric checks and script protection.
+    result=recognize_structure(image,single,reader,layout_override=layouts[0])
+    if result and result['method']=='matrix-cells':
+        result['method']='faint-matrix'
+        result['layout_thresholds']=[180,200]
+        return result
+    return None
+
+
 def quadratic_sides(image,single,reader,previous):
     if previous.count('=')==1 and quadratic_expression(previous.split('=',1)[1]):
         return None  # Never replace an already well-formed polynomial.
@@ -136,4 +153,7 @@ def recognize_complex(image,single,reader,previous):
         if all(result and result['method']=='matrix-cells' for result in results):
             return {'text':''.join(result['text'] for result in results),'method':'matrix-product','factors':results}
         return None
+    recovered=faint_matrix(image,single,reader)
+    if recovered:
+        return recovered
     return quadratic_sides(image,single,reader,previous)

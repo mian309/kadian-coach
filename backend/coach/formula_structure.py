@@ -96,8 +96,8 @@ def linear_equation(value):
     return value if all(re.fullmatch(side,part) for part in value.split('=')) else None
 
 
-def recognize_structure(image, single, reader):
-    layout = detect_layout(image)
+def recognize_structure(image, single, reader, *, layout_override=None):
+    layout = layout_override or detect_layout(image)
     if layout and layout['kind']=='matrix':
         rows, evidence = [], []
         for r, boxes in enumerate(layout['cells']):

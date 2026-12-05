@@ -131,3 +131,38 @@ def test_digit_ink_gate_checks_positions_and_consumes_all_source_symbols(candida
     right=tight_crop(image.crop(equation_sides(image)[1]))
     readings=iter([[(digit,.99)] for digit in ['2','2','2','2','1','1','4','4','1','1','2','2','2','2','2','2']])
     assert polynomial_ink_support(right,candidate,lambda image,detect:next(readings)) is accepted
+
+
+def test_faint_matrix_layout_agrees_without_erasing_grey_minus():
+    from coach.formula_layout import detect_layout
+    image=fixture('structure-rect-tiny')
+    assert detect_layout(image) is None
+    first=detect_layout(image,threshold=180)
+    assert first==detect_layout(image,threshold=200)
+    assert len(first['cells'][0])==3 and first['cells'][0][1][0]==77
+    assert image.getpixel((80,29))==(160,160,160)
+
+
+def test_faint_matrix_fallback_does_not_create_a_missing_minus():
+    from coach.formula_layout import detect_layout
+    image=fixture('structure-rect-tiny')
+    ImageDraw.Draw(image).rectangle((76,28,86,31),fill='white')
+    for threshold in (180,200):
+        layout=detect_layout(image,threshold=threshold)
+        assert layout['cells'][0][1][0]>=88
+
+
+def test_faint_matrix_uses_original_gray_pixels_and_rejects_unstable_grid(monkeypatch):
+    from coach import formula_complex
+    from coach.formula_layout import detect_layout
+    image=fixture('structure-rect-tiny'); original=image.tobytes()
+    stable=detect_layout(image,threshold=180)
+    def recognize(source,single,reader,*,layout_override):
+        assert source is image and source.getpixel((80,29))==(160,160,160)
+        assert layout_override==stable
+        return {'text':'matrix','method':'matrix-cells'}
+    monkeypatch.setattr(formula_complex,'recognize_structure',recognize)
+    assert formula_complex.faint_matrix(image,None,None)['method']=='faint-matrix'
+    monkeypatch.setattr(formula_complex,'detect_layout',lambda image,threshold:stable if threshold==180 else None)
+    assert formula_complex.faint_matrix(image,None,None) is None
+    assert image.tobytes()==original
