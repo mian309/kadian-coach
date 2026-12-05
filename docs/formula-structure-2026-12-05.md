@@ -29,7 +29,10 @@
 - 前端：33 项通过，生产构建通过。
 - 真实浏览器：四列增广矩阵 → 三元方程组 → 普通字体行列式连续上传均正确，后两次请求保持 `formula` 模式；确认框未自动勾选，诊断按钮在确认前禁用。见 [浏览器结果](../evaluation/formula-ocr/browser-structure-2026-12-05.json)。
 - 原始结果：[Windows 结构识别报告](../evaluation/formula-ocr/windows-structure-2026-12-05.json)。
-- Docker/Compose：功能提交后在 GitHub 托管运行器重新构建；验证结果另补，不能以 Windows 结果代替。
+- Linux Docker/Compose：[最终运行 47500197057](https://github.com/mian309/kadian-coach/actions/runs/47500197057) 全部通过，对应功能提交 `5e57abddc2519eba2238cbbf8ba245da81f4cb6a`。完整镜像构建、空缓存模型准备、80/89 图片匹配（80 项必过、零退化）、公式→多行文字切换均通过，见 [Linux 报告](../evaluation/formula-ocr/linux-structure-2026-12-05.json)。
+- 队列集成：真实 Redis worker 完成四列增广矩阵、三元方程组和普通字体行列式任务，PostgreSQL JSON 中的结构、备选与确认标志完整；队列重启恢复、容器重建后的数据/文件保留、Redis 中断恢复和账号隔离/级联删除均通过，见 [Compose 结果](../evaluation/formula-ocr/compose-structure-2026-12-05.json)。
+
+代码与证据已上传公开仓库；本轮没有部署或开启低内存线上服务器的公式 OCR。
 
 ## 复验
 

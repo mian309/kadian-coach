@@ -1,0 +1,27 @@
+{
+  "postgresql_and_redis": true,
+  "account_isolation": true,
+  "text_ocr": "det(A) = 2 * 4 - 3 * 1",
+  "redis_queue_survives_restart": true,
+  "postgres_files_models_survive_recreate": true,
+  "redis_outage_fails_clearly_and_recovers": true,
+  "formula_ocr": "\\det(A)=2\\ast4-3\\ast1",
+  "structured_formula_jobs": [
+    {
+      "id": "structure-aug4-clean",
+      "text": "\\left[\\begin{array}{ccc|c}1&0&-2&5\\\\0&1&3&-4\\end{array}\\right]",
+      "method": "matrix-cells"
+    },
+    {
+      "id": "structure-system3-clean",
+      "text": "\\begin{cases}x_{1}+2x_{2}-x_{3}=4\\\\2x_{1}-x_{2}+3x_{3}=5\\\\x_{1}+x_{2}+x_{3}=6\\end{cases}",
+      "method": "system-rows"
+    },
+    {
+      "id": "plain-det-clean",
+      "text": "\\det(A)=2\\ast4-3\\ast1",
+      "method": "plain-text"
+    }
+  ],
+  "postgres_account_cascades": true
+}
