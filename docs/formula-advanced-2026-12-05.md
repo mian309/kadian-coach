@@ -31,7 +31,8 @@
 - [旧版同图基线](../evaluation/formula-ocr/baseline-advanced-2026-12-05.json)、[Windows 结果](../evaluation/formula-ocr/windows-advanced-2026-12-05.json)。129 项设为必过，并检查基线成功项不退化、图片 SHA-256 和期望公式不变、公式之后的普通多行文字识别仍工作。
 - 两张缺分母反例设置 `must_abstain`，真实模型若仍返回结构提升，会令 `--check` 失败；它们仍计入未完整匹配，不伪装成正确识别。
 - 独立代码审查发现的负号丢失、嵌套指数展平、微小指数遗漏和偏移加号误判，均先以受控读数重现，再修复并验证。受控读数测试验证结构保护，真实模型评测验证实际效果。
-- Linux Docker/Compose 结果将在该功能提交的运行完成后补入。工作流使用同图基线，并通过真实 Redis worker 和 PostgreSQL 验证 14 类公式任务。
+- [Linux Docker/Compose 运行 47507835740](https://github.com/mian309/kadian-coach/actions/runs/47507835740) 全部通过，对应功能提交 `3a5594eedeba53d309f9878aad11a09e0714e24a`。完整构建、空缓存模型准备及真实模型评测均通过；Linux 同为 **129/155**，129 项必过全部匹配，基线零退化、原图和期望无变化、残缺分式无错误提升。见 [Linux 原始报告](../evaluation/formula-ocr/linux-advanced-2026-12-05.json)。
+- 真实 Redis worker 与 PostgreSQL 完成 **14 类公式任务**；队列重启恢复、数据库/文件/模型持久化、Redis 故障恢复、账号隔离与级联删除全部通过，见 [Compose 原始记录](../evaluation/formula-ocr/compose-advanced-2026-12-05.json)。
 
 ```text
 python -m pytest backend/tests -o addopts= -q

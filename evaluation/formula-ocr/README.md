@@ -6,6 +6,8 @@
 
 129 项必过；缺分母反例不得被提升为完整矩阵。评测还检查基线正确项、原图 SHA-256、期望公式和公式→多行文字模式切换。运行 `python scripts/evaluate_formula_ocr.py --check --baseline-report evaluation/formula-ocr/baseline-advanced-2026-12-05.json`，详见 [本轮报告](../../docs/formula-advanced-2026-12-05.md)。以下为历史数据。
 
+[Linux Docker/Compose 验收](https://github.com/mian309/kadian-coach/actions/runs/47507835740)同为 **129/155、零退化**。完整构建和 14 类真实队列任务通过：[Linux 结果](linux-advanced-2026-12-05.json)、[PostgreSQL/Redis 联调记录](compose-advanced-2026-12-05.json)。
+
 ## 历史：复杂公式回归（2026-12-05 第三轮）
 
 当前 **57 个表达式、127 张图片**。上一版代码对同图实测 **85/127**，本轮 Windows **105/127**，零退化；原有 89 张从 80 提高到 89，原来的 9 张失败全部修复。105 项必过回归，以及上一版成功样例、图片 SHA-256、期望公式和公式→文字模式切换共同构成检查条件。
