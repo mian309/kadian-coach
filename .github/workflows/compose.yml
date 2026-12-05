@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['Dockerfile', 'compose.yaml', '.dockerignore', 'backend/**', 'scripts/check_compose.py', '.github/workflows/compose.yml']
+    paths: ['Dockerfile', 'compose.yaml', '.dockerignore', '.env.example', 'backend/**', 'frontend/**', 'scripts/check_compose.py', '.github/workflows/compose.yml']
 permissions:
   contents: read
 jobs:
@@ -24,6 +24,13 @@ jobs:
           echo "::add-mask::$password"
           echo "POSTGRES_PASSWORD=$password" >> "$GITHUB_ENV"
       - run: python -m pip install -r backend/requirements.txt
+      - name: Check newcomer configuration in a Chinese directory
+        run: |
+          fixture_dir="$RUNNER_TEMP/卡点教练"
+          mkdir -p "$fixture_dir"
+          cp compose.yaml "$fixture_dir/compose.yaml"
+          cp .env.example "$fixture_dir/.env"
+          env -u COMPOSE_PROJECT_NAME docker compose --project-directory "$fixture_dir" config --format json | python -c 'import json,sys; assert json.load(sys.stdin)["name"] == "kadian-coach"'
       - run: docker compose --progress plain build
       - name: Prepare OCR caches on empty model volumes
         run: >-
