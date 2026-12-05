@@ -673,24 +673,30 @@
     "latex": "f(x)=2x_1^2+4x_1x_2-x_2^2",
     "topic": "独立复验：二次型",
     "split": "holdout",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/holdout-quadratic-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "holdout-quadratic-small",
     "latex": "f(x)=2x_1^2+4x_1x_2-x_2^2",
     "topic": "独立复验：二次型",
     "split": "holdout",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/holdout-quadratic-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "holdout-fraction-clean",
@@ -1192,72 +1198,90 @@
     "latex": "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
     "topic": "拒绝数字路由：字母矩阵",
     "split": "negative-control",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/structure-symbolic-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "structure-symbolic-small",
     "latex": "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
     "topic": "拒绝数字路由：字母矩阵",
     "split": "negative-control",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/structure-symbolic-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "structure-fractions-clean",
     "latex": "\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}",
     "topic": "拒绝数字路由：分数矩阵",
     "split": "negative-control",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/structure-fractions-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "structure-fractions-small",
     "latex": "\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}",
     "topic": "拒绝数字路由：分数矩阵",
     "split": "negative-control",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/structure-fractions-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "structure-two-matrices-clean",
     "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
     "topic": "拒绝拼接：双矩阵乘积",
     "split": "negative-control",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/structure-two-matrices-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "structure-two-matrices-small",
     "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
     "topic": "拒绝拼接：双矩阵乘积",
     "split": "negative-control",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/structure-two-matrices-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "structure-det-negative-clean",
@@ -1354,5 +1378,537 @@
     "source": "synthetic",
     "accepted": [],
     "required": true
+  },
+  {
+    "id": "complex-quadratic-y-clean",
+    "latex": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+    "topic": "二次型：不同变量和负交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "large"
+    ],
+    "scales": {
+      "tiny": 0.4,
+      "large": 1.25
+    },
+    "image": "images/complex-quadratic-y-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-quadratic-y-small",
+    "latex": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+    "topic": "二次型：不同变量和负交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "large"
+    ],
+    "scales": {
+      "tiny": 0.4,
+      "large": 1.25
+    },
+    "image": "images/complex-quadratic-y-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-quadratic-y-tiny",
+    "latex": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+    "topic": "二次型：不同变量和负交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "large"
+    ],
+    "scales": {
+      "tiny": 0.4,
+      "large": 1.25
+    },
+    "image": "images/complex-quadratic-y-tiny.png",
+    "variant": "tiny",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-quadratic-y-large",
+    "latex": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+    "topic": "二次型：不同变量和负交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "large"
+    ],
+    "scales": {
+      "tiny": 0.4,
+      "large": 1.25
+    },
+    "image": "images/complex-quadratic-y-large.png",
+    "variant": "large",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-quadratic-negative-clean",
+    "latex": "h(x)=-x_1^2+6x_1x_2+4x_2^2",
+    "topic": "二次型：首项负号",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-quadratic-negative-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-quadratic-negative-small",
+    "latex": "h(x)=-x_1^2+6x_1x_2+4x_2^2",
+    "topic": "二次型：首项负号",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-quadratic-negative-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-quadratic-short-clean",
+    "latex": "f(x)=x_1^2+x_2^2",
+    "topic": "二次型：无交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-quadratic-short-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-quadratic-short-small",
+    "latex": "f(x)=x_1^2+x_2^2",
+    "topic": "二次型：无交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-quadratic-short-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-polynomial-cubic-clean",
+    "latex": "f(x)=x_1^3+2x_1x_2-x_2^2",
+    "topic": "反例：三次幂不能降为二次",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-polynomial-cubic-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-polynomial-cubic-small",
+    "latex": "f(x)=x_1^3+2x_1x_2-x_2^2",
+    "topic": "反例：三次幂不能降为二次",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-polynomial-cubic-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-polynomial-fraction-clean",
+    "latex": "f(x)=\\frac{x_1^2}{2}+x_2^2",
+    "topic": "反例：分式不能展开成数值项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-polynomial-fraction-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-polynomial-fraction-small",
+    "latex": "f(x)=\\frac{x_1^2}{2}+x_2^2",
+    "topic": "反例：分式不能展开成数值项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/complex-polynomial-fraction-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-upper-clean",
+    "latex": "\\begin{pmatrix}A&B\\\\C&D\\end{pmatrix}",
+    "topic": "字母矩阵：大写",
+    "split": "complex-extension",
+    "required_variants": [
+      "small"
+    ],
+    "image": "images/complex-letters-upper-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-upper-small",
+    "latex": "\\begin{pmatrix}A&B\\\\C&D\\end{pmatrix}",
+    "topic": "字母矩阵：大写",
+    "split": "complex-extension",
+    "required_variants": [
+      "small"
+    ],
+    "image": "images/complex-letters-upper-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-letters-case-clean",
+    "latex": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
+    "topic": "字母矩阵：大小写混合",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-case-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-case-small",
+    "latex": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
+    "topic": "字母矩阵：大小写混合",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-case-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-other-clean",
+    "latex": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
+    "topic": "字母矩阵：不同字形",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-other-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-other-small",
+    "latex": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
+    "topic": "字母矩阵：不同字形",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-other-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-numeric-clean",
+    "latex": "\\begin{pmatrix}a&0\\\\1&d\\end{pmatrix}",
+    "topic": "字母与数字混合",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-letters-numeric-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-letters-numeric-small",
+    "latex": "\\begin{pmatrix}a&0\\\\1&d\\end{pmatrix}",
+    "topic": "字母与数字混合",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-letters-numeric-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-letters-ambiguous-clean",
+    "latex": "\\begin{pmatrix}O&0\\\\I&1\\end{pmatrix}",
+    "topic": "反例：O/0/I/1",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-ambiguous-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-ambiguous-small",
+    "latex": "\\begin{pmatrix}O&0\\\\I&1\\end{pmatrix}",
+    "topic": "反例：O/0/I/1",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-ambiguous-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-indexed-clean",
+    "latex": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
+    "topic": "反例：下标不可扁平化",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-indexed-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-letters-indexed-small",
+    "latex": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
+    "topic": "反例：下标不可扁平化",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-letters-indexed-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-fraction-full-clean",
+    "latex": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
+    "topic": "全分数矩阵",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-fraction-full-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-fraction-full-small",
+    "latex": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
+    "topic": "全分数矩阵",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-fraction-full-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-fraction-offdiag-clean",
+    "latex": "\\begin{bmatrix}0&\\frac{2}{3}\\\\\\frac{5}{7}&1\\end{bmatrix}",
+    "topic": "非对角分数矩阵",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-fraction-offdiag-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-fraction-offdiag-small",
+    "latex": "\\begin{bmatrix}0&\\frac{2}{3}\\\\\\frac{5}{7}&1\\end{bmatrix}",
+    "topic": "非对角分数矩阵",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-fraction-offdiag-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-fraction-negative-clean",
+    "latex": "\\begin{pmatrix}\\frac{-1}{2}&0\\\\0&\\frac{3}{-4}\\end{pmatrix}",
+    "topic": "分数矩阵：分子分母负号",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-fraction-negative-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-fraction-negative-small",
+    "latex": "\\begin{pmatrix}\\frac{-1}{2}&0\\\\0&\\frac{3}{-4}\\end{pmatrix}",
+    "topic": "分数矩阵：分子分母负号",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-fraction-negative-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-fraction-nested-clean",
+    "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "反例：嵌套分数",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-fraction-nested-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-fraction-nested-small",
+    "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "反例：嵌套分数",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-fraction-nested-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-fraction-power-clean",
+    "latex": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
+    "topic": "反例：分子幂次不可拼成整数",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-fraction-power-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-fraction-power-small",
+    "latex": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
+    "topic": "反例：分子幂次不可拼成整数",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-fraction-power-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-product-other-clean",
+    "latex": "\\begin{bmatrix}2&0\\\\-1&3\\end{bmatrix}\\begin{pmatrix}4&1\\\\0&-2\\end{pmatrix}",
+    "topic": "相邻矩阵乘积",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-product-other-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-product-other-small",
+    "latex": "\\begin{bmatrix}2&0\\\\-1&3\\end{bmatrix}\\begin{pmatrix}4&1\\\\0&-2\\end{pmatrix}",
+    "topic": "相邻矩阵乘积",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/complex-product-other-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "complex-product-plus-clean",
+    "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+    "topic": "反例：矩阵加号不可丢失",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-product-plus-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "complex-product-plus-small",
+    "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+    "topic": "反例：矩阵加号不可丢失",
+    "split": "complex-extension",
+    "required_variants": [],
+    "image": "images/complex-product-plus-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
   }
 ]

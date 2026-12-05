@@ -85,6 +85,9 @@ def recognize_formula(model, image, text_reader=None):
         from .formula_structure import recognize_structure
         try:
             structure = recognize_structure(image,lambda crop:single_formula(model,crop),text_reader)
+            if structure is None:
+                from .formula_complex import recognize_complex
+                structure = recognize_complex(image,lambda crop:single_formula(model,crop),text_reader,result['text'])
         except Exception as exc:
             import logging
             logging.getLogger('coach.ocr').warning('Supplemental formula OCR unavailable: %s',type(exc).__name__)
@@ -98,6 +101,6 @@ def recognize_formula(model, image, text_reader=None):
             result['steps'] = [structure['text']]
             result['structure'] = structure
             result['engine'] += ' + RapidOCR (structure)'
-            result['warnings'].append('已结合原图布局与文字通道读取。请逐格核对行列、负号和小数点；分数或字母矩阵仍需人工确认。' if structure['method']=='matrix-cells' else '已结合分行或文字通道读取，请对照原图核对每一项；识别一致不代表数学正确。')
+            result['warnings'].append('已结合原图布局与文字通道读取。请逐格核对行列、大小写、负号、小数点及分数的分子分母；识别结果仍需人工确认。' if 'matrix' in structure['method'] else '已结合分行或文字通道读取，请对照原图核对每一项；识别一致不代表数学正确。')
     result['elapsed'] = time.perf_counter()-started
     return result

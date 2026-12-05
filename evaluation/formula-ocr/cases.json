@@ -185,7 +185,10 @@
     "latex": "f(x)=2x_1^2+4x_1x_2-x_2^2",
     "topic": "独立复验：二次型",
     "split": "holdout",
-    "required_variants": []
+    "required_variants": [
+      "clean",
+      "small"
+    ]
   },
   {
     "id": "holdout-fraction",
@@ -333,21 +336,30 @@
     "latex": "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
     "topic": "拒绝数字路由：字母矩阵",
     "split": "negative-control",
-    "required_variants": []
+    "required_variants": [
+      "clean",
+      "small"
+    ]
   },
   {
     "id": "structure-fractions",
     "latex": "\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}",
     "topic": "拒绝数字路由：分数矩阵",
     "split": "negative-control",
-    "required_variants": []
+    "required_variants": [
+      "clean",
+      "small"
+    ]
   },
   {
     "id": "structure-two-matrices",
     "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
     "topic": "拒绝拼接：双矩阵乘积",
     "split": "negative-control",
-    "required_variants": []
+    "required_variants": [
+      "clean",
+      "small"
+    ]
   },
   {
     "id": "structure-det-negative",
@@ -381,5 +393,161 @@
       "clean",
       "small"
     ]
+  },
+  {
+    "id": "complex-quadratic-y",
+    "latex": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+    "topic": "二次型：不同变量和负交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "large"
+    ],
+    "scales": {
+      "tiny": 0.4,
+      "large": 1.25
+    }
+  },
+  {
+    "id": "complex-quadratic-negative",
+    "latex": "h(x)=-x_1^2+6x_1x_2+4x_2^2",
+    "topic": "二次型：首项负号",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "complex-quadratic-short",
+    "latex": "f(x)=x_1^2+x_2^2",
+    "topic": "二次型：无交叉项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "complex-polynomial-cubic",
+    "latex": "f(x)=x_1^3+2x_1x_2-x_2^2",
+    "topic": "反例：三次幂不能降为二次",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "complex-polynomial-fraction",
+    "latex": "f(x)=\\frac{x_1^2}{2}+x_2^2",
+    "topic": "反例：分式不能展开成数值项",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean"
+    ]
+  },
+  {
+    "id": "complex-letters-upper",
+    "latex": "\\begin{pmatrix}A&B\\\\C&D\\end{pmatrix}",
+    "topic": "字母矩阵：大写",
+    "split": "complex-extension",
+    "required_variants": [
+      "small"
+    ]
+  },
+  {
+    "id": "complex-letters-case",
+    "latex": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
+    "topic": "字母矩阵：大小写混合",
+    "split": "complex-extension",
+    "required_variants": []
+  },
+  {
+    "id": "complex-letters-other",
+    "latex": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
+    "topic": "字母矩阵：不同字形",
+    "split": "complex-extension",
+    "required_variants": []
+  },
+  {
+    "id": "complex-letters-numeric",
+    "latex": "\\begin{pmatrix}a&0\\\\1&d\\end{pmatrix}",
+    "topic": "字母与数字混合",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "complex-letters-ambiguous",
+    "latex": "\\begin{pmatrix}O&0\\\\I&1\\end{pmatrix}",
+    "topic": "反例：O/0/I/1",
+    "split": "complex-extension",
+    "required_variants": []
+  },
+  {
+    "id": "complex-letters-indexed",
+    "latex": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
+    "topic": "反例：下标不可扁平化",
+    "split": "complex-extension",
+    "required_variants": []
+  },
+  {
+    "id": "complex-fraction-full",
+    "latex": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
+    "topic": "全分数矩阵",
+    "split": "complex-extension",
+    "required_variants": []
+  },
+  {
+    "id": "complex-fraction-offdiag",
+    "latex": "\\begin{bmatrix}0&\\frac{2}{3}\\\\\\frac{5}{7}&1\\end{bmatrix}",
+    "topic": "非对角分数矩阵",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "complex-fraction-negative",
+    "latex": "\\begin{pmatrix}\\frac{-1}{2}&0\\\\0&\\frac{3}{-4}\\end{pmatrix}",
+    "topic": "分数矩阵：分子分母负号",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "complex-fraction-nested",
+    "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "反例：嵌套分数",
+    "split": "complex-extension",
+    "required_variants": []
+  },
+  {
+    "id": "complex-fraction-power",
+    "latex": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
+    "topic": "反例：分子幂次不可拼成整数",
+    "split": "complex-extension",
+    "required_variants": []
+  },
+  {
+    "id": "complex-product-other",
+    "latex": "\\begin{bmatrix}2&0\\\\-1&3\\end{bmatrix}\\begin{pmatrix}4&1\\\\0&-2\\end{pmatrix}",
+    "topic": "相邻矩阵乘积",
+    "split": "complex-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ]
+  },
+  {
+    "id": "complex-product-plus",
+    "latex": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+    "topic": "反例：矩阵加号不可丢失",
+    "split": "complex-extension",
+    "required_variants": []
   }
 ]

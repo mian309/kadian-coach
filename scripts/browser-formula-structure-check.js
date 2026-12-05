@@ -21,6 +21,10 @@ async (page) => {
       ['structure-aug4-clean', String.raw`\left[\begin{array}{ccc|c}1&0&-2&5\\0&1&3&-4\end{array}\right]`],
       ['structure-system3-clean', String.raw`\begin{cases}x_{1}+2x_{2}-x_{3}=4\\2x_{1}-x_{2}+3x_{3}=5\\x_{1}+x_{2}+x_{3}=6\end{cases}`],
       ['plain-det-clean', String.raw`\det(A)=2\ast4-3\ast1`],
+      ['holdout-quadratic-clean', String.raw`f(x)=2x_{1}^{2}+4x_{1}x_{2}-x_{2}^{2}`],
+      ['structure-symbolic-clean', String.raw`\begin{pmatrix}a&b\\c&d\end{pmatrix}`],
+      ['structure-fractions-clean', String.raw`\begin{pmatrix}\frac{1}{2}&0\\0&\frac{3}{4}\end{pmatrix}`],
+      ['structure-two-matrices-clean', String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}\begin{pmatrix}5&6\\7&8\end{pmatrix}`],
     ];
     for (const [index, [file, expected]] of samples.entries()) {
       if (index) await input.setInputFiles('evaluation/formula-ocr/images/' + file + '.png');

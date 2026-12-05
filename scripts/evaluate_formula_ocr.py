@@ -5,6 +5,7 @@ import json
 import re
 import sys
 import tempfile
+import hashlib
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,12 +28,27 @@ def matches(actual, row):
     return canonical_latex(actual) in {canonical_latex(x) for x in [row['latex'], *row.get('accepted', [])]}
 
 
+def compare_baseline(results,baseline):
+    current={row['id']:row for row in results}
+    regressions=[];changes=[]
+    for old in baseline['results']:
+        new=current.get(old['id'])
+        if old['match'] and (new is None or not new['match']):
+            regressions.append(old['id'])
+        if new is not None and (old['expected']!=new['expected'] or (old.get('image_sha256') and old['image_sha256']!=new.get('image_sha256'))):
+            changes.append(old['id'])
+    return {'baseline_matches':sum(row['match'] for row in baseline['results']),
+            'baseline_samples':len(baseline['results']),'baseline_regressions':regressions,'baseline_fixture_changes':changes}
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--report', default='output/formula-ocr-report.json')
     parser.add_argument('--compare-legacy', action='store_true')
+    parser.add_argument('--baseline-report',help='Frozen prior-version report on the same images, including new cases.')
     parser.add_argument('--check', action='store_true', help='Fail if any explicitly required regression changes.')
     args = parser.parse_args()
+    baseline=json.loads((ROOT/args.baseline_report).read_text(encoding='utf-8')) if args.baseline_report else None
     from PIL import Image, ImageOps
     from coach import providers
     rows = json.loads((ROOT/'evaluation/formula-ocr/manifest.json').read_text(encoding='utf-8'))
@@ -40,6 +56,7 @@ def main():
     for row in rows:
         path = ROOT/'evaluation/formula-ocr'/row['image']
         record = {'id': row['id'], 'source': 'synthetic', 'topic': row['topic'], 'split': row.get('split', 'development'), 'expected': row['latex']}
+        record['image_sha256']=hashlib.sha256(path.read_bytes()).hexdigest()
         if args.compare_legacy:
             from rapid_latex_ocr import LaTeXOCR
             if providers._formula_model is None:
@@ -69,6 +86,8 @@ def main():
               'matches': sum(r['match'] for r in results), 'results': results,
               'previous_matches': sum(r.get('previous_match',False) for r in results),
               'previous_regressions': [r['id'] for r in results if r.get('previous_match') and not r['match']]}
+    if baseline:
+        report.update(compare_baseline(results,baseline))
     # RapidOCR flags persist between calls. A formula cell uses rec-only, while
     # an ordinary multi-line upload must still detect both separate lines.
     with Image.open(ROOT/'evaluation/formula-ocr/images/plain-det-clean.png') as line:
@@ -85,7 +104,7 @@ def main():
     target = ROOT/args.report; target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({k:v for k,v in report.items() if k!='results'},ensure_ascii=False))
-    if args.check and (any(r['required'] and not r['match'] for r in results) or report.get('regressions') or report['previous_regressions'] or not report['text_after_formula']['passed']):
+    if args.check and (any(r['required'] and not r['match'] for r in results) or report.get('regressions') or report['previous_regressions'] or report.get('baseline_regressions') or report.get('baseline_fixture_changes') or not report['text_after_formula']['passed']):
         raise SystemExit('A required formula OCR regression failed; inspect the report.')
 
 
