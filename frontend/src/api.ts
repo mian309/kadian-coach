@@ -181,6 +181,8 @@ export type OCRResult = {
   lines: { text: string; confidence: number; uncertain: boolean }[];
   engine: string;
   note: string;
+  warnings?: string[];
+  alternatives?: { label: string; text: string }[];
 };
 export type Job = {
   id: string;

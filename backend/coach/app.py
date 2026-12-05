@@ -17,7 +17,7 @@ from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header, R
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
-from PIL import Image, ImageOps, UnidentifiedImageError
+from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, delete, update
 from sqlalchemy.exc import IntegrityError
@@ -34,6 +34,7 @@ from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
 from .course_catalog import CHAPTERS, TOPICS
 from .course_content import COURSE_LESSONS
 from .providers import assess, provider_status, run_ocr_job
+from .image_utils import opaque_image
 from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -365,7 +366,7 @@ def create_app(data_dir=None, testing=False):
         try:
             with Image.open(io.BytesIO(raw)) as original:
                 if original.width*original.height > 16_000_000 or min(original.size) < 30: raise ValueError('size')
-                image = ImageOps.exif_transpose(original).convert('RGB')
+                image = opaque_image(original)
                 image.load()
         except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
             raise HTTPException(422, '请上传有效的 PNG、JPEG 或 WebP 图片，最多 1600 万像素。')

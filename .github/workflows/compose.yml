@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ['Dockerfile', 'compose.yaml', '.dockerignore', '.env.example', 'backend/**', 'frontend/**', 'scripts/check_compose.py', '.github/workflows/compose.yml']
+    paths: ['Dockerfile', 'compose.yaml', '.dockerignore', '.env.example', 'backend/**', 'frontend/**', 'evaluation/formula-ocr/**', 'scripts/*formula*', 'scripts/check_compose.py', '.github/workflows/compose.yml']
 permissions:
   contents: read
 jobs:
@@ -36,6 +36,11 @@ jobs:
         run: >-
           docker compose run --rm --no-deps worker python -c
           "from rapidocr import RapidOCR; from rapid_latex_ocr import LaTeXOCR; RapidOCR(); LaTeXOCR()"
+      - name: Evaluate real formula models on labelled synthetic images
+        run: |
+          mkdir -p output
+          chmod 777 output
+          docker compose run --rm --no-deps -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/evaluation:/app/evaluation:ro" -v "$PWD/output:/app/output" worker python /app/scripts/evaluate_formula_ocr.py --check --report output/formula-ocr-report.json
       - run: docker compose up -d --wait --wait-timeout 180
       - run: python scripts/check_compose.py
       - name: Collect service logs
@@ -48,7 +53,9 @@ jobs:
         if: always()
         with:
           name: compose-evidence
-          path: output/compose-*.log
+          path: |
+            output/compose-*.log
+            output/formula-ocr-report.json
       - name: Remove only this run's test containers and volumes
         if: always()
         run: docker compose down -v --remove-orphans

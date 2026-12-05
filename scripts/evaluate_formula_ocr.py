@@ -1,0 +1,77 @@
+"""Real, local model evaluation on labelled synthetic images; never a handwriting benchmark."""
+import argparse
+import io
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT/'backend'))
+
+
+def canonical_latex(text):
+    """Only harmless notation differences; never infer numbers, signs or matrix cells."""
+    for operator in ('det', 'rank', 'adj'):
+        text = re.sub(r'\\(?:operatorname\*?|mathrm)\s*\{'+operator+r'\}', lambda _: '\\'+operator, text)
+    text = re.sub(r'\{\\bf\s+([A-Za-z])\}', r'\\mathbf{\1}', text)
+    text = re.sub(r'\\(?:left|right)(?![A-Za-z])', '', text)
+    text = re.sub(r'(?<!\\)\\(?:quad|qquad|,|;|!| )', '', text)
+    text = text.replace('\\neq', '\\ne')
+    text = re.sub(r'\{([A-Za-z0-9])\}', r'\1', text)
+    return re.sub(r'\s+', '', text)
+
+
+def matches(actual, row):
+    return canonical_latex(actual) in {canonical_latex(x) for x in [row['latex'], *row.get('accepted', [])]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--report', default='output/formula-ocr-report.json')
+    parser.add_argument('--compare-legacy', action='store_true')
+    parser.add_argument('--check', action='store_true', help='Fail if any explicitly required regression changes.')
+    args = parser.parse_args()
+    from PIL import Image, ImageOps
+    from coach import providers
+    rows = json.loads((ROOT/'evaluation/formula-ocr/manifest.json').read_text(encoding='utf-8'))
+    results = []
+    for row in rows:
+        path = ROOT/'evaluation/formula-ocr'/row['image']
+        record = {'id': row['id'], 'source': 'synthetic', 'topic': row['topic'], 'split': row.get('split', 'development'), 'expected': row['latex']}
+        if args.compare_legacy:
+            from rapid_latex_ocr import LaTeXOCR
+            if providers._formula_model is None:
+                providers._formula_model = LaTeXOCR()
+            try:
+                with Image.open(path) as original:
+                    image = ImageOps.exif_transpose(original).convert('RGB')
+                    image.thumbnail((2400, 2400))
+                    data = io.BytesIO(); image.save(data, 'PNG')
+                legacy, _ = providers._formula_model(data.getvalue())
+                record.update(legacy=legacy, legacy_match=matches(legacy,row))
+            except Exception as exc:
+                record.update(legacy_error=type(exc).__name__, legacy_match=False)
+        try:
+            result = providers.recognize(str(path), 'formula')
+            record.update(actual=result['text'], match=matches(result['text'],row), elapsed=result['elapsed'],
+                          raw_text=result['raw_text'], preprocessing=result['preprocessing'], warnings=result['warnings'])
+        except Exception as exc:
+            record.update(error=type(exc).__name__, match=False)
+        record['required'] = row.get('required', False)
+        results.append(record)
+        print(json.dumps({'id': row['id'], 'match': record['match'], 'legacy_match': record.get('legacy_match')},ensure_ascii=True),flush=True)
+    report = {'scope': 'synthetic printed formulas; not handwriting or classroom accuracy', 'samples': len(results),
+              'matches': sum(r['match'] for r in results), 'results': results}
+    if args.compare_legacy:
+        report['legacy_matches'] = sum(r['legacy_match'] for r in results)
+        report['regressions'] = [r['id'] for r in results if r['legacy_match'] and not r['match']]
+    target = ROOT/args.report; target.parent.mkdir(parents=True,exist_ok=True)
+    target.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
+    print(json.dumps({k:v for k,v in report.items() if k!='results'},ensure_ascii=False))
+    if args.check and (any(r['required'] and not r['match'] for r in results) or report.get('regressions')):
+        raise SystemExit('A required formula OCR regression failed; inspect the report.')
+
+
+if __name__ == '__main__':
+    main()

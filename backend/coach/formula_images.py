@@ -1,0 +1,72 @@
+"""Size calibration for the pinned RapidLaTeXOCR encoder, without symbol rewriting."""
+import io
+import time
+from PIL import Image, ImageOps
+
+
+class OCRInputError(ValueError):
+    """A message safe to show to the owner of the uploaded image."""
+
+
+def validate_formula_image(image):
+    low, high = image.convert('L').getextrema() or (0, 0)
+    if min(image.size) < 2 or high - low < 8:
+        raise OCRInputError('选区没有可辨认的笔画，请重新裁剪包含完整公式的区域。')
+
+
+def normalize_formula_image(image):
+    # Imported only for the optional OCR profile; basic/SkipOCR installs still work.
+    import cv2
+    import numpy as np
+    gray = ImageOps.autocontrast(image.convert('L'))
+    data = np.array(gray)
+    if np.median(data) < 128:
+        gray = ImageOps.invert(gray)
+        data = np.array(gray)
+    mask = (data < 160).astype('uint8')
+    _, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
+    heights = [h for _, _, w, h, area in stats[1:] if h >= 6 and .2 <= w/h <= 2 and area >= 10]
+    if len(heights) < 2:
+        return image, {'applied': False, 'matrix_like': False}
+    glyph_height = float(np.median(heights))
+    matrix_like = any(h > 2.5*glyph_height and h > 3*w for _, _, w, h, _ in stats[1:])
+    # Keep all strokes: components estimate size only, never delete minus signs/dots.
+    scale = min(4., max(.25, 12./glyph_height))
+    size = (max(1, round(image.width*scale)), max(1, round(image.height*scale)))
+    normalized = gray.resize(size, Image.Resampling.LANCZOS).convert('RGB')
+    return normalized, {'applied': not matrix_like, 'matrix_like': matrix_like, 'glyph_height': glyph_height}
+
+
+def recognize_formula(model, image):
+    import numpy as np
+    started = time.perf_counter()
+    raw = io.BytesIO(); image.save(raw, format='PNG')
+    original, _ = model(raw.getvalue())
+    original = original.strip()
+    normalized, metadata = normalize_formula_image(image)
+    selected = original
+    warnings = []
+    if metadata['applied']:
+        try:
+            # The learned resizer can overscale small mathematical glyphs. Run a
+            # second, explicitly calibrated view using the SAME pinned encoder.
+            pre = model.pre_pro
+            padded = pre.pad(pre.minmax_size(pre.pad(normalized))).convert('RGB')
+            tensor = pre.transpose_and_four_dim(pre.normalize(pre.to_gray(np.array(padded)))).astype(np.float32)
+            tokens = model.encoder_decoder(tensor, temperature=model.temperature)
+            candidate = model.post_process(model.tokenizer.token2str(tokens)[0]).strip()
+            if candidate:
+                selected = candidate
+        except Exception:
+            warnings.append('字符尺寸调整未完成，已保留原模型结果。')
+    if metadata['matrix_like'] or any(token in selected for token in ('\\begin{', '\\binom', '\\atop')):
+        warnings.append('检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。')
+    alternatives = []
+    if selected != original:
+        alternatives.append({'label': '原模型识别（未调整字符尺寸）', 'text': original})
+        warnings.append('两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。')
+    note = '公式识别没有可靠的置信分数。请核对负号、小数点、上下标、转置 T、逆矩阵 −1、λ 与 I/1；多行推导请逐行裁剪。'
+    return {'text': selected, 'steps': [selected] if selected else [], 'lines': [],
+            'raw_text': original, 'alternatives': alternatives, 'warnings': warnings,
+            'preprocessing': metadata, 'engine': 'RapidLaTeXOCR / pix2tex ONNX',
+            'elapsed': time.perf_counter()-started, 'needs_confirmation': True, 'note': note}

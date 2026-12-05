@@ -1161,6 +1161,21 @@ export default function App() {
                           <div>
                             <strong>识别完成，请先核对</strong>
                             <p>{ocr.note}</p>
+                            {ocr.warnings?.map((warning) => (
+                              <p className="warning-text" key={warning}>{warning}</p>
+                            ))}
+                            {!!ocr.alternatives?.length && (
+                              <details>
+                                <summary>对照备选识别结果</summary>
+                                <p>请以原图为准。需要采用备选内容时，可复制到下方步骤并修改。</p>
+                                {ocr.alternatives.map((alternative) => (
+                                  <div key={alternative.label}>
+                                    <strong>{alternative.label}</strong>
+                                    <p style={{ overflowWrap: "anywhere", userSelect: "text" }}>{alternative.text}</p>
+                                  </div>
+                                ))}
+                              </details>
+                            )}
                             {ocr.lines.some((l) => l.uncertain) && (
                               <span className="warning-text">
                                 有低置信度文本，请特别检查负号、分数和行列。

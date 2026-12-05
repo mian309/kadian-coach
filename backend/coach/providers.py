@@ -6,6 +6,7 @@ import threading
 from pathlib import Path
 import httpx
 from .engine import diagnose, merge_semantic, split_steps
+from .image_utils import opaque_image
 
 _text_model = None
 _formula_model = None
@@ -50,27 +51,27 @@ def assess(exercise, steps, testing=False):
 
 
 def recognize(path: str, mode='text', crop=None):
-    from PIL import Image, ImageOps
-    import numpy as np
+    from PIL import Image
     with Image.open(path) as source:
-        image = ImageOps.exif_transpose(source).convert('RGB')
+        image = opaque_image(source)
         if crop:
             x1, y1, x2, y2 = crop
             image = image.crop((int(x1*image.width), int(y1*image.height), int(x2*image.width), int(y2*image.height)))
         if max(image.size) > 2400:
             image.thumbnail((2400, 2400))
+        if mode == 'formula':
+            from .formula_images import validate_formula_image
+            validate_formula_image(image)
         with _ocr_lock:
             global _text_model, _formula_model
             if mode == 'formula':
                 from rapid_latex_ocr import LaTeXOCR
                 if _formula_model is None:
                     _formula_model = LaTeXOCR()
-                import io
-                raw = io.BytesIO()
-                image.save(raw, format='PNG')
-                formula, elapsed = _formula_model(raw.getvalue())
-                return {'text': formula.strip(), 'steps': [formula.strip()] if formula.strip() else [], 'lines': [], 'engine': 'RapidLaTeXOCR / pix2tex ONNX', 'elapsed': float(elapsed), 'needs_confirmation': True, 'note': '公式识别未提供可靠的置信分数。请对照原稿核对；多行推导请逐行裁剪或手动录入。'}
+                from .formula_images import recognize_formula
+                return recognize_formula(_formula_model, image)
             from rapidocr import RapidOCR
+            import numpy as np
             if _text_model is None:
                 _text_model = RapidOCR()
             result = _text_model(np.asarray(image))
@@ -96,8 +97,9 @@ def run_ocr_job(job_id: str, data_dir: str, database_url=None):
         try:
             result, error = recognize(path, mode, crop), None
         except Exception as exc:
+            from .formula_images import OCRInputError
             result = None
-            error = '本地识别未完成。请先运行模型准备脚本，或对照原稿手动输入。' + ('（缺少 OCR 依赖）' if isinstance(exc, ImportError) else '')
+            error = str(exc) if isinstance(exc, OCRInputError) else '本地识别未完成。请先运行模型准备脚本，或对照原稿手动输入。' + ('（缺少 OCR 依赖）' if isinstance(exc, ImportError) else '')
             import logging
             logging.getLogger('coach.ocr').warning('OCR job %s failed: %s', job_id, type(exc).__name__)
         with factory() as db:
