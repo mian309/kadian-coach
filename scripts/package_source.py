@@ -6,8 +6,8 @@ ROOT = Path(__file__).resolve().parents[1]
 target = ROOT/'output/卡点教练-源码.zip'
 target.parent.mkdir(exist_ok=True)
 included_roots = {'backend', 'frontend', 'android', 'scripts', 'docs', 'evaluation', 'deploy'}
-excluded_parts = {'node_modules', '__pycache__', '.pytest_cache', '.gradle', 'build'}
-root_files = {'README.md', 'Dockerfile', 'compose.yaml', '.env.example', '.gitignore', '.dockerignore', '启动项目.cmd', '停止项目.cmd', '手机联机启动.cmd'}
+excluded_parts = {'node_modules', '__pycache__', '.pytest_cache', '.gradle', 'build', 'data', '.git', '.venv', '.cache', '.tools'}
+root_files = {'README.md', 'Dockerfile', 'compose.yaml', '.env.example', '.gitignore', '.gitattributes', '.dockerignore', '启动项目.cmd', '停止项目.cmd', '手机联机启动.cmd'}
 count = 0
 with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
     for path in ROOT.iterdir():
@@ -19,8 +19,11 @@ with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compressleve
             if not path.is_file(): continue
             relative = path.relative_to(ROOT)
             if relative.as_posix().startswith('docs/reference/'): continue
-            if any(part in excluded_parts for part in relative.parts): continue
-            if path.suffix in ('.pyc', '.keystore', '.tsbuildinfo', '.log'): continue
+            if any(part.casefold() in excluded_parts for part in relative.parts): continue
+            if path.suffix.lower() in ('.pyc', '.keystore', '.tsbuildinfo', '.log', '.db', '.sqlite', '.sqlite3', '.pem', '.key'): continue
+            filename = path.name.casefold()
+            if filename == '.env' or (filename.startswith('.env.') and filename != '.env.example'): continue
+            if any(filename.endswith(extension + sidecar) for extension in ('.db', '.sqlite', '.sqlite3') for sidecar in ('-wal', '-shm', '-journal')): continue
             if relative.as_posix().startswith('android/app/src/main/assets/'): continue
             if path.name == 'local.properties': continue
             archive.write(path, '卡点教练/'+relative.as_posix())

@@ -178,6 +178,8 @@ Android 8.0 及以上，原生 WebView 外壳，内置网页界面，提供相�
 
 需要 Node.js 22.12+ 与 Python 3.12，或安装 uv 代管 Python。
 
+安装会先检查 Node/npm 和 Python 版本；已有 `.venv` 不是 Python 3.12 时会停止并提示重建。重建虚拟环境时保留 `data/`，不要删除学习记录。
+
 ```powershell
 powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 .\.venv\Scripts\python.exe scripts\prepare_models.py
@@ -186,13 +188,17 @@ powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 
 仅想体验文字输入，可给 `setup.ps1` 加 `-SkipOCR`，并跳过 `prepare_models.py`。此选项不安装 OCR 包，也不会卸载已有 OCR 包。模型下载发生在电脑本地，用户原稿不会提交到外部识别服务。首次准备模型需要联网，下载后可本地推理。
 
+同一项目只管理一个本地服务。重复启动相同端口/模式会复用服务；更改 `-Port` 或 `-Lan` 时会停止旧实例再启动。遇到其他程序占用端口会退出，不会把该程序当成本项目。修改 `.env` 后先运行 `scripts/stop.ps1` 再启动。新安装的相对 `DATA_DIR` 按项目根目录解释；若旧的 backend 相对目录已存在则沿用，避免切换数据库。新旧目录同时存在会停止启动，需明确设置绝对路径，不自动迁移或合并数据。
+
+进程记录保存在 `output/processes.json`，新版校验 PID、创建时间和命令行。旧版记录里的进程均已不存在时会自动归档；若仍有活动 PID，脚本会拒绝自动停止，请先通过任务管理器核对命令行和所属项目，再处理旧记录。停止服务不会删除学习数据。
+
 可选语义通道：
 
 ```powershell
 ollama pull qwen2.5:3b
 ```
 
-启动脚本会尝试启动本机已安装的 Ollama，默认监听 `127.0.0.1:11435`。默认配置使用本地模型；自行修改 OLLAMA_URL 后，推导会发送到该配置地址。其他系统可自行启动 Ollama，然后复制 `.env.example` 为 `.env` 并设置 URL。没有模型时，数学规则与学习流程仍可用，界面会披露语义通道未完成。
+启动脚本会尝试启动本机已安装的 Ollama，默认监听 `127.0.0.1:11435`。默认配置使用本地模型；自行修改 OLLAMA_URL 后，推导会发送到该配置地址。其他系统可自行启动 Ollama，并在启动后端的终端设置 OLLAMA_URL 等环境变量（参考 `.env.example`）；直接运行 uvicorn 不会自动读取 `.env`。没有模型时，数学规则与学习流程仍可用，界面会披露语义通道未完成。
 
 普通手写、模糊照片和复杂排版仍可能识别错误。已实测：文字 OCR 读出了程序生成的印刷公式；公式 OCR 对同一普通字体图片存在明显错识别，因此必须保留核对步骤。这项连通性测试不代表手写识别准确率。
 
@@ -216,6 +222,8 @@ npm test
 ```
 
 本地接口文档：`http://127.0.0.1:8765/docs`。前端开发地址 `http://127.0.0.1:5173` 会代理 `/api`。
+
+上述直接运行 uvicorn 的开发命令不会自动读取 `.env`；需在同一终端显式设置环境变量，或使用会读取 `.env` 的 start.ps1。Docker Compose 使用它自己的 `.env` 插值规则。
 
 `backend/requirements-lock.txt` 是经过测试的 Python 版本约束。基础和 OCR 两份 requirements 均通过 `-c requirements-lock.txt` 自动引用它，因此直接用 uv/pip 安装、运行 setup.ps1 或构建 Docker 都使用锁定版本（包括 FastAPI 0.165.0）。约束只固定所需包的版本，不会让 `-SkipOCR` 额外安装 OCR。前端由 `package-lock.json` 固定依赖；阿里云仍使用单独验证过的 `deploy/requirements-server-lock.txt`，其 OCR/NumPy 组合与本地不同，不应混装两份锁文件。
 

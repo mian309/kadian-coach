@@ -32,6 +32,10 @@ systemctl restart kadian
 
 更新前将 /opt/kadian/app 备份到 /opt/kadian/backups 下的新目录；数据库需要使用 SQLite 在线备份，或暂停 kadian 后复制整个 data 目录（包括 WAL 文件）。更新仅替换 app，不覆盖 data。服务器依赖版本固定在 deploy/requirements-server-lock.txt。
 
+2026-12-05 起，仓库的 `deploy/install.sh` 自带这些步骤：先检查部署包、模型包、虚拟环境、Nginx 配置及归档路径；全部通过才停止 kadian，并在 `backups/before-install-*`（权限 700）备份 app、venv、完整 data/WAL、三个 Nginx 文件和 systemd 单元。锁定依赖安装后执行 pip check。备份空间不足时，在尚未修改应用的阶段恢复原服务；开始修改后失败则停止 kadian、恢复 Nginx/systemd 配置并报告备份位置，保留当前 data，等待检查和恢复 app/venv。这不是无停机原子部署。
+
+使用这一新版安装器时，不要再套用旧的、无条件在 EXIT 时启动 kadian 的外部包装脚本，否则会违背失败时停止服务的保护。根据输出核对备份完整性后恢复 app/venv，再启动 kadian；不要直接恢复旧 data 覆盖新学习记录。首次部署仍需提前准备 `/opt/kadian/venv`、模型包及已验证的 yingxu-acme HTTPS 主配置；本脚本不是通用空服务器初始化器。
+
 运行 `python scripts/check_deployment.py` 可做公网完整冒烟检查，需要本地 output/ocr-printed-fixture.png 测试图（模型准备脚本可生成）。
 
 ## 回滚

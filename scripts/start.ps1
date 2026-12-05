@@ -1,68 +1,93 @@
-param([switch]$Lan, [switch]$NoBrowser, [int]$Port = 8765)
+param([switch]$Lan, [switch]$NoBrowser, [ValidateRange(1,65535)][int]$Port = 8765)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Split-Path $PSScriptRoot -Parent
 Set-Location -LiteralPath $projectRoot
+. (Join-Path $PSScriptRoot 'process-common.ps1')
 $pythonExe = Join-Path $projectRoot '.venv\Scripts\python.exe'
-if (-not (Test-Path -LiteralPath $pythonExe)) {
-    throw 'Please run scripts\setup.ps1 once to install project dependencies.'
-}
-if (-not (Test-Path -LiteralPath (Join-Path $projectRoot 'frontend\dist\index.html'))) {
-    Push-Location -LiteralPath (Join-Path $projectRoot 'frontend')
-    try { & npm.cmd run build; if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed.' } } finally { Pop-Location }
-}
-$envPath = Join-Path $projectRoot '.env'
-if (Test-Path -LiteralPath $envPath) {
-    foreach ($line in Get-Content -LiteralPath $envPath -Encoding UTF8) {
-        if ($line -match '^(DATA_DIR|DATABASE_URL|REDIS_URL|OLLAMA_URL|OLLAMA_MODEL|SEMANTIC_ENABLED|CORS_ORIGINS)=(.*)$') {
-            [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"').Trim("'"), 'Process')
-        }
-    }
-}
+if (-not (Test-Path -LiteralPath $pythonExe)) { throw 'Run scripts\setup.ps1 first.' }
 $outputDir = Join-Path $projectRoot 'output'
 New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
-# Reconfigure only a server previously launched by this project when its mode differs.
-$statePath = Join-Path $outputDir 'processes.json'
-if (Test-Path -LiteralPath $statePath) {
-    $previous = Get-Content -LiteralPath $statePath -Raw -Encoding UTF8 | ConvertFrom-Json
-    if ($previous.project -eq $projectRoot -and $previous.port -eq $Port -and ([bool]$previous.lan -ne [bool]$Lan)) {
-        & (Join-Path $PSScriptRoot 'stop.ps1')
-    }
-}
-$env:PYTHONIOENCODING = 'utf-8'
-if (-not $env:OLLAMA_URL) { $env:OLLAMA_URL = 'http://127.0.0.1:11435' }
-if (-not $env:OLLAMA_MODEL) { $env:OLLAMA_MODEL = 'qwen2.5:3b' }
-if (-not $env:SEMANTIC_ENABLED) { $env:SEMANTIC_ENABLED = '1' }
-$ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
-$ollamaPid = $null
-if ($env:SEMANTIC_ENABLED -eq '1' -and $env:OLLAMA_URL -eq 'http://127.0.0.1:11435' -and (Test-Path -LiteralPath $ollamaExe)) {
-    $ollamaReady = $false
-    try { $null = Invoke-RestMethod "$($env:OLLAMA_URL)/api/tags" -TimeoutSec 2; $ollamaReady = $true } catch {}
-    if (-not $ollamaReady) {
-        $env:OLLAMA_HOST = '127.0.0.1:11435'
-        $ollamaProcess = Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outputDir 'ollama.out.log') -RedirectStandardError (Join-Path $outputDir 'ollama.err.log') -PassThru
-        $ollamaPid = $ollamaProcess.Id
-    }
-}
-$url = "http://127.0.0.1:$Port"
-$alreadyRunning = $false
+$guard = [IO.File]::Open((Join-Path $outputDir 'lifecycle.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
+$newServer = $null
+$newOllama = $null
 try {
-    $status = Invoke-RestMethod "$url/api/health" -TimeoutSec 2
-    if ($status.version -eq '1.0.0' -and $status.retention_days -eq 30) { $alreadyRunning = $true }
-} catch {}
-if ($alreadyRunning -and $Lan -and -not (Test-Path -LiteralPath $statePath)) { throw 'An unmanaged server is already on this port. Stop it first, or choose another -Port for LAN access.' }
-if (-not $alreadyRunning) {
+    $statePath = Join-Path $outputDir 'processes.json'
+    $previous = Read-ProjectState $statePath $projectRoot
+    $url = "http://127.0.0.1:$Port"
+    if ($previous -and (Test-ProcessIdentity $previous.server) -and $previous.port -eq $Port -and [bool]$previous.lan -eq [bool]$Lan) {
+        if (-not (Test-CoachHealth $url)) { throw 'Managed server is not healthy. Run stop.ps1, inspect output\server.err.log, then retry.' }
+        Write-Host "Kadian Coach is already running: $url"
+        if (-not $NoBrowser) { Start-Process $url }
+        return
+    }
+    $probe = New-Object Net.Sockets.TcpClient
+    try { $probe.Connect('127.0.0.1', $Port); $occupied = $true } catch { $occupied = $false } finally { $probe.Dispose() }
+    $switchingMode = $previous -and $previous.port -eq $Port -and (Test-ProcessIdentity $previous.server)
+    if ($occupied -and -not $switchingMode) { throw "Port $Port is occupied by an unmanaged service. Choose another -Port." }
+    if (-not (Test-Path -LiteralPath 'frontend\dist\index.html')) {
+        Push-Location frontend
+        try { & npm.cmd run build; if ($LASTEXITCODE -ne 0) { throw 'Frontend build failed. Run setup.ps1 first.' } } finally { Pop-Location }
+    }
+    $envPath = Join-Path $projectRoot '.env'
+    if (Test-Path -LiteralPath $envPath) {
+        foreach ($line in Get-Content -LiteralPath $envPath -Encoding UTF8) {
+            if ($line -match '^(DATA_DIR|DATABASE_URL|REDIS_URL|OLLAMA_URL|OLLAMA_MODEL|SEMANTIC_ENABLED|CORS_ORIGINS)=(.*)$') {
+                [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"').Trim("'"), 'Process')
+            }
+        }
+    }
+    if ($env:DATA_DIR -and -not [IO.Path]::IsPathRooted($env:DATA_DIR)) {
+        $preferred = [IO.Path]::GetFullPath((Join-Path $projectRoot $env:DATA_DIR))
+        $legacy = [IO.Path]::GetFullPath((Join-Path (Join-Path $projectRoot 'backend') $env:DATA_DIR))
+        if ((Test-Path -LiteralPath $legacy) -and (Test-Path -LiteralPath $preferred)) {
+            throw 'Both legacy backend-relative and project-relative DATA_DIR exist. Set an explicit absolute DATA_DIR; no existing service was stopped.'
+        }
+        if (Test-Path -LiteralPath $legacy) {
+            $env:DATA_DIR = $legacy
+            Write-Host 'Using the existing backend-relative data directory. Set an absolute DATA_DIR to make this explicit.'
+        } else { $env:DATA_DIR = $preferred }
+    }
+    if ($previous) {
+        Stop-OwnedProcess $previous.server
+        Stop-OwnedProcess $previous.ollama
+        Remove-Item -LiteralPath $statePath
+    }
+    $env:PYTHONIOENCODING = 'utf-8'
+    if (-not $env:OLLAMA_URL) { $env:OLLAMA_URL = 'http://127.0.0.1:11435' }
+    if (-not $env:OLLAMA_MODEL) { $env:OLLAMA_MODEL = 'qwen2.5:3b' }
+    if (-not $env:SEMANTIC_ENABLED) { $env:SEMANTIC_ENABLED = '1' }
+    $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
+    if ($env:SEMANTIC_ENABLED -eq '1' -and $env:OLLAMA_URL -eq 'http://127.0.0.1:11435' -and (Test-Path -LiteralPath $ollamaExe)) {
+        $ready = $false
+        try { $null = Invoke-RestMethod "$($env:OLLAMA_URL)/api/tags" -TimeoutSec 2; $ready = $true } catch {}
+        if (-not $ready) {
+            $env:OLLAMA_HOST = '127.0.0.1:11435'
+            $process = Start-Process -FilePath $ollamaExe -ArgumentList 'serve' -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outputDir 'ollama.out.log') -RedirectStandardError (Join-Path $outputDir 'ollama.err.log') -PassThru
+            $newOllama = Get-ProcessIdentity $process.Id
+        }
+    }
     $listenHost = if ($Lan) { '0.0.0.0' } else { '127.0.0.1' }
     $process = Start-Process -FilePath $pythonExe -ArgumentList '-m','uvicorn','coach.main:app','--host',$listenHost,'--port',"$Port" -WorkingDirectory (Join-Path $projectRoot 'backend') -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outputDir 'server.out.log') -RedirectStandardError (Join-Path $outputDir 'server.err.log') -PassThru
-    @{ server = $process.Id; ollama = $ollamaPid; port = $Port; lan = [bool]$Lan; project = $projectRoot } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $outputDir 'processes.json') -Encoding UTF8
+    $newServer = Get-ProcessIdentity $process.Id
+    if (-not $newServer) { throw 'Server exited immediately. Check output\server.err.log.' }
+    $ready = $false
     for ($i = 0; $i -lt 35; $i++) {
-        try { $null = Invoke-RestMethod "$url/api/health" -TimeoutSec 2; $alreadyRunning = $true; break } catch { Start-Sleep -Milliseconds 500 }
+        if (-not (Test-ProcessIdentity $newServer)) { break }
+        if (Test-CoachHealth $url) { $ready = $true; break }
+        Start-Sleep -Milliseconds 500
     }
+    if (-not $ready) { throw 'Server did not start. Check output\server.err.log.' }
+    @{ schema = 2; server = $newServer; ollama = $newOllama; port = $Port; lan = [bool]$Lan; project = $projectRoot } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $statePath -Encoding UTF8
+    $newServer = $null
+    $newOllama = $null
+    Write-Host "Kadian Coach is ready: $url" -ForegroundColor Green
+    if ($Lan) {
+        Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | ForEach-Object { Write-Host "Android (same Wi-Fi): http://$($_.IPAddress):$Port" }
+        Write-Host 'Allow Windows Firewall access only on your private network.'
+    }
+    if (-not $NoBrowser) { Start-Process $url }
+} finally {
+    Stop-OwnedProcess $newServer
+    Stop-OwnedProcess $newOllama
+    $guard.Dispose()
 }
-if (-not $alreadyRunning) { throw 'Server did not start. Check output\server.err.log, or use another -Port.' }
-Write-Host "Kadian Coach is ready: $url" -ForegroundColor Green
-if ($Lan) {
-    Write-Host 'Android: connect the phone to the same Wi-Fi, then use one of these addresses:'
-    Get-NetIPAddress -AddressFamily IPv4 -ErrorAction SilentlyContinue | Where-Object { $_.IPAddress -notlike '127.*' -and $_.IPAddress -notlike '169.254.*' } | ForEach-Object { Write-Host "http://$($_.IPAddress):$Port" }
-    Write-Host 'If Windows Firewall asks, allow access on your private network.'
-}
-if (-not $NoBrowser) { Start-Process $url }
