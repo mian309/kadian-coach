@@ -1,3 +1,5 @@
+# Keep optional OCR and its shared dependencies on the validated versions.
+-c requirements-lock.txt
 rapidocr>=3,<4
 onnxruntime>=1.20,<2
 rapid-latex-ocr>=0.0.9,<1

@@ -184,7 +184,7 @@ powershell -ExecutionPolicy Bypass -File scripts/setup.ps1
 powershell -ExecutionPolicy Bypass -File scripts/start.ps1
 ```
 
-仅想体验文字输入，可给 `setup.ps1` 加 `-SkipOCR`。模型下载发生在电脑本地，用户原稿不会提交到外部识别服务。首次准备模型需要联网，下载后可本地推理。
+仅想体验文字输入，可给 `setup.ps1` 加 `-SkipOCR`，并跳过 `prepare_models.py`。此选项不安装 OCR 包，也不会卸载已有 OCR 包。模型下载发生在电脑本地，用户原稿不会提交到外部识别服务。首次准备模型需要联网，下载后可本地推理。
 
 可选语义通道：
 
@@ -217,7 +217,18 @@ npm test
 
 本地接口文档：`http://127.0.0.1:8765/docs`。前端开发地址 `http://127.0.0.1:5173` 会代理 `/api`。
 
-`backend/requirements-lock.txt` 记录本机验证过的完整 Python 依赖，`frontend/package-lock.json` 固定前端依赖。常规安装使用按主版本约束的 requirements；若要精确重建本机环境，可改为安装 requirements-lock。
+`backend/requirements-lock.txt` 是经过测试的 Python 版本约束。基础和 OCR 两份 requirements 均通过 `-c requirements-lock.txt` 自动引用它，因此直接用 uv/pip 安装、运行 setup.ps1 或构建 Docker 都使用锁定版本（包括 FastAPI 0.165.0）。约束只固定所需包的版本，不会让 `-SkipOCR` 额外安装 OCR。前端由 `package-lock.json` 固定依赖；阿里云仍使用单独验证过的 `deploy/requirements-server-lock.txt`，其 OCR/NumPy 组合与本地不同，不应混装两份锁文件。
+
+若此前按浮动依赖安装导致 API 测试失败，更新代码后重跑 `scripts/setup.ps1`（纯文字环境加 `-SkipOCR`）即可把相关包降回已验证版本。也可只修复后端：
+
+```powershell
+uv pip install --python .venv/Scripts/python.exe -r backend/requirements.txt
+uv pip check --python .venv/Scripts/python.exe
+# 已安装或需要 OCR 时，在同一次 install 中再加 -r backend/requirements-ocr.txt
+# 没有 uv：使用 .venv/Scripts/python.exe -m pip install / check
+```
+
+不要单独升级 FastAPI、Starlette 或 OpenTelemetry 后沿用原验收结果。升级依赖需更新锁文件，并在全新 Python 3.12 环境验证基础、OCR 安装与完整后端测试；`pip check` 仅检查包声明的依赖关系，无法代替 TestClient 等运行时测试。[Clean installation 配置模板](docs/ci-clean-installation.yml)覆盖 Windows 的两种 setup 路径及 Linux pip 基础安装。当前 GitHub 登录缺少 workflow 授权，模板尚未启用；有相应权限后可将其放入 `.github/workflows/install.yml`。
 
 ## Docker Compose
 

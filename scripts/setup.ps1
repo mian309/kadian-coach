@@ -11,15 +11,20 @@ if (-not (Test-Path -LiteralPath '.venv\Scripts\python.exe')) {
     if ($LASTEXITCODE -ne 0) { throw 'Python environment creation failed.' }
 }
 $pythonExe = Join-Path $projectRoot '.venv\Scripts\python.exe'
+$requirements = @('-r', 'backend\requirements.txt')
+if (-not $SkipOCR) { $requirements += @('-r', 'backend\requirements-ocr.txt') }
 if (Get-Command uv -ErrorAction SilentlyContinue) {
-    & uv pip install --python $pythonExe -r backend\requirements.txt
+    & uv pip install --python $pythonExe @requirements
     if ($LASTEXITCODE -ne 0) { throw 'Backend installation failed.' }
-    if (-not $SkipOCR) { & uv pip install --python $pythonExe -r backend\requirements-ocr.txt; if ($LASTEXITCODE -ne 0) { throw 'OCR installation failed.' } }
+    & uv pip check --python $pythonExe
+    if ($LASTEXITCODE -ne 0) { throw 'Backend dependency validation failed.' }
 } else {
     & $pythonExe -m ensurepip --upgrade
-    & $pythonExe -m pip install -r backend\requirements.txt
+    if ($LASTEXITCODE -ne 0) { throw 'pip bootstrap failed.' }
+    & $pythonExe -m pip install @requirements
     if ($LASTEXITCODE -ne 0) { throw 'Backend installation failed.' }
-    if (-not $SkipOCR) { & $pythonExe -m pip install -r backend\requirements-ocr.txt; if ($LASTEXITCODE -ne 0) { throw 'OCR installation failed.' } }
+    & $pythonExe -m pip check
+    if ($LASTEXITCODE -ne 0) { throw 'Backend dependency validation failed.' }
 }
 Push-Location frontend
 try {

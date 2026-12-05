@@ -1,3 +1,5 @@
+# Install only this profile, constrained to the validated dependency versions.
+-c requirements-lock.txt
 fastapi>=0.115,<1
 uvicorn>=0.34,<1
 sympy==1.14.0
