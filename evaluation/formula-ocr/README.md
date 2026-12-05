@@ -6,6 +6,8 @@
 
 运行 `python scripts/evaluate_formula_ocr.py --check --baseline-report evaluation/formula-ocr/baseline-complex-2026-12-05.json`。详见 [复杂公式报告](../../docs/formula-complex-2026-12-05.md)。以下各节保留前两轮历史数据，不代表当前版本。
 
+第三轮 [最终 Linux Docker 验收](https://github.com/mian309/kadian-coach/actions/runs/47504447163)同样为 **105/127、零退化**，105 项必过全部通过；[Linux 结果](linux-complex-2026-12-05.json)、[八类公式真实队列记录](compose-complex-2026-12-05.json)均已保存。
+
 ## 最新：结构识别回归（2026-12-05 第二轮）
 
 当前版本为 **39 个表达式、89 张图片**；原有 58 张图片保持不变。新增三阶/长方形/小数/四列增广矩阵、三元方程组、转置前缀、普通字体负号与小数以及不支持结构的反例。本机上一版 **42/89**，本轮 **80/89**，零退化；**80 张必过回归**。评测默认还检查 `previous_regressions` 和公式识别之后的普通多行文字识别。详情与边界见 [结构修复报告](../../docs/formula-structure-2026-12-05.md)，完整输出见 [Windows 结果](windows-structure-2026-12-05.json)。

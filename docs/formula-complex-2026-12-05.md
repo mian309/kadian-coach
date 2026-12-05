@@ -32,9 +32,10 @@
 
 - 后端：887 项通过，本轮新增 37 项。
 - 前端：33 项通过，生产构建通过。
-- 浏览器：真实模型、真实 API 连续上传 8 类样例，核对完整结果、公式模式保持和人工确认门槛。
+- 浏览器：真实模型、真实 API 连续上传 8 类样例，核对完整结果、公式模式保持和人工确认门槛，见 [浏览器记录](../evaluation/formula-ocr/browser-complex-2026-12-05.json)。
 - Windows：[最终报告](../evaluation/formula-ocr/windows-complex-2026-12-05.json)；[上一版同图基线](../evaluation/formula-ocr/baseline-complex-2026-12-05.json)。
-- Linux Docker/Compose：待本轮功能提交触发后补充实际验收证据；不能以本机结果代替。
+- Linux Docker/Compose：[最终运行 47504447163](https://github.com/mian309/kadian-coach/actions/runs/47504447163) 全部通过，对应功能提交 `b028f900f2cf2fdc6a5ead9461c297b7930f124b`。同图结果 **105/127**，105 项必过全部匹配，基线零退化、图片与期望公式无变化，见 [Linux 原始报告](../evaluation/formula-ocr/linux-complex-2026-12-05.json)。
+- 真实 Redis worker 完成八类公式任务（含最后的小尺寸浅色负号矩阵），PostgreSQL 保存和 API 返回保持完整。队列重启恢复、数据/文件持久化、Redis 故障恢复、账号隔离与级联删除均通过，见 [Compose 记录](../evaluation/formula-ocr/compose-complex-2026-12-05.json)。
 
 ```text
 python -m pytest backend/tests -o addopts= -q
