@@ -6,6 +6,8 @@
 
 159 项必过，并检查浅色/残缺结构不得错误提升、基线正确项、原图 SHA-256、期望公式及公式→多行文字模式切换。复验：`python scripts/evaluate_formula_ocr.py --check --baseline-report evaluation/formula-ocr/baseline-tiny-2026-12-05.json`。详见 [本轮报告](../../docs/formula-tiny-2026-12-05.md)。以下为历史数据。
 
+[Linux Docker/Compose 验收](https://github.com/mian309/kadian-coach/actions/runs/47511688889)同为 **159/185、零退化**。完整构建与 20 类真实队列任务通过：[Linux 结果](linux-tiny-2026-12-05.json)、[PostgreSQL/Redis 联调记录](compose-tiny-2026-12-05.json)。
+
 ## 历史：大小写、下标与复杂分数（2026-12-05 第四轮）
 
 当前 **71 个表达式、155 张图片**（含两张故意缺分母反例）。冻结上一版对同图实测 **109/155**，本轮 Windows **129/155**；原有 127 张从 **105** 提高到 **117**，修复原来的 22 张未匹配中的 **12 张**，原有正确结果零退化。

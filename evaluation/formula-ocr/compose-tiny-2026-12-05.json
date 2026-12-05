@@ -1,0 +1,112 @@
+{
+  "postgresql_and_redis": true,
+  "account_isolation": true,
+  "text_ocr": "det(A) = 2 * 4 - 3 * 1",
+  "redis_queue_survives_restart": true,
+  "postgres_files_models_survive_recreate": true,
+  "redis_outage_fails_clearly_and_recovers": true,
+  "formula_ocr": "\\det(A)=2\\ast4-3\\ast1",
+  "structured_formula_jobs": [
+    {
+      "id": "structure-aug4-clean",
+      "text": "\\left[\\begin{array}{ccc|c}1&0&-2&5\\\\0&1&3&-4\\end{array}\\right]",
+      "method": "matrix-cells"
+    },
+    {
+      "id": "structure-system3-clean",
+      "text": "\\begin{cases}x_{1}+2x_{2}-x_{3}=4\\\\2x_{1}-x_{2}+3x_{3}=5\\\\x_{1}+x_{2}+x_{3}=6\\end{cases}",
+      "method": "system-rows"
+    },
+    {
+      "id": "plain-det-clean",
+      "text": "\\det(A)=2\\ast4-3\\ast1",
+      "method": "plain-text"
+    },
+    {
+      "id": "holdout-quadratic-clean",
+      "text": "f(x)=2x_{1}^{2}+4x_{1}x_{2}-x_{2}^{2}",
+      "method": "quadratic-sides"
+    },
+    {
+      "id": "structure-symbolic-clean",
+      "text": "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
+      "method": "symbolic-matrix"
+    },
+    {
+      "id": "structure-fractions-clean",
+      "text": "\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}",
+      "method": "fraction-matrix"
+    },
+    {
+      "id": "structure-two-matrices-clean",
+      "text": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+      "method": "matrix-product"
+    },
+    {
+      "id": "structure-rect-tiny",
+      "text": "C=\\begin{pmatrix}7&-4&2\\\\0&8&-3\\end{pmatrix}",
+      "method": "faint-matrix"
+    },
+    {
+      "id": "complex-letters-indexed-small",
+      "text": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
+      "method": "indexed-matrix"
+    },
+    {
+      "id": "complex-letters-case-clean",
+      "text": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
+      "method": "indexed-matrix"
+    },
+    {
+      "id": "complex-fraction-full-small",
+      "text": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
+      "method": "recursive-fraction-matrix"
+    },
+    {
+      "id": "complex-fraction-nested-clean",
+      "text": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+      "method": "recursive-fraction-matrix"
+    },
+    {
+      "id": "complex-fraction-power-small",
+      "text": "\\begin{pmatrix}\\frac{2^{3}}{4}&0\\\\0&1\\end{pmatrix}",
+      "method": "recursive-fraction-matrix"
+    },
+    {
+      "id": "complex-product-plus-small",
+      "text": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+      "method": "matrix-operation"
+    },
+    {
+      "id": "complex-letters-case-small",
+      "text": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
+      "method": "tiny-letter-context"
+    },
+    {
+      "id": "complex-letters-other-small",
+      "text": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
+      "method": "tiny-letter-scales"
+    },
+    {
+      "id": "complex-fraction-nested-small",
+      "text": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+      "method": "tiny-fraction-matrix"
+    },
+    {
+      "id": "complex-quadratic-negative-small",
+      "text": "h(x)=-x_{1}^{2}+6x_{1}x_{2}+4x_{2}^{2}",
+      "method": "tiny-polynomial"
+    },
+    {
+      "id": "complex-quadratic-short-small",
+      "text": "f(x)=x_{1}^{2}+x_{2}^{2}",
+      "method": "tiny-polynomial"
+    },
+    {
+      "id": "complex-polynomial-cubic-small",
+      "text": "f(x)=x_{1}^{3}+2x_{1}x_{2}-x_{2}^{2}",
+      "method": "tiny-polynomial"
+    }
+  ],
+  "postgres_account_cascades": true
+}

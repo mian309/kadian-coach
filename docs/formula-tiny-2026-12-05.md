@@ -33,7 +33,8 @@
 - 前端 **33 项通过**，生产构建通过。
 - 浏览器真实连续上传 **20 类公式**，完整文本正确，公式模式保持，确认框不自动勾选，诊断按钮仍受人工确认门槛限制：[浏览器原始记录](../evaluation/formula-ocr/browser-tiny-2026-12-05.json)。
 - [旧版同图基线](../evaluation/formula-ocr/baseline-tiny-2026-12-05.json)、[Windows 原始结果](../evaluation/formula-ocr/windows-tiny-2026-12-05.json)。
-- Linux Docker/Compose 结果将在对应功能提交运行完成后补入；工作流检查全部图片，并经真实 Redis worker 和 PostgreSQL 提交 20 类公式任务。
+- [Linux Docker/Compose 运行 47511688889](https://github.com/mian309/kadian-coach/actions/runs/47511688889) 全部通过，对应功能提交 `e387a9e85410691622586aced926f17335675ea6`。完整构建、空缓存模型准备、185 张真实模型评测均通过，Linux 同为 **159/185**；159 个必过样例全部匹配，旧版正确样例零退化，图片和期望无变化，拒绝提升对照全部通过：[Linux 原始结果](../evaluation/formula-ocr/linux-tiny-2026-12-05.json)。
+- 真实 Redis worker 和 PostgreSQL 完成 **20 类公式任务**；账号隔离、队列重启恢复、数据库/文件/模型持久化、Redis 故障恢复和账号级联删除全部通过：[Compose 原始记录](../evaluation/formula-ocr/compose-tiny-2026-12-05.json)。
 
 ```text
 python -m pytest backend/tests -o addopts= -q
