@@ -452,7 +452,7 @@ export default function App() {
           setDirty(true);
         } else
           setNotice(
-            "图片中没有读到清晰的公式。可以框选一行重试，或对照原稿手动录入。",
+            "图片中没有读到清晰的公式。请框选完整公式、矩阵或方程组重试，或对照原稿手动录入。",
           );
         return;
       }
@@ -475,7 +475,7 @@ export default function App() {
       setOCR(null);
       setConfirmed(false);
       setDirty(true);
-      await recognize(uploaded.id, "text", null, version);
+      await recognize(uploaded.id, ocrMode, null, version);
     });
   const openPDF = (id: string, pageNumber = 1) =>
     run("pdf", async () => {

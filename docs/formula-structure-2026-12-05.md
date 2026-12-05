@@ -9,6 +9,7 @@
 - 普通字体：先排除上下标和多行布局，再对紧裁剪单行直接识字，避免文字检测器把运算符切成多个框。仅将明确的 `det(A)=...`、`rank(B)=...` 数值运算转换为 LaTeX；不计算、不纠正数学结果。
 - 防误改：缺格、列数不齐、倾斜、低分、两次不一致、分数和多矩阵等情况不强行重建。独立审阅复现的 `2³→23`、`Aᵀ→AT` 均加入几何防护与回归。
 - 保留原整图输出、备选结果、核对提示及人工确认。补充模型不可用时回退原公式通道。共享文字模型在普通文字识别前显式恢复检测/方向/识字开关，避免公式逐格识字污染下一次多行识别。
+- 浏览器实测发现并修复：选择公式模式后更换原稿，旧代码仍固定调用文字模式，导致下标丢失。新图片沿用当前识别方式，矩阵裁剪提示改为保留完整结构。
 
 没有变更模型权重、依赖锁或生产数据库结构。公式模式现在可能同时加载公式模型和文字模型，不能据此在低内存生产服务器直接启用。
 
@@ -26,6 +27,7 @@
 
 - 后端：850 项通过（本轮新增 40 项）。
 - 前端：33 项通过，生产构建通过。
+- 真实浏览器：四列增广矩阵 → 三元方程组 → 普通字体行列式连续上传均正确，后两次请求保持 `formula` 模式；确认框未自动勾选，诊断按钮在确认前禁用。见 [浏览器结果](../evaluation/formula-ocr/browser-structure-2026-12-05.json)。
 - 原始结果：[Windows 结构识别报告](../evaluation/formula-ocr/windows-structure-2026-12-05.json)。
 - Docker/Compose：功能提交后在 GitHub 托管运行器重新构建；验证结果另补，不能以 Windows 结果代替。
 
@@ -37,5 +39,7 @@ python scripts/evaluate_formula_ocr.py --check --report output/formula-structure
 ```
 
 使用项目虚拟环境，并安装锁定 OCR 依赖、准备模型。`--check` 同时检查必过样例、上一版退化和公式→普通多行文字模式切换。Docker 工作流还通过真实上传接口提交矩阵、方程组和普通字体任务，验证 Redis worker 与 PostgreSQL JSON 保存的结果、备选和确认标志。
+
+浏览器回归在根目录运行 `playwright-cli run-code --filename scripts/browser-formula-structure-check.js`；先打开使用隔离 `DATA_DIR` 的本地应用。脚本使用真实图片和真实 API，不拦截或伪造识别返回值，会在该隔离账号中产生上传记录。
 
 参考接口：[RapidOCR 调用说明](https://github.com/RapidAI/RapidOCRDocs/blob/main/docs/install_usage/rapidocr/usage.en.md)、[调用参数](https://github.com/RapidAI/RapidOCRDocs/blob/main/docs/install_usage/rapidocr/parameters.en.md)。OCR 分数和重复识别一致性都不能证明数学正确。

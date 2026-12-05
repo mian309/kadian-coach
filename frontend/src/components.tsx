@@ -271,7 +271,7 @@ export function CropImage({
         )}
       </div>
       <div className="crop-caption">
-        拖动框选一行公式{" "}
+        拖动框选完整公式或矩阵{" "}
         <button
           className="text-button"
           onClick={() => {
