@@ -1,0 +1,93 @@
+"""Real HTTP, PostgreSQL, Redis and OCR integration on a disposable Compose project."""
+import io
+import json
+import os
+from pathlib import Path
+import subprocess
+import time
+
+import httpx
+from PIL import Image, ImageDraw, ImageFont
+
+project = os.environ.get('COMPOSE_PROJECT_NAME', '')
+if not project.startswith('kadian-ci-'):
+    raise SystemExit('Use a disposable COMPOSE_PROJECT_NAME starting with kadian-ci-. Never run against production.')
+root = Path(__file__).resolve().parents[1]
+(root/'output').mkdir(exist_ok=True)
+evidence = {}
+
+def compose(*args):
+    result=subprocess.run(['docker','compose',*args],cwd=root,check=True,capture_output=True,text=True,timeout=240)
+    return result.stdout.strip()
+
+client=httpx.Client(base_url='http://127.0.0.1:8765/api/',timeout=30,trust_env=False)
+def call(method,path,**kwargs):
+    response=client.request(method,path,**kwargs)
+    response.raise_for_status()
+    return response.json()
+
+def wait_job(job_id):
+    deadline=time.monotonic()+175
+    while time.monotonic()<deadline:
+        value=call('GET','jobs/'+job_id)
+        if value['status'] in ('done','failed'):
+            assert value['status']=='done',value
+            assert value['result']['text'].strip(),value
+            return value
+        time.sleep(2)
+    raise AssertionError('OCR task did not finish before its deadline')
+
+try:
+    health=call('GET','health')
+    assert health['storage']=='postgresql' and health['queue']=='redis',health
+    evidence['postgresql_and_redis']=True
+    assert compose('exec','-T','redis','redis-cli','PING')=='PONG'
+    auth=call('POST','auth/guest',json={'name':'Compose integration fixture'})
+    client.headers['Authorization']='Bearer '+auth['token']
+    other=call('POST','auth/guest',json={})
+    session=call('POST','sessions',json={'exercise_id':'det-01','steps':['det(A)=5']})
+    assert session['diagnosis']['status']=='verified'
+    assert client.get('sessions/'+session['id'],headers={'Authorization':'Bearer '+other['token']}).status_code==404
+    evidence['account_isolation']=True
+    image=Image.new('RGB',(1100,220),'white'); draw=ImageDraw.Draw(image)
+    font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',44)
+    draw.text((30,65),'det(A) = 2 * 4 - 3 * 1',font=font,fill='black')
+    data=io.BytesIO(); image.save(data,format='PNG')
+    upload=call('POST','uploads',files={'file':('fixture.png',data.getvalue(),'image/png')})
+    # Stop the worker: prove this task is queued in Redis, rather than run in API memory.
+    compose('stop','worker')
+    job=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'text'})
+    assert call('GET','jobs/'+job['id'])['status']=='queued'
+    assert int(compose('exec','-T','redis','redis-cli','LLEN','rq:queue:ocr'))>=1
+    # Restart Redis before consumption to exercise AOF queue persistence.
+    time.sleep(2)
+    compose('restart','redis')
+    compose('up','-d','--wait','--wait-timeout','120')
+    result=wait_job(job['id'])
+    evidence['text_ocr']=result['result']['text']
+    evidence['redis_queue_survives_restart']=True
+    count=compose('exec','-T','db','psql','-U','coach','-d','coach','-tAc','SELECT count(*) FROM learning_sessions')
+    assert int(count)==1,count
+    # Recreate containers without -v: account, tokens, rows, files and models must persist.
+    compose('down')
+    compose('up','-d','--wait','--wait-timeout','180')
+    assert call('GET','sessions/'+session['id'])['id']==session['id']
+    assert call('GET','jobs/'+job['id'])['status']=='done'
+    assert (call('GET','export')['sessions'][0]['id'])==session['id']
+    again=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'text'})
+    wait_job(again['id'])
+    evidence['postgres_files_models_survive_recreate']=True
+    # Formula OCR uses a separate model cache and the same worker/shared upload path.
+    formula=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'formula'})
+    evidence['formula_ocr']=wait_job(formula['id'])['result']['text']
+    call('DELETE','account',json={'account_id':auth['user']['id']})
+    assert client.get('sessions').status_code==401
+    client.headers['Authorization']='Bearer '+other['token']
+    call('DELETE','account',json={'account_id':other['user']['id']})
+    for table in ['users','tokens','uploads','learning_sessions','jobs']:
+        assert int(compose('exec','-T','db','psql','-U','coach','-d','coach','-tAc',f'SELECT count(*) FROM {table}'))==0,table
+    evidence['postgres_account_cascades']=True
+    print(json.dumps(evidence,ensure_ascii=False,indent=2))
+finally:
+    (root/'output/compose-check.log').write_text(json.dumps(evidence,ensure_ascii=False,indent=2),encoding='utf-8')
+    client.close()
