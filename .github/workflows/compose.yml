@@ -40,7 +40,7 @@ jobs:
         run: |
           mkdir -p output
           chmod 777 output
-          docker compose run --rm --no-deps -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/evaluation:/app/evaluation:ro" -v "$PWD/output:/app/output" worker python /app/scripts/evaluate_formula_ocr.py --check --baseline-report evaluation/formula-ocr/baseline-advanced-2026-12-05.json --report output/formula-ocr-report.json
+          docker compose run --rm --no-deps -v "$PWD/scripts:/app/scripts:ro" -v "$PWD/evaluation:/app/evaluation:ro" -v "$PWD/output:/app/output" worker python /app/scripts/evaluate_formula_ocr.py --check --baseline-report evaluation/formula-ocr/baseline-tiny-2026-12-05.json --report output/formula-ocr-report.json
       - run: docker compose up -d --wait --wait-timeout 180
       - run: python scripts/check_compose.py
       - name: Collect service logs

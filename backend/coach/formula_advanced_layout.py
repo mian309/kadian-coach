@@ -41,7 +41,7 @@ def matrix_operation(image):
     return (boxes,'+') if not remainder.any() else None
 
 
-def advanced_matrix_layout(image):
+def advanced_matrix_layout(image,*,bar_detector=None):
     mask,parts,glyph=ink_data(image,threshold=200)
     tall=sorted([s for s in parts if s[3]>2.5*glyph and s[3]>2*s[2]],key=lambda s:s[0])
     if glyph<8 or len(parts)>300 or len(tall)!=2:
@@ -58,6 +58,8 @@ def advanced_matrix_layout(image):
     axes=[];has_fraction=False
     for left,right in columns:
         bars=[s for s in parts if left<=s[0] and s[0]+s[2]<=right and s[2]>=max(5,.65*(right-left)) and s[3]<=max(2,.15*glyph) and s[2]>=4*s[3]]
+        if bar_detector is not None:
+            bars=bar_detector(image.crop((left,0,right,image.height)))
         if bars:
             has_fraction=True
             centers=sorted(s[1]+s[3]/2 for s in bars)

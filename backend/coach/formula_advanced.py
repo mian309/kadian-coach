@@ -36,7 +36,7 @@ def one_letter(crop,token):
     return dot[1]+dot[3]<stem[1] and dot[3]<.4*stem[3] and stem[0]<=dot[0]+dot[2]/2<=stem[0]+stem[2]
 
 
-def indexed_matrix(image,layout,single,reader):
+def indexed_matrix(image,layout,single,reader,*,letter_reader=None):
     rows=[];evidence=[];has_letter=False
     for boxes in layout['cells']:
         reading=read_consensus(pack_row(image,boxes),reader,minimum=.9)
@@ -65,7 +65,7 @@ def indexed_matrix(image,layout,single,reader):
             else:
                 if not is_baseline_text(ImageOps.expand(crop,border=4,fill='white'),min_letters=1):
                     return None
-                value=isolated_read(crop,reader,.85 if token.isalpha() else .94)
+                value=(letter_reader or isolated_read)(crop,reader,.85) if token.isalpha() else isolated_read(crop,reader,.94)
                 if value is None or value[0].casefold()!=token.casefold():
                     return None
                 if value[0]!=token and (not re.fullmatch('[a-z]',token) or crop.height>.8*max_height):

@@ -32,6 +32,12 @@ async (page) => {
       ['complex-fraction-nested-clean', String.raw`\begin{pmatrix}\frac{1}{\frac{2}{3}}&0\\0&1\end{pmatrix}`],
       ['complex-fraction-power-small', String.raw`\begin{pmatrix}\frac{2^{3}}{4}&0\\0&1\end{pmatrix}`],
       ['complex-product-plus-small', String.raw`\begin{pmatrix}1&2\\3&4\end{pmatrix}+\begin{pmatrix}5&6\\7&8\end{pmatrix}`],
+      ['complex-letters-case-small', String.raw`\begin{pmatrix}A&a\\C&c\end{pmatrix}`],
+      ['complex-letters-other-small', String.raw`\begin{bmatrix}e&f\\g&h\end{bmatrix}`],
+      ['complex-fraction-nested-small', String.raw`\begin{pmatrix}\frac{1}{\frac{2}{3}}&0\\0&1\end{pmatrix}`],
+      ['complex-quadratic-negative-small', String.raw`h(x)=-x_{1}^{2}+6x_{1}x_{2}+4x_{2}^{2}`],
+      ['complex-quadratic-short-small', String.raw`f(x)=x_{1}^{2}+x_{2}^{2}`],
+      ['complex-polynomial-cubic-small', String.raw`f(x)=x_{1}^{3}+2x_{1}x_{2}-x_{2}^{2}`],
     ];
     for (const [index, [file, expected]] of samples.entries()) {
       if (index) await input.setInputFiles('evaluation/formula-ocr/images/' + file + '.png');

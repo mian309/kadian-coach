@@ -101,7 +101,10 @@ try:
                              ('structure-rect-tiny','faint-matrix'),('complex-letters-indexed-small','indexed-matrix'),
                              ('complex-letters-case-clean','indexed-matrix'),('complex-fraction-full-small','recursive-fraction-matrix'),
                              ('complex-fraction-nested-clean','recursive-fraction-matrix'),('complex-fraction-power-small','recursive-fraction-matrix'),
-                             ('complex-product-plus-small','matrix-operation')]:
+                             ('complex-product-plus-small','matrix-operation'),('complex-letters-case-small','tiny-letter-context'),
+                             ('complex-letters-other-small','tiny-letter-scales'),('complex-fraction-nested-small','tiny-fraction-matrix'),
+                             ('complex-quadratic-negative-small','tiny-polynomial'),('complex-quadratic-short-small','tiny-polynomial'),
+                             ('complex-polynomial-cubic-small','tiny-polynomial')]:
         sample=next(row for row in manifest if row['id']==sample_id)
         raw=(root/'evaluation/formula-ocr'/sample['image']).read_bytes()
         sample_upload=call('POST','uploads',files={'file':(sample_id+'.png',raw,'image/png')})

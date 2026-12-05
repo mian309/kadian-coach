@@ -1469,7 +1469,8 @@
     "topic": "二次型：首项负号",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-quadratic-negative-clean.png",
     "variant": "clean",
@@ -1483,13 +1484,14 @@
     "topic": "二次型：首项负号",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-quadratic-negative-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-quadratic-short-clean",
@@ -1497,7 +1499,8 @@
     "topic": "二次型：无交叉项",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-quadratic-short-clean.png",
     "variant": "clean",
@@ -1511,13 +1514,14 @@
     "topic": "二次型：无交叉项",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-quadratic-short-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-polynomial-cubic-clean",
@@ -1525,7 +1529,8 @@
     "topic": "反例：三次幂不能降为二次",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-polynomial-cubic-clean.png",
     "variant": "clean",
@@ -1539,13 +1544,14 @@
     "topic": "反例：三次幂不能降为二次",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-polynomial-cubic-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-polynomial-fraction-clean",
@@ -1611,7 +1617,8 @@
     "topic": "字母矩阵：大小写混合",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-letters-case-clean.png",
     "variant": "clean",
@@ -1625,13 +1632,14 @@
     "topic": "字母矩阵：大小写混合",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-letters-case-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-other-clean",
@@ -1639,7 +1647,8 @@
     "topic": "字母矩阵：不同字形",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-letters-other-clean.png",
     "variant": "clean",
@@ -1653,13 +1662,14 @@
     "topic": "字母矩阵：不同字形",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-letters-other-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-numeric-clean",
@@ -1841,7 +1851,8 @@
     "topic": "反例：嵌套分数",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-fraction-nested-clean.png",
     "variant": "clean",
@@ -1855,13 +1866,14 @@
     "topic": "反例：嵌套分数",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-fraction-nested-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-fraction-power-clean",
@@ -2152,7 +2164,9 @@
     "latex": "\\begin{bmatrix}\\frac{2}{7}&\\frac{3}{8}\\\\\\frac{4}{9}&\\frac{5}{6}\\end{bmatrix}",
     "topic": "混合大小写、下标与复杂分数边界",
     "split": "holdout",
-    "required_variants": [],
+    "required_variants": [
+      "small"
+    ],
     "image": "images/advanced-fraction-values-clean.png",
     "variant": "clean",
     "source": "synthetic",
@@ -2164,12 +2178,14 @@
     "latex": "\\begin{bmatrix}\\frac{2}{7}&\\frac{3}{8}\\\\\\frac{4}{9}&\\frac{5}{6}\\end{bmatrix}",
     "topic": "混合大小写、下标与复杂分数边界",
     "split": "holdout",
-    "required_variants": [],
+    "required_variants": [
+      "small"
+    ],
     "image": "images/advanced-fraction-values-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "advanced-fraction-nested-other-clean",
@@ -2177,7 +2193,8 @@
     "topic": "混合大小写、下标与复杂分数边界",
     "split": "holdout",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/advanced-fraction-nested-other-clean.png",
     "variant": "clean",
@@ -2191,13 +2208,14 @@
     "topic": "混合大小写、下标与复杂分数边界",
     "split": "holdout",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/advanced-fraction-nested-other-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "advanced-fraction-nested-top-clean",
@@ -2205,7 +2223,8 @@
     "topic": "混合大小写、下标与复杂分数边界",
     "split": "holdout",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/advanced-fraction-nested-top-clean.png",
     "variant": "clean",
@@ -2219,13 +2238,14 @@
     "topic": "混合大小写、下标与复杂分数边界",
     "split": "holdout",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/advanced-fraction-nested-top-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "advanced-fraction-power-other-clean",
@@ -2330,6 +2350,458 @@
     "split": "holdout",
     "required_variants": [],
     "image": "images/advanced-fraction-symbols-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-letter-swapped-clean",
+    "latex": "\\begin{bmatrix}c&C\\\\a&A\\end{bmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-letter-swapped-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-letter-swapped-small",
+    "latex": "\\begin{bmatrix}c&C\\\\a&A\\end{bmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-letter-swapped-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-other-swapped-clean",
+    "latex": "\\begin{bmatrix}g&h\\\\e&f\\end{bmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-other-swapped-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-other-swapped-small",
+    "latex": "\\begin{bmatrix}g&h\\\\e&f\\end{bmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-other-swapped-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-ambiguous-swapped-clean",
+    "latex": "\\begin{pmatrix}0&O\\\\1&I\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "image": "images/tiny-ambiguous-swapped-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-ambiguous-swapped-small",
+    "latex": "\\begin{pmatrix}0&O\\\\1&I\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "image": "images/tiny-ambiguous-swapped-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-similar-clean",
+    "latex": "\\begin{pmatrix}l&1\\\\I&0\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "image": "images/tiny-similar-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-similar-small",
+    "latex": "\\begin{pmatrix}l&1\\\\I&0\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "image": "images/tiny-similar-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-nested-values-clean",
+    "latex": "\\begin{pmatrix}\\frac{3}{\\frac{4}{7}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-nested-values-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-nested-values-small",
+    "latex": "\\begin{pmatrix}\\frac{3}{\\frac{4}{7}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-nested-values-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-nested-top-clean",
+    "latex": "\\begin{pmatrix}\\frac{\\frac{3}{4}}{7}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-nested-top-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-nested-top-small",
+    "latex": "\\begin{pmatrix}\\frac{\\frac{3}{4}}{7}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-nested-top-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-nested-negative-clean",
+    "latex": "\\begin{pmatrix}\\frac{-1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-nested-negative-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-nested-negative-small",
+    "latex": "\\begin{pmatrix}\\frac{-1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-nested-negative-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-nested-missing-clean",
+    "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/tiny-nested-missing-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-nested-missing-small",
+    "latex": "\\begin{pmatrix}\\frac{1}{\\frac{2}{}}&0\\\\0&1\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/tiny-nested-missing-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-quadratic-var-clean",
+    "latex": "p(z)=2z_1^2-3z_1z_2+5z_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/tiny-quadratic-var-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-quadratic-var-small",
+    "latex": "p(z)=2z_1^2-3z_1z_2+5z_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/tiny-quadratic-var-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-quadratic-var-tiny",
+    "latex": "p(z)=2z_1^2-3z_1z_2+5z_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/tiny-quadratic-var-tiny.png",
+    "variant": "tiny",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-quadratic-tail-clean",
+    "latex": "f(x)=x_1^2+x_2^2+1",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/tiny-quadratic-tail-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-quadratic-tail-small",
+    "latex": "f(x)=x_1^2+x_2^2+1",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/tiny-quadratic-tail-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-quadratic-tail-tiny",
+    "latex": "f(x)=x_1^2+x_2^2+1",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/tiny-quadratic-tail-tiny.png",
+    "variant": "tiny",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-cubic-var-clean",
+    "latex": "p(y)=y_1^3+3y_1y_2-2y_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-cubic-var-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-cubic-var-small",
+    "latex": "p(y)=y_1^3+3y_1y_2-2y_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-cubic-var-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-polynomial-sign-clean",
+    "latex": "h(x)=-x_1^2-6x_1x_2+4x_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-polynomial-sign-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-polynomial-sign-small",
+    "latex": "h(x)=-x_1^2-6x_1x_2+4x_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/tiny-polynomial-sign-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-polynomial-fourth-clean",
+    "latex": "f(x)=x_1^4+x_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/tiny-polynomial-fourth-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "tiny-polynomial-fourth-small",
+    "latex": "f(x)=x_1^4+x_2^2",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/tiny-polynomial-fourth-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-zero-letter-clean",
+    "latex": "\\begin{pmatrix}O&0\\\\0&O\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/tiny-zero-letter-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "tiny-zero-letter-small",
+    "latex": "\\begin{pmatrix}O&0\\\\0&O\\end{pmatrix}",
+    "topic": "极小字形、歧义与嵌套边界",
+    "split": "tiny-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/tiny-zero-letter-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
