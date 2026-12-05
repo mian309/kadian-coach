@@ -151,4 +151,5 @@ def small_fractions(image,single,reader):
 
 
 def recognize_tiny(image,single,reader,previous):
-    return small_letters(image,single,reader) or small_fractions(image,single,reader) or small_polynomial(image,single,reader,previous)
+    from .formula_evidence import ambiguous_matrix
+    return small_letters(image,single,reader) or small_fractions(image,single,reader) or small_polynomial(image,single,reader,previous) or ambiguous_matrix(image,single,reader)

@@ -14,6 +14,8 @@ sys.path.insert(0, str(ROOT/'backend'))
 
 def canonical_latex(text):
     """Only harmless notation differences; never infer numbers, signs or matrix cells."""
+    from coach.formula_notation import normalize_fraction_groups
+    text=normalize_fraction_groups(text)
     for operator in ('det', 'rank', 'adj'):
         text = re.sub(r'\\(?:operatorname\*?|mathrm)\s*\{'+operator+r'\}', lambda _: '\\'+operator, text)
     text = re.sub(r'\{\\bf\s+([A-Za-z])\}', r'\\mathbf{\1}', text)
@@ -30,14 +32,18 @@ def matches(actual, row):
 
 def compare_baseline(results,baseline):
     current={row['id']:row for row in results}
-    regressions=[];changes=[]
+    regressions=[];changes=[];baseline_matches=0
     for old in baseline['results']:
         new=current.get(old['id'])
-        if old['match'] and (new is None or not new['match']):
+        # Apply notation equivalence to BOTH releases. Historical successes,
+        # including accepted aliases, remain protected even without alias data.
+        old_match=old['match'] or ('actual' in old and matches(old['actual'],{'latex':old['expected'],'accepted':old.get('accepted',[])}))
+        baseline_matches+=bool(old_match)
+        if old_match and (new is None or not new['match']):
             regressions.append(old['id'])
         if new is not None and (old['expected']!=new['expected'] or (old.get('image_sha256') and old['image_sha256']!=new.get('image_sha256'))):
             changes.append(old['id'])
-    return {'baseline_matches':sum(row['match'] for row in baseline['results']),
+    return {'baseline_matches':baseline_matches,'baseline_recorded_matches':sum(row['match'] for row in baseline['results']),
             'baseline_samples':len(baseline['results']),'baseline_regressions':regressions,'baseline_fixture_changes':changes}
 
 
@@ -77,6 +83,8 @@ def main():
             record.update(previous=result.get('previous_text',result['text']),
                           previous_match=matches(result.get('previous_text',result['text']),row),
                           structure=result.get('structure'))
+            record['notation_normalized']=result.get('notation_normalized',False)
+            record['accepted']=row.get('accepted',[])
         except Exception as exc:
             record.update(error=type(exc).__name__, match=False)
         record['required'] = row.get('required', False)

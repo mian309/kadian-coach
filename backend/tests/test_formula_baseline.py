@@ -1,4 +1,5 @@
 import importlib.util
+import pytest
 from pathlib import Path
 
 
@@ -26,3 +27,24 @@ def test_frozen_baseline_cannot_hide_changed_image_or_reference():
 def test_new_cases_and_prior_failures_do_not_count_as_regressions():
     result=compare([row(),row('new')],[row(),row('old-failure',match=False)])
     assert not result['baseline_regressions'] and not result['baseline_fixture_changes']
+
+
+def test_new_notation_rule_also_rechecks_old_outputs_and_protects_them():
+    old={**row(match=False,expected=r'\frac{x_1^2}{2}'),'actual':r'{\frac{x_{1}^{2}}{2}}'}
+    result=compare([row(match=False,expected=r'\frac{x_1^2}{2}')],[old])
+    assert result['baseline_matches']==1
+    assert result['baseline_recorded_matches']==0
+    assert result['baseline_regressions']==['a']
+
+
+@pytest.mark.parametrize(('actual','expected'),[
+    (r'{\frac{x+1^2}{2}}',r'{\frac{x+1}{2}}^2'),
+    (r'{\frac{1}{2}}+3',r'\frac{1}{2+3}'),
+    (r'\frac{\frac{1}{2}}{3}',r'\frac{1}{\frac{2}{3}}'),
+    (r'x_{1}^2',r'x_{11}^2'),
+    (r'x^1 2',r'x^{12}'),
+    ('O','0'),('I','1'),
+])
+def test_notation_equivalence_cannot_hide_math_or_ocr_errors(actual,expected):
+    old={**row(match=False,expected=expected),'actual':actual}
+    assert compare([row(match=False,expected=expected)],[old])['baseline_matches']==0

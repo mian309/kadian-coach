@@ -108,5 +108,12 @@ def recognize_formula(model, image, text_reader=None):
             result['structure'] = structure
             result['engine'] += ' + RapidOCR (structure)'
             result['warnings'].append('已结合原图布局与文字通道读取。请逐格核对行列、大小写、负号、小数点及分数的分子分母；识别结果仍需人工确认。' if 'matrix' in structure['method'] else '已结合分行或文字通道读取，请对照原图核对每一项；识别一致不代表数学正确。')
+    from .formula_notation import normalize_fraction_groups
+    formatted=normalize_fraction_groups(result['text'])
+    if formatted!=result['text']:
+        result['alternatives'].append({'label':'分组规范前（数学内容相同）','text':result['text']})
+        result['text']=formatted
+        result['steps']=[formatted]
+        result['notation_normalized']=True
     result['elapsed'] = time.perf_counter()-started
     return result

@@ -3,6 +3,7 @@ import re
 import ast
 import math
 import unicodedata
+from itertools import combinations
 from PIL import Image, ImageOps
 from .formula_layout import detect_layout, is_baseline_text
 
@@ -116,6 +117,14 @@ def recognize_structure(image, single, reader, *, layout_override=None):
                 row.append(value)
                 evidence.append({'row':r,'column':c,'text':value,'scores':reading[1]})
             rows.append(row)
+        # O is often read as 0 with a very high score. Distinct round shapes in
+        # one font/size must not silently collapse to identical numeric cells.
+        # This only vetoes reconstruction; it never assigns an O from geometry.
+        zero_crops=[tight_crop(image.crop(box)) for boxes,values in zip(layout['cells'],rows) for box,value in zip(boxes,values) if value=='0']
+        for first,second in combinations((c for c in zero_crops if c is not None),2):
+            ratios=[first.width/first.height,second.width/second.height]
+            if min(first.height,second.height)>=.8*max(first.height,second.height) and max(ratios)>=1.25*min(ratios):
+                return None
         prefix = read_context(image,layout['prefix'],'prefix',single,reader)
         suffix = read_context(image,layout['suffix'],'suffix',single,reader)
         if prefix is None or suffix is None:

@@ -38,6 +38,10 @@ async (page) => {
       ['complex-quadratic-negative-small', String.raw`h(x)=-x_{1}^{2}+6x_{1}x_{2}+4x_{2}^{2}`],
       ['complex-quadratic-short-small', String.raw`f(x)=x_{1}^{2}+x_{2}^{2}`],
       ['complex-polynomial-cubic-small', String.raw`f(x)=x_{1}^{3}+2x_{1}x_{2}-x_{2}^{2}`],
+      ['complex-letters-ambiguous-clean', String.raw`\begin{pmatrix}O&0\\I&1\end{pmatrix}`],
+      ['complex-letters-ambiguous-small', String.raw`\begin{pmatrix}O&0\\I&1\end{pmatrix}`],
+      ['complex-quadratic-y-tiny', String.raw`g(y)=3y_{1}^{2}-5y_{1}y_{2}+2y_{2}^{2}`],
+      ['complex-polynomial-fraction-small', String.raw`f(x)=\frac{x_{1}^{2}}{2}+x_{2}^{2}`],
     ];
     for (const [index, [file, expected]] of samples.entries()) {
       if (index) await input.setInputFiles('evaluation/formula-ocr/images/' + file + '.png');

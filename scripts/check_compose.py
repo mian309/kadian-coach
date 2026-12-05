@@ -104,14 +104,20 @@ try:
                              ('complex-product-plus-small','matrix-operation'),('complex-letters-case-small','tiny-letter-context'),
                              ('complex-letters-other-small','tiny-letter-scales'),('complex-fraction-nested-small','tiny-fraction-matrix'),
                              ('complex-quadratic-negative-small','tiny-polynomial'),('complex-quadratic-short-small','tiny-polynomial'),
-                             ('complex-polynomial-cubic-small','tiny-polynomial')]:
+                             ('complex-polynomial-cubic-small','tiny-polynomial'),
+                             ('complex-letters-ambiguous-clean','source-context-matrix'),('complex-letters-ambiguous-small','source-context-matrix'),
+                             ('complex-quadratic-y-tiny','tiny-polynomial'),('complex-polynomial-fraction-small','notation-normalized')]:
         sample=next(row for row in manifest if row['id']==sample_id)
         raw=(root/'evaluation/formula-ocr'/sample['image']).read_bytes()
         sample_upload=call('POST','uploads',files={'file':(sample_id+'.png',raw,'image/png')})
         sample_job=call('POST','uploads/'+sample_upload['id']+'/recognize',json={'mode':'formula'})
         recognized=wait_job(sample_job['id'])['result']
         assert matches(recognized['text'],sample),recognized
-        assert recognized['structure']['method']==method and recognized['needs_confirmation'] is True,recognized
+        if method=='notation-normalized':
+            assert recognized.get('notation_normalized') is True,recognized
+        else:
+            assert recognized['structure']['method']==method,recognized
+        assert recognized['needs_confirmation'] is True,recognized
         assert recognized['raw_text'] and recognized['alternatives'],recognized
         evidence['structured_formula_jobs'].append({'id':sample_id,'text':recognized['text'],'method':method})
     call('DELETE','account',json={'account_id':auth['user']['id']})

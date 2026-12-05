@@ -1391,6 +1391,7 @@
     "required_variants": [
       "clean",
       "small",
+      "tiny",
       "large"
     ],
     "scales": {
@@ -1411,6 +1412,7 @@
     "required_variants": [
       "clean",
       "small",
+      "tiny",
       "large"
     ],
     "scales": {
@@ -1431,6 +1433,7 @@
     "required_variants": [
       "clean",
       "small",
+      "tiny",
       "large"
     ],
     "scales": {
@@ -1441,7 +1444,7 @@
     "variant": "tiny",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-quadratic-y-large",
@@ -1451,6 +1454,7 @@
     "required_variants": [
       "clean",
       "small",
+      "tiny",
       "large"
     ],
     "scales": {
@@ -1559,7 +1563,8 @@
     "topic": "反例：分式不能展开成数值项",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-polynomial-fraction-clean.png",
     "variant": "clean",
@@ -1573,13 +1578,14 @@
     "topic": "反例：分式不能展开成数值项",
     "split": "complex-extension",
     "required_variants": [
-      "clean"
+      "clean",
+      "small"
     ],
     "image": "images/complex-polynomial-fraction-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-upper-clean",
@@ -1706,24 +1712,30 @@
     "latex": "\\begin{pmatrix}O&0\\\\I&1\\end{pmatrix}",
     "topic": "反例：O/0/I/1",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-letters-ambiguous-clean.png",
     "variant": "clean",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-ambiguous-small",
     "latex": "\\begin{pmatrix}O&0\\\\I&1\\end{pmatrix}",
     "topic": "反例：O/0/I/1",
     "split": "complex-extension",
-    "required_variants": [],
+    "required_variants": [
+      "clean",
+      "small"
+    ],
     "image": "images/complex-letters-ambiguous-small.png",
     "variant": "small",
     "source": "synthetic",
     "accepted": [],
-    "required": false
+    "required": true
   },
   {
     "id": "complex-letters-indexed-clean",
@@ -1972,9 +1984,7 @@
     "split": "holdout",
     "required_variants": [
       "clean",
-      "small",
-      "reversed-clean",
-      "reversed-small"
+      "small"
     ],
     "image": "images/advanced-mixed-clean.png",
     "variant": "clean",
@@ -1989,9 +1999,7 @@
     "split": "holdout",
     "required_variants": [
       "clean",
-      "small",
-      "reversed-clean",
-      "reversed-small"
+      "small"
     ],
     "image": "images/advanced-mixed-small.png",
     "variant": "small",
@@ -2806,5 +2814,426 @@
     "source": "synthetic",
     "accepted": [],
     "required": false
+  },
+  {
+    "id": "four-oi-rows-clean",
+    "latex": "\\begin{pmatrix}I&1\\\\O&0\\end{pmatrix}",
+    "topic": "O/0 同图上下文",
+    "split": "four-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/four-oi-rows-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-oi-rows-small",
+    "latex": "\\begin{pmatrix}I&1\\\\O&0\\end{pmatrix}",
+    "topic": "O/0 同图上下文",
+    "split": "four-extension",
+    "required_variants": [
+      "clean"
+    ],
+    "image": "images/four-oi-rows-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-oi-diagonal-clean",
+    "latex": "\\begin{bmatrix}0&I\\\\1&O\\end{bmatrix}",
+    "topic": "O/0 同图上下文",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-oi-diagonal-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-oi-diagonal-small",
+    "latex": "\\begin{bmatrix}0&I\\\\1&O\\end{bmatrix}",
+    "topic": "O/0 同图上下文",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-oi-diagonal-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-oi-rect-clean",
+    "latex": "\\begin{pmatrix}O&0&I\\\\0&1&O\\end{pmatrix}",
+    "topic": "O/0 同图上下文",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-oi-rect-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-oi-rect-small",
+    "latex": "\\begin{pmatrix}O&0&I\\\\0&1&O\\end{pmatrix}",
+    "topic": "O/0 同图上下文",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-oi-rect-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-only-digits-clean",
+    "latex": "\\begin{pmatrix}0&0&1\\\\1&0&0\\end{pmatrix}",
+    "topic": "零不能变成字母",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/four-only-digits-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-only-digits-small",
+    "latex": "\\begin{pmatrix}0&0&1\\\\1&0&0\\end{pmatrix}",
+    "topic": "零不能变成字母",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/four-only-digits-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-upright-clean",
+    "latex": "\\begin{pmatrix}\\mathrm{O}&0\\\\I&1\\end{pmatrix}",
+    "topic": "普通字体歧义",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-upright-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-upright-small",
+    "latex": "\\begin{pmatrix}\\mathrm{O}&0\\\\I&1\\end{pmatrix}",
+    "topic": "普通字体歧义",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-upright-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-wide-zero-clean",
+    "latex": "\\begin{pmatrix}\\mathbf{0}&0\\\\I&1\\end{pmatrix}",
+    "topic": "粗体零不能变成字母",
+    "split": "four-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/four-wide-zero-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-wide-zero-small",
+    "latex": "\\begin{pmatrix}\\mathbf{0}&0\\\\I&1\\end{pmatrix}",
+    "topic": "粗体零不能变成字母",
+    "split": "four-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/four-wide-zero-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-no-one-clean",
+    "latex": "\\begin{pmatrix}O&0\\\\I&I\\end{pmatrix}",
+    "topic": "缺少数字参照",
+    "split": "four-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/four-no-one-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-no-one-small",
+    "latex": "\\begin{pmatrix}O&0\\\\I&I\\end{pmatrix}",
+    "topic": "缺少数字参照",
+    "split": "four-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/four-no-one-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-no-eye-clean",
+    "latex": "\\begin{pmatrix}O&0\\\\1&1\\end{pmatrix}",
+    "topic": "缺少字母参照",
+    "split": "four-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/four-no-eye-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-no-eye-small",
+    "latex": "\\begin{pmatrix}O&0\\\\1&1\\end{pmatrix}",
+    "topic": "缺少字母参照",
+    "split": "four-extension",
+    "required_variants": [],
+    "must_abstain": true,
+    "image": "images/four-no-eye-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-y-indices-clean",
+    "latex": "g(y)=4y_2^2-3y_2y_1+5y_1^2",
+    "topic": "极小下标交换",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/four-y-indices-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-y-indices-small",
+    "latex": "g(y)=4y_2^2-3y_2y_1+5y_1^2",
+    "topic": "极小下标交换",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/four-y-indices-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-y-indices-tiny",
+    "latex": "g(y)=4y_2^2-3y_2y_1+5y_1^2",
+    "topic": "极小下标交换",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small",
+      "tiny"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/four-y-indices-tiny.png",
+    "variant": "tiny",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-y-threes-clean",
+    "latex": "h(y)=2y_3^2+3y_3y_2-y_2^2",
+    "topic": "极小下标非 1",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/four-y-threes-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-y-threes-small",
+    "latex": "h(y)=2y_3^2+3y_3y_2-y_2^2",
+    "topic": "极小下标非 1",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/four-y-threes-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-y-threes-tiny",
+    "latex": "h(y)=2y_3^2+3y_3y_2-y_2^2",
+    "topic": "极小下标非 1",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "scales": {
+      "tiny": 0.4
+    },
+    "image": "images/four-y-threes-tiny.png",
+    "variant": "tiny",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-y-double-clean",
+    "latex": "g(y)=y_{11}^2+y_{12}^2",
+    "topic": "多位下标不能丢位",
+    "split": "four-extension",
+    "required_variants": [],
+    "scales": {
+      "tiny": 0.4
+    },
+    "must_abstain": true,
+    "image": "images/four-y-double-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-y-double-small",
+    "latex": "g(y)=y_{11}^2+y_{12}^2",
+    "topic": "多位下标不能丢位",
+    "split": "four-extension",
+    "required_variants": [],
+    "scales": {
+      "tiny": 0.4
+    },
+    "must_abstain": true,
+    "image": "images/four-y-double-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-y-double-tiny",
+    "latex": "g(y)=y_{11}^2+y_{12}^2",
+    "topic": "多位下标不能丢位",
+    "split": "four-extension",
+    "required_variants": [],
+    "scales": {
+      "tiny": 0.4
+    },
+    "must_abstain": true,
+    "image": "images/four-y-double-tiny.png",
+    "variant": "tiny",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-fraction-script-clean",
+    "latex": "f(x)={\\frac{x_1+1}{2}}^2+x_2^2",
+    "topic": "分数组与平方范围",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-fraction-script-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-fraction-script-small",
+    "latex": "f(x)={\\frac{x_1+1}{2}}^2+x_2^2",
+    "topic": "分数组与平方范围",
+    "split": "four-extension",
+    "required_variants": [],
+    "image": "images/four-fraction-script-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": false
+  },
+  {
+    "id": "four-fraction-nested-clean",
+    "latex": "g(x)=\\frac{x_1}{\\frac{2}{3}}+x_2",
+    "topic": "嵌套分组范围",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/four-fraction-nested-clean.png",
+    "variant": "clean",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
+  },
+  {
+    "id": "four-fraction-nested-small",
+    "latex": "g(x)=\\frac{x_1}{\\frac{2}{3}}+x_2",
+    "topic": "嵌套分组范围",
+    "split": "four-extension",
+    "required_variants": [
+      "clean",
+      "small"
+    ],
+    "image": "images/four-fraction-nested-small.png",
+    "variant": "small",
+    "source": "synthetic",
+    "accepted": [],
+    "required": true
   }
 ]

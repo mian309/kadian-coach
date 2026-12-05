@@ -37,6 +37,10 @@ def polynomial_ink_support(image,value,reader,*,verify_symbols=False,allow_cubic
         return False
     mask,_,_=ink_data(image)
     columns=intervals(mask.any(axis=0));position=0
+    if verify_symbols and original_image is not None:
+        from .formula_evidence import source_columns
+        scale=image.width/original_image.width
+        columns=[(round(a*scale),round(b*scale)) for a,b in source_columns(original_image)]
     def take(count=1):
         nonlocal position
         if position+count>len(columns):
@@ -77,6 +81,11 @@ def polynomial_ink_support(image,value,reader,*,verify_symbols=False,allow_cubic
                     read=isolated_read(crop,reader,.94) if verify_symbols else read_consensus(crop,reader,minimum=.94)
                     if read is None and verify_symbols:
                         read=read_consensus(crop,reader,minimum=.94)
+                    if read is None and verify_symbols and original_image is not None:
+                        from .formula_evidence import source_digit
+                        sx=image.width/original_image.width;sy=image.height/original_image.height
+                        source=original_image.crop((math.floor(xa/sx),math.floor(ya/sy),math.ceil(xb/sx),math.ceil(yb/sy)))
+                        read=source_digit(source,reader)
                     if read is None or read[0]!=digit:
                         return False
         else:
