@@ -1,0 +1,1238 @@
+{
+  "scope": "synthetic printed formulas; not handwriting or classroom accuracy",
+  "samples": 58,
+  "matches": 42,
+  "results": [
+    {
+      "id": "det-product-clean",
+      "source": "synthetic",
+      "topic": "行列式与乘号",
+      "split": "development",
+      "expected": "\\det(A)=2\\cdot4-3\\cdot1",
+      "legacy": "\\operatorname*{det}(A)=2\\cdot4-3\\cdot1",
+      "legacy_match": true,
+      "actual": "\\operatorname*{det}(A)=2\\cdot4-3\\cdot1",
+      "match": true,
+      "elapsed": 0.3822286999993594,
+      "raw_text": "\\operatorname*{det}(A)=2\\cdot4-3\\cdot1",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 26.5
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "det-product-small",
+      "source": "synthetic",
+      "topic": "行列式与乘号",
+      "split": "development",
+      "expected": "\\det(A)=2\\cdot4-3\\cdot1",
+      "legacy": "\\operatorname*{det}(A)=2\\cdot4-3\\cdot1",
+      "legacy_match": true,
+      "actual": "\\operatorname*{det}(A)=2\\cdot4-3\\cdot1",
+      "match": true,
+      "elapsed": 0.26453089999995427,
+      "raw_text": "\\operatorname*{det}(A)=2\\cdot4-3\\cdot1",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 13.5
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "negative-det-clean",
+      "source": "synthetic",
+      "topic": "负号与括号",
+      "split": "development",
+      "expected": "\\det(A)=3\\cdot1-(-2)\\cdot4",
+      "legacy": "\\operatorname*{det}(A)=3\\cdot1-(-2)\\cdot4",
+      "legacy_match": true,
+      "actual": "\\operatorname*{det}(A)=3\\cdot1-(-2)\\cdot4",
+      "match": true,
+      "elapsed": 0.3443531000002622,
+      "raw_text": "\\operatorname*{det}(A)=3\\cdot1-(-2)\\cdot4",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "negative-det-small",
+      "source": "synthetic",
+      "topic": "负号与括号",
+      "split": "development",
+      "expected": "\\det(A)=3\\cdot1-(-2)\\cdot4",
+      "legacy": "\\operatorname*{det}(A)=3\\cdot1-(-2)\\cdot4",
+      "legacy_match": true,
+      "actual": "\\operatorname*{det}(A)=3\\cdot1-(-2)\\cdot4",
+      "match": true,
+      "elapsed": 0.31511739999950805,
+      "raw_text": "\\operatorname*{det}(A)=3\\cdot1-(-2)\\cdot4",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 14.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "matrix-clean",
+      "source": "synthetic",
+      "topic": "矩阵行列",
+      "split": "development",
+      "expected": "A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}",
+      "legacy": "A={\\binom{1}{0}}\\ {\\begin{array}{r l}{-2}\\\\ {3}\\end{array}}",
+      "legacy_match": false,
+      "actual": "A={\\binom{1}{0}}\\ {\\begin{array}{r l}{-2}\\\\ {3}\\end{array}}",
+      "match": false,
+      "elapsed": 0.29825500000060856,
+      "raw_text": "A={\\binom{1}{0}}\\ {\\begin{array}{r l}{-2}\\\\ {3}\\end{array}}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 27.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "matrix-small",
+      "source": "synthetic",
+      "topic": "矩阵行列",
+      "split": "development",
+      "expected": "A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}",
+      "legacy": "A={\\binom{1}{0}}\\quad-2{\\)}",
+      "legacy_match": false,
+      "actual": "A={\\binom{1}{0}}\\quad-2{\\)}",
+      "match": false,
+      "elapsed": 0.14031789999989996,
+      "raw_text": "A={\\binom{1}{0}}\\quad-2{\\)}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 14.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "matrix-transparent",
+      "source": "synthetic",
+      "topic": "矩阵行列",
+      "split": "development",
+      "expected": "A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}",
+      "legacy_error": "ValueError",
+      "legacy_match": false,
+      "actual": "A={\\binom{1}{0}}\\ {\\begin{array}{r l}{-2}\\\\ {3}\\end{array}}",
+      "match": false,
+      "elapsed": 0.36449480000010226,
+      "raw_text": "A={\\binom{1}{0}}\\ {\\begin{array}{r l}{-2}\\\\ {3}\\end{array}}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 27.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "det-bars-clean",
+      "source": "synthetic",
+      "topic": "行列式竖线",
+      "split": "development",
+      "expected": "\\begin{vmatrix}2&3\\\\1&4\\end{vmatrix}=5",
+      "legacy": "\\left\\lfloor{\\begin{array}{l l}{2}&{3\\right\\rceil}\\\\ {1}&{4\\right\\downarrow}\\end{array}}\\right\\rfloor=5",
+      "legacy_match": false,
+      "actual": "\\left\\lfloor{\\begin{array}{l l}{2}&{3\\right\\rceil}\\\\ {1}&{4\\right\\downarrow}\\end{array}}\\right\\rfloor=5",
+      "match": false,
+      "elapsed": 0.3730921999995189,
+      "raw_text": "\\left\\lfloor{\\begin{array}{l l}{2}&{3\\right\\rceil}\\\\ {1}&{4\\right\\downarrow}\\end{array}}\\right\\rfloor=5",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 26.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "det-bars-small",
+      "source": "synthetic",
+      "topic": "行列式竖线",
+      "split": "development",
+      "expected": "\\begin{vmatrix}2&3\\\\1&4\\end{vmatrix}=5",
+      "legacy": "\\left|{2\\atop1\\quad4\\right|}=5",
+      "legacy_match": false,
+      "actual": "\\left|{2\\atop1\\quad4\\right|}=5",
+      "match": false,
+      "elapsed": 0.13175709999995888,
+      "raw_text": "\\left|{2\\atop1\\quad4\\right|}=5",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 14.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "transpose-clean",
+      "source": "synthetic",
+      "topic": "转置与乘积次序",
+      "split": "development",
+      "expected": "(AB)^{T}=B^{T}A^{T}",
+      "legacy": "(A B)^{T}=B^{T}A^{T}",
+      "legacy_match": true,
+      "actual": "(A B)^{T}=B^{T}A^{T}",
+      "match": true,
+      "elapsed": 0.3005533999994441,
+      "raw_text": "(A B)^{T}=B^{T}A^{T}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "transpose-small",
+      "source": "synthetic",
+      "topic": "转置与乘积次序",
+      "split": "development",
+      "expected": "(AB)^{T}=B^{T}A^{T}",
+      "legacy": "(A B)^{T}=B^{T}A^{T}",
+      "legacy_match": true,
+      "actual": "(A B)^{T}=B^{T}A^{T}",
+      "match": true,
+      "elapsed": 0.23330950000035955,
+      "raw_text": "(A B)^{T}=B^{T}A^{T}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 14.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "inverse-clean",
+      "source": "synthetic",
+      "topic": "逆矩阵与单位阵",
+      "split": "development",
+      "expected": "A^{-1}A=I",
+      "legacy": "{\\cal A}^{-1}{\\cal A}\\,\\longrightarrow\\,{\\cal I}",
+      "legacy_match": false,
+      "actual": "A^{-1}A=I",
+      "match": true,
+      "elapsed": 0.25361960000009276,
+      "raw_text": "{\\cal A}^{-1}{\\cal A}\\,\\longrightarrow\\,{\\cal I}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.5
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "inverse-small",
+      "source": "synthetic",
+      "topic": "逆矩阵与单位阵",
+      "split": "development",
+      "expected": "A^{-1}A=I",
+      "legacy": "A^{-1}A=I",
+      "legacy_match": true,
+      "actual": "A^{-1}A=I",
+      "match": true,
+      "elapsed": 0.2095669000000271,
+      "raw_text": "A^{-1}A=I",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 13.5
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "inverse-transparent",
+      "source": "synthetic",
+      "topic": "逆矩阵与单位阵",
+      "split": "development",
+      "expected": "A^{-1}A=I",
+      "legacy_error": "ValueError",
+      "legacy_match": false,
+      "actual": "A^{-1}A=I",
+      "match": true,
+      "elapsed": 0.2619924999999057,
+      "raw_text": "{\\cal A}^{-1}{\\cal A}\\;\\longrightarrow\\;{\\cal I}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.5
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "eigen-clean",
+      "source": "synthetic",
+      "topic": "特征值与向量",
+      "split": "development",
+      "expected": "A\\mathbf{x}=\\lambda\\mathbf{x}",
+      "legacy": "4\\mathbf{x}=\\lambda\\mathbf{x}",
+      "legacy_match": false,
+      "actual": "A\\mathbf{x}=\\lambda\\mathbf{x}",
+      "match": true,
+      "elapsed": 0.22748909999972966,
+      "raw_text": "4\\mathbf{x}=\\lambda\\mathbf{x}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 22.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "eigen-small",
+      "source": "synthetic",
+      "topic": "特征值与向量",
+      "split": "development",
+      "expected": "A\\mathbf{x}=\\lambda\\mathbf{x}",
+      "legacy": "4\\mathbf{x}=\\lambda\\mathbf{x}",
+      "legacy_match": false,
+      "actual": "A\\mathbf{x}=\\lambda\\mathbf{x}",
+      "match": true,
+      "elapsed": 0.20766990000083752,
+      "raw_text": "4\\mathbf{x}=\\lambda\\mathbf{x}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 10.5
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "characteristic-clean",
+      "source": "synthetic",
+      "topic": "特征多项式",
+      "split": "development",
+      "expected": "\\det(\\lambda I-A)=0",
+      "legacy": "\\operatorname*{det}(\\lambda{\\cal I}-{\\cal A})=0",
+      "legacy_match": false,
+      "actual": "\\operatorname*{det}(\\lambda I-A)=0",
+      "match": true,
+      "elapsed": 0.3392162999998618,
+      "raw_text": "\\operatorname*{det}(\\lambda{\\cal I}-{\\cal A})=0",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "characteristic-small",
+      "source": "synthetic",
+      "topic": "特征多项式",
+      "split": "development",
+      "expected": "\\det(\\lambda I-A)=0",
+      "legacy": "\\operatorname*{det}(\\lambda I-A)=0",
+      "legacy_match": true,
+      "actual": "\\operatorname*{det}(\\lambda I-A)=0",
+      "match": true,
+      "elapsed": 0.23122590000002674,
+      "raw_text": "\\operatorname*{det}(\\lambda I-A)=0",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 14.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "rank-clean",
+      "source": "synthetic",
+      "topic": "矩阵的秩",
+      "split": "development",
+      "expected": "\\operatorname{rank}(A)=2",
+      "legacy": "\\operatorname{rank}(A)=2",
+      "legacy_match": true,
+      "actual": "\\operatorname{rank}(A)=2",
+      "match": true,
+      "elapsed": 0.24959669999952894,
+      "raw_text": "\\operatorname{rank}(A)=2",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 26.5
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "rank-small",
+      "source": "synthetic",
+      "topic": "矩阵的秩",
+      "split": "development",
+      "expected": "\\operatorname{rank}(A)=2",
+      "legacy": "\\operatorname{rank}(A)=2",
+      "legacy_match": true,
+      "actual": "\\operatorname{rank}(A)=2",
+      "match": true,
+      "elapsed": 0.187434000000394,
+      "raw_text": "\\operatorname{rank}(A)=2",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 14.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "row-operation-clean",
+      "source": "synthetic",
+      "topic": "行变换与下标",
+      "split": "development",
+      "expected": "R_2\\leftarrow R_2-2R_1",
+      "legacy": "P_{2}\\iff R_{1}\\underline{{{2}}}\\underline{{{-\\nabla\\Sigma}}}",
+      "legacy_match": false,
+      "actual": "R_{2}\\leftarrow R_{2}-2R_{1}",
+      "match": true,
+      "elapsed": 0.33445040000060544,
+      "raw_text": "P_{2}\\iff R_{1}\\underline{{{2}}}\\underline{{{-\\nabla\\Sigma}}}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 23.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "row-operation-small",
+      "source": "synthetic",
+      "topic": "行变换与下标",
+      "split": "development",
+      "expected": "R_2\\leftarrow R_2-2R_1",
+      "legacy": "R_{2}\\leftarrow R_{2}-2R_{1}",
+      "legacy_match": true,
+      "actual": "R_{2}\\leftarrow R_{2}-2R_{1}",
+      "match": true,
+      "elapsed": 0.25325900000007096,
+      "raw_text": "R_{2}\\leftarrow R_{2}-2R_{1}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 11.5
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "row-operation-transparent",
+      "source": "synthetic",
+      "topic": "行变换与下标",
+      "split": "development",
+      "expected": "R_2\\leftarrow R_2-2R_1",
+      "legacy_error": "ValueError",
+      "legacy_match": false,
+      "actual": "R_{2}\\leftarrow R_{2}-2R_{1}",
+      "match": true,
+      "elapsed": 0.3003775000006499,
+      "raw_text": "R_{2}\\leftarrow R_{2}-2R_{1}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 23.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "fraction-clean",
+      "source": "synthetic",
+      "topic": "分式与伴随矩阵",
+      "split": "development",
+      "expected": "A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)",
+      "legacy": "A^{-1}=\\frac{1}{\\operatorname*{det}(A)}\\;\\mathrm{adj}(A)",
+      "legacy_match": true,
+      "actual": "A^{-1}={\\frac{1}{\\operatorname*{det}(A)}}\\operatorname{adj}(A)",
+      "match": true,
+      "elapsed": 0.518007900000157,
+      "raw_text": "A^{-1}=\\frac{1}{\\operatorname*{det}(A)}\\;\\mathrm{adj}(A)",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "fraction-small",
+      "source": "synthetic",
+      "topic": "分式与伴随矩阵",
+      "split": "development",
+      "expected": "A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)",
+      "legacy": "A^{-1}={\\frac{1}{\\operatorname{det}(A)}}\\,\\mathrm{adj}(A)",
+      "legacy_match": true,
+      "actual": "A^{-1}={\\frac{1}{\\operatorname*{det}(A)}}\\operatorname{adj}(A)",
+      "match": true,
+      "elapsed": 0.6382696000000578,
+      "raw_text": "A^{-1}={\\frac{1}{\\operatorname{det}(A)}}\\,\\mathrm{adj}(A)",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 14.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "fraction-transparent",
+      "source": "synthetic",
+      "topic": "分式与伴随矩阵",
+      "split": "development",
+      "expected": "A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)",
+      "legacy_error": "ValueError",
+      "legacy_match": false,
+      "actual": "A^{-1}={\\frac{1}{\\operatorname*{det}(A)}}\\operatorname{adj}(A)",
+      "match": true,
+      "elapsed": 0.5388005000004341,
+      "raw_text": "A^{-1}=\\frac{1}{\\operatorname*{det}(A)}\\;\\mathrm{adj}(A)",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "quadratic-clean",
+      "source": "synthetic",
+      "topic": "二次型上下标",
+      "split": "development",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "legacy": "q({\\bf x})=\\alpha_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "legacy_match": false,
+      "actual": "q({\\bf x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "match": true,
+      "elapsed": 0.5669332999996186,
+      "raw_text": "q({\\bf x})=\\alpha_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 18.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "quadratic-small",
+      "source": "synthetic",
+      "topic": "二次型上下标",
+      "split": "development",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "legacy": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "legacy_match": true,
+      "actual": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "match": true,
+      "elapsed": 0.25647889999982,
+      "raw_text": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": false,
+        "glyph_height": 9.0
+      },
+      "warnings": [
+        "原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。"
+      ],
+      "required": true
+    },
+    {
+      "id": "quadratic-tiny",
+      "source": "synthetic",
+      "topic": "二次型上下标",
+      "split": "development",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "legacy": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "legacy_match": true,
+      "actual": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "match": true,
+      "elapsed": 0.2754142999992837,
+      "raw_text": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": false,
+        "glyph_height": 7.0
+      },
+      "warnings": [
+        "原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。"
+      ],
+      "required": true
+    },
+    {
+      "id": "quadratic-large",
+      "source": "synthetic",
+      "topic": "二次型上下标",
+      "split": "development",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "legacy": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "legacy_match": true,
+      "actual": "q({\\bf x})=x_{1}^{2}-2x_{1}x_{2}+{\\bf3}x_{2}^{2}",
+      "match": true,
+      "elapsed": 0.5927441000003455,
+      "raw_text": "q(\\mathbf{x})=x_{1}^{2}-2x_{1}x_{2}+3x_{2}^{2}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 23.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "orthogonal-clean",
+      "source": "synthetic",
+      "topic": "正交矩阵",
+      "split": "development",
+      "expected": "Q^{T}Q=I",
+      "legacy": "Q^{T}Q=I",
+      "legacy_match": true,
+      "actual": "Q^{T}Q=I",
+      "match": true,
+      "elapsed": 0.18336360000012064,
+      "raw_text": "Q^{T}Q=I",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 31.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "orthogonal-small",
+      "source": "synthetic",
+      "topic": "正交矩阵",
+      "split": "development",
+      "expected": "Q^{T}Q=I",
+      "legacy": "Q^{r}Q=I",
+      "legacy_match": false,
+      "actual": "Q^{T}Q=I",
+      "match": true,
+      "elapsed": 0.18692430000010063,
+      "raw_text": "Q^{r}Q=I",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 15.5
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "augmented-clean",
+      "source": "synthetic",
+      "topic": "增广矩阵",
+      "split": "development",
+      "expected": "\\left[\\begin{array}{cc|c}1&-2&3\\\\0&1&4\\end{array}\\right]",
+      "legacy": "\\left[\\begin{array}{l l}{1}&{-2\\ }\\\\ {0}&{1}\\end{array}\\right]",
+      "legacy_match": false,
+      "actual": "\\left[\\begin{array}{l l}{1}&{-2\\ }\\\\ {0}&{1}\\end{array}\\right]",
+      "match": false,
+      "elapsed": 0.28211820000069565,
+      "raw_text": "\\left[\\begin{array}{l l}{1}&{-2\\ }\\\\ {0}&{1}\\end{array}\\right]",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 26.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "augmented-small",
+      "source": "synthetic",
+      "topic": "增广矩阵",
+      "split": "development",
+      "expected": "\\left[\\begin{array}{cc|c}1&-2&3\\\\0&1&4\\end{array}\\right]",
+      "legacy": "\\left[\\begin{array}{l l}{1}&{-2\\ }\\\\ {0}&{1}\\end{array}\\right]",
+      "legacy_match": false,
+      "actual": "\\left[\\begin{array}{l l}{1}&{-2\\ }\\\\ {0}&{1}\\end{array}\\right]",
+      "match": false,
+      "elapsed": 0.23772229999940464,
+      "raw_text": "\\left[\\begin{array}{l l}{1}&{-2\\ }\\\\ {0}&{1}\\end{array}\\right]",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 13.5
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "nonzero-clean",
+      "source": "synthetic",
+      "topic": "不等号",
+      "split": "development",
+      "expected": "\\det(A)\\ne0",
+      "legacy": "\\operatorname{det}(A)\\neq0",
+      "legacy_match": true,
+      "actual": "\\operatorname*{det}(A)\\neq0",
+      "match": true,
+      "elapsed": 0.24387930000011693,
+      "raw_text": "\\operatorname{det}(A)\\neq0",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.5
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "nonzero-small",
+      "source": "synthetic",
+      "topic": "不等号",
+      "split": "development",
+      "expected": "\\det(A)\\ne0",
+      "legacy": "\\operatorname*{det}(A)\\neq0",
+      "legacy_match": true,
+      "actual": "\\operatorname*{det}(A)\\neq0",
+      "match": true,
+      "elapsed": 0.1859098000004451,
+      "raw_text": "\\operatorname*{det}(A)\\neq0",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 14.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "diagonal-clean",
+      "source": "synthetic",
+      "topic": "对角化与零元素",
+      "split": "development",
+      "expected": "P^{-1}AP=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}",
+      "legacy": "P^{-1}A P={\\binom{2}{0}}\\quad{0\\atop-1}",
+      "legacy_match": false,
+      "actual": "P^{-1}A P={\\binom{2}{0}}\\quad{0\\atop-1}",
+      "match": false,
+      "elapsed": 0.2671160999998392,
+      "raw_text": "P^{-1}A P={\\binom{2}{0}}\\quad{0\\atop-1}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 27.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "diagonal-small",
+      "source": "synthetic",
+      "topic": "对角化与零元素",
+      "split": "development",
+      "expected": "P^{-1}AP=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}",
+      "legacy": "P^{-1}A P={\\binom{2}{0}}\\quad{\\frac{0}{-1}}",
+      "legacy_match": false,
+      "actual": "P^{-1}A P={\\binom{2}{0}}\\quad{\\frac{0}{-1}}",
+      "match": false,
+      "elapsed": 0.24628819999998086,
+      "raw_text": "P^{-1}A P={\\binom{2}{0}}\\quad{\\frac{0}{-1}}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 14.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "holdout-inverse-product-clean",
+      "source": "synthetic",
+      "topic": "独立复验：逆矩阵次序",
+      "split": "holdout",
+      "expected": "(AB)^{-1}=B^{-1}A^{-1}",
+      "legacy": "(A B)^{-1}=B^{-1}A^{-1}",
+      "legacy_match": true,
+      "actual": "(A B)^{-1}=B^{-1}A^{-1}",
+      "match": true,
+      "elapsed": 0.321060999999645,
+      "raw_text": "(A B)^{-1}=B^{-1}A^{-1}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-inverse-product-small",
+      "source": "synthetic",
+      "topic": "独立复验：逆矩阵次序",
+      "split": "holdout",
+      "expected": "(AB)^{-1}=B^{-1}A^{-1}",
+      "legacy": "(A B)^{-1}=B^{-1}A^{-1}",
+      "legacy_match": true,
+      "actual": "(A B)^{-1}=B^{-1}A^{-1}",
+      "match": true,
+      "elapsed": 0.2634632999997848,
+      "raw_text": "(A B)^{-1}=B^{-1}A^{-1}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 13.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-eigenvalue-clean",
+      "source": "synthetic",
+      "topic": "独立复验：希腊字母",
+      "split": "holdout",
+      "expected": "Av=\\mu v",
+      "legacy": "A v=\\mu v",
+      "legacy_match": true,
+      "actual": "A v=\\mu v",
+      "match": true,
+      "elapsed": 0.19545620000008057,
+      "raw_text": "A v=\\mu v",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 21.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-eigenvalue-small",
+      "source": "synthetic",
+      "topic": "独立复验：希腊字母",
+      "split": "holdout",
+      "expected": "Av=\\mu v",
+      "legacy": "A v=\\mu v",
+      "legacy_match": true,
+      "actual": "A v=\\mu v",
+      "match": true,
+      "elapsed": 0.1720898000003217,
+      "raw_text": "A v=\\mu v",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 11.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-row-clean",
+      "source": "synthetic",
+      "topic": "独立复验：行变换",
+      "split": "holdout",
+      "expected": "R_3\\leftarrow R_3+3R_2",
+      "legacy": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "legacy_match": true,
+      "actual": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "match": true,
+      "elapsed": 0.2722647999999026,
+      "raw_text": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 26.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-row-small",
+      "source": "synthetic",
+      "topic": "独立复验：行变换",
+      "split": "holdout",
+      "expected": "R_3\\leftarrow R_3+3R_2",
+      "legacy": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "legacy_match": true,
+      "actual": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "match": true,
+      "elapsed": 0.22696629999973084,
+      "raw_text": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 12.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-row-transparent",
+      "source": "synthetic",
+      "topic": "独立复验：行变换",
+      "split": "holdout",
+      "expected": "R_3\\leftarrow R_3+3R_2",
+      "legacy_error": "ValueError",
+      "legacy_match": false,
+      "actual": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "match": true,
+      "elapsed": 0.2799784999997428,
+      "raw_text": "R_{3}\\leftarrow R_{3}+3R_{2}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 26.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-quadratic-clean",
+      "source": "synthetic",
+      "topic": "独立复验：二次型",
+      "split": "holdout",
+      "expected": "f(x)=2x_1^2+4x_1x_2-x_2^2",
+      "legacy": "f(\\underline{{{\\L}}})\\underline{{{\\L}}}{}^{2}+4\\underline{{{\\L}}}_{1}\\underline{{{\\L}}}\\underline{{{\\L}}}_{2}\\leftarrow\\underline{{{\\L}}}_{2}^{2}",
+      "legacy_match": false,
+      "actual": "f(x)=2x_{1}^{2}+4x_{1}x_{2}-x_{2}^{2}+\\left.x_{2}^{2}+\\frac{1}{2}+\\frac{1}{4}x_{1}^{2}\\right.",
+      "match": false,
+      "elapsed": 1.3964484999996785,
+      "raw_text": "f(\\underline{{{\\L}}})\\underline{{{\\L}}}{}^{2}+4\\underline{{{\\L}}}_{1}\\underline{{{\\L}}}\\underline{{{\\L}}}_{2}\\leftarrow\\underline{{{\\L}}}_{2}^{2}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 18.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": false
+    },
+    {
+      "id": "holdout-quadratic-small",
+      "source": "synthetic",
+      "topic": "独立复验：二次型",
+      "split": "holdout",
+      "expected": "f(x)=2x_1^2+4x_1x_2-x_2^2",
+      "legacy": "f(x)=2x_{1}^{2}+4x_{1}x_{2}-x_{2}^{2}+3x_{1}^{2}+4x_{2}^{2}+5lfloor2x_{2}^{2}+1",
+      "legacy_match": false,
+      "actual": "f(x)=2x_{1}^{2}+4x_{1}x_{2}-x_{2}^{2}+3x_{1}^{2}+4x_{2}^{2}+5lfloor2x_{2}^{2}+1",
+      "match": false,
+      "elapsed": 0.5388814999996612,
+      "raw_text": "f(x)=2x_{1}^{2}+4x_{1}x_{2}-x_{2}^{2}+3x_{1}^{2}+4x_{2}^{2}+5lfloor2x_{2}^{2}+1",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": false,
+        "glyph_height": 9.0
+      },
+      "warnings": [
+        "原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。"
+      ],
+      "required": false
+    },
+    {
+      "id": "holdout-fraction-clean",
+      "source": "synthetic",
+      "topic": "独立复验：根式分式",
+      "split": "holdout",
+      "expected": "\\lambda=\\frac{3-\\sqrt{5}}{2}",
+      "legacy": "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}",
+      "legacy_match": true,
+      "actual": "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}",
+      "match": true,
+      "elapsed": 0.30662280000069586,
+      "raw_text": "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 27.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-fraction-small",
+      "source": "synthetic",
+      "topic": "独立复验：根式分式",
+      "split": "holdout",
+      "expected": "\\lambda=\\frac{3-\\sqrt{5}}{2}",
+      "legacy": "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}\\,",
+      "legacy_match": true,
+      "actual": "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}",
+      "match": true,
+      "elapsed": 0.2901101999996172,
+      "raw_text": "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}\\,",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 13.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": true
+    },
+    {
+      "id": "holdout-dot-clean",
+      "source": "synthetic",
+      "topic": "独立复验：小数点",
+      "split": "holdout",
+      "expected": "u^Tv=0.5",
+      "legacy": "u^{T}v=0.5",
+      "legacy_match": true,
+      "actual": "u^{T}v=0.5",
+      "match": true,
+      "elapsed": 0.22094319999996515,
+      "raw_text": "u^{T}v=0.5",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 18.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-dot-small",
+      "source": "synthetic",
+      "topic": "独立复验：小数点",
+      "split": "holdout",
+      "expected": "u^Tv=0.5",
+      "legacy": "u^{T}v=0.5",
+      "legacy_match": true,
+      "actual": "u^{T}v=0.5",
+      "match": true,
+      "elapsed": 0.10585890000038489,
+      "raw_text": "u^{T}v=0.5",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": false,
+        "glyph_height": 9.0
+      },
+      "warnings": [
+        "原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。"
+      ],
+      "required": true
+    },
+    {
+      "id": "holdout-dot-transparent",
+      "source": "synthetic",
+      "topic": "独立复验：小数点",
+      "split": "holdout",
+      "expected": "u^Tv=0.5",
+      "legacy_error": "ValueError",
+      "legacy_match": false,
+      "actual": "u^{T}v=0.5",
+      "match": true,
+      "elapsed": 0.2296022999998968,
+      "raw_text": "u^{T}v=0.5",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 18.0
+      },
+      "warnings": [],
+      "required": true
+    },
+    {
+      "id": "holdout-matrix-clean",
+      "source": "synthetic",
+      "topic": "独立复验：方括号矩阵",
+      "split": "holdout",
+      "expected": "B=\\begin{bmatrix}-1&0\\\\2&5\\end{bmatrix}",
+      "legacy": "B\\ =\\ \\left[\\begin{array}{c c}{{-1}}&{{0}}\\\\ {{2}}&{{5}}\\end{array}\\right]",
+      "legacy_match": true,
+      "actual": "B\\ =\\ \\left[\\begin{array}{c c}{{-1}}&{{0}}\\\\ {{2}}&{{5}}\\end{array}\\right]",
+      "match": true,
+      "elapsed": 0.38989649999984977,
+      "raw_text": "B\\ =\\ \\left[\\begin{array}{c c}{{-1}}&{{0}}\\\\ {{2}}&{{5}}\\end{array}\\right]",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 27.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": true
+    },
+    {
+      "id": "holdout-matrix-small",
+      "source": "synthetic",
+      "topic": "独立复验：方括号矩阵",
+      "split": "holdout",
+      "expected": "B=\\begin{bmatrix}-1&0\\\\2&5\\end{bmatrix}",
+      "legacy": "B=\\left[\\!\\!\\begin{array}{c c}{{-1}}&{{0}}\\\\ {{2}}&{{5\\right]",
+      "legacy_match": false,
+      "actual": "B=\\left[\\!\\!\\begin{array}{c c}{{-1}}&{{0}}\\\\ {{2}}&{{5\\right]",
+      "match": false,
+      "elapsed": 0.27007179999964137,
+      "raw_text": "B=\\left[\\!\\!\\begin{array}{c c}{{-1}}&{{0}}\\\\ {{2}}&{{5\\right]",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 14.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "holdout-system-clean",
+      "source": "synthetic",
+      "topic": "独立复验：方程组",
+      "split": "holdout",
+      "expected": "\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}",
+      "legacy": "\\textstyle{\\binom{x_{1}-2x_{2}=3}{3x_{1}+x_{2}=4}}",
+      "legacy_match": false,
+      "actual": "\\textstyle{\\binom{x_{1}-2x_{2}=3}{3x_{1}+x_{2}=4}}",
+      "match": false,
+      "elapsed": 0.3589443000000756,
+      "raw_text": "\\textstyle{\\binom{x_{1}-2x_{2}=3}{3x_{1}+x_{2}=4}}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 18.0
+      },
+      "warnings": [
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "holdout-system-small",
+      "source": "synthetic",
+      "topic": "独立复验：方程组",
+      "split": "holdout",
+      "expected": "\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}",
+      "legacy": "\\textstyle{\\binom{x_{1}-2x_{2}=3}{3x_{1}+x_{2}=4}}",
+      "legacy_match": false,
+      "actual": "\\textstyle{\\binom{x_{1}-2x_{2}=3}{3x_{1}+x_{2}=4}}",
+      "match": false,
+      "elapsed": 0.24741440000070725,
+      "raw_text": "\\textstyle{\\binom{x_{1}-2x_{2}=3}{3x_{1}+x_{2}=4}}",
+      "preprocessing": {
+        "applied": false,
+        "matrix_like": true,
+        "glyph_height": 9.0
+      },
+      "warnings": [
+        "原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。",
+        "检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。"
+      ],
+      "required": false
+    },
+    {
+      "id": "plain-det-clean",
+      "source": "synthetic",
+      "topic": "普通字体行列式：仍需核对",
+      "split": "plain-font",
+      "expected": "\\det(A)=2\\ast4-3\\ast1",
+      "legacy": "\\operatorname*{det}(\\mathbb{A})=\\mathbb{Z}^{*}\\ 4-\\mathbb{3}^{*}\\mathbb{Y}",
+      "legacy_match": false,
+      "actual": "\\operatorname*{det}(\\mathbb{A})=2\\ast4-3\\ast\\;\\1",
+      "match": false,
+      "elapsed": 0.4693237000001318,
+      "raw_text": "\\operatorname*{det}(\\mathbb{A})=\\mathbb{Z}^{*}\\ 4-\\mathbb{3}^{*}\\mathbb{Y}",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 32.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": false
+    },
+    {
+      "id": "plain-det-small",
+      "source": "synthetic",
+      "topic": "普通字体行列式：仍需核对",
+      "split": "plain-font",
+      "expected": "\\det(A)=2\\ast4-3\\ast1",
+      "legacy": "\\operatorname*{det}(\\mathbb{A})=\\mathbb{Z}^{*}\\ 4-\\mathbb{3}^{*}\\ 1",
+      "legacy_match": false,
+      "actual": "\\operatorname*{det}(A)=2\\mathbf{\\nabla}^{*}\\iota-3\\mathbf{\\nabla}^{*}\\mathbf{\\tau}\\vdash",
+      "match": false,
+      "elapsed": 0.5099262000003364,
+      "raw_text": "\\operatorname*{det}(\\mathbb{A})=\\mathbb{Z}^{*}\\ 4-\\mathbb{3}^{*}\\ 1",
+      "preprocessing": {
+        "applied": true,
+        "matrix_like": false,
+        "glyph_height": 17.0
+      },
+      "warnings": [
+        "两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。"
+      ],
+      "required": false
+    }
+  ],
+  "legacy_matches": 30,
+  "regressions": []
+}
