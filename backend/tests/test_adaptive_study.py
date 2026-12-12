@@ -98,6 +98,82 @@ def test_success_survives_another_attempt_and_independent_error_is_prioritized(s
     assert written['done'] and written['action']['id']==good['id']
     assert not independent['done'] and '独立' in independent['reason']
     assert independent['action']['id']==variant['id']
+    assert [r['kind'] for r in plan['repairs']] == ['variant', 'revision']
+    assert plan['repairs'][0]['action'] == independent['action']
+    assert not any('answer' in r or 'steps' in r for r in plan['repairs'])
+
+
+def test_repair_links_to_exact_attempt_without_granting_another_task_credit(study):
+    c, _ = study
+    plan = create(c, ['determinant'])
+    assigned = next(t for t in plan['tasks'] if t['kind'] == 'exercise')
+    assert assigned['exercise_id'] == 'det-01'
+    other = c.post('/api/sessions', json={'exercise_id':'det-02', 'steps':['1+1=2', 'det(A)=999']}).json()
+    after = c.get('/api/exam').json()['plan']
+    assert after['repairs'] == [{
+        'concept_id':'determinant', 'exercise_id':'det-02', 'title':'遇到负数，先检查符号',
+        'step':2, 'kind':'revision', 'action':{'kind':'session', 'id':other['id']},
+    }]
+    assert next(t for t in after['tasks'] if t['kind']=='exercise')['action'] == assigned['action']
+    c.post('/api/sessions/'+other['id']+'/revise', json={'expected_revision':0, 'steps':['det(A)=11']}).raise_for_status()
+    repaired = c.get('/api/exam').json()['plan']
+    assert not repaired['repairs'] and repaired['version'] == plan['version']
+    assert not next(t for t in repaired['tasks'] if t['kind']=='exercise')['done']
+
+
+def test_unknown_work_is_not_an_error_and_repairs_are_scoped(study):
+    c, owner = study
+    create(c, ['determinant'])
+    previous = c.post('/api/sessions', json={'exercise_id':'det-02','steps':['det(A)=999']}).json()
+    unknown = c.post('/api/sessions', json={'exercise_id':'det-02','steps':['这一步需要人工核对']}).json()
+    assert unknown['diagnosis']['status'] == 'uncertain'
+    c.post('/api/sessions', json={'exercise_id':'product-01','steps':['1+1=4']}).raise_for_status()
+    c.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=999'],'input_mode':'sample'}).raise_for_status()
+    user = c.post('/api/auth/guest',json={}).json()
+    c.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=123']},
+           headers={'Authorization':'Bearer '+user['token']}).raise_for_status()
+    plan = c.get('/api/exam').json()['plan']
+    assert [r['action']['id'] for r in plan['repairs']] == [unknown['id']]
+    assert plan['repairs'][0]['kind'] == 'uncertain'
+    assert '错误' not in plan['tasks'][0]['reason']
+    assert previous['id'] != unknown['id']
+    with c.app.state.db() as db:
+        db.get(StudyPlan,owner).exam_date = (local_day()-timedelta(days=1)).isoformat()
+        db.commit()
+    assert c.get('/api/exam').json()['plan']['repairs'] == []
+
+
+def test_unfinished_steps_can_resume_without_confusing_them_with_errors(study):
+    c, _ = study
+    create(c, ['determinant'])
+    partial = c.post('/api/sessions',json={'exercise_id':'det-02','steps':['2*2=4']}).json()
+    plan = c.get('/api/exam').json()['plan']
+    link, = plan['repairs']
+    assert link['kind']=='continue' and link['step'] is None
+    assert link['action']=={'kind':'session','id':partial['id']}
+    assert not any(t['done'] for t in plan['tasks'])
+
+
+def test_a_correct_variant_does_not_clear_another_exercise_in_same_topic(study):
+    c, _ = study
+    create(c, ['determinant'])
+
+    def variant(key, result):
+        record = c.post('/api/sessions',json={'exercise_id':key,'steps':['det(A)='+str(result)]}).json()
+        item = c.post('/api/sessions/'+record['id']+'/variant',json={}).json()
+        with c.app.state.db() as db:
+            answer = db.get(Variant,item['id']).payload['answer']
+        return item['id'], str(answer)
+
+    one, answer = variant('det-01',5)
+    c.post('/api/variants/'+one+'/answer',json={'answer':'999'}).raise_for_status()
+    two, other = variant('det-02',11)
+    c.post('/api/variants/'+two+'/answer',json={'answer':other}).raise_for_status()
+    plan = c.get('/api/exam').json()['plan']
+    assert [r['action']['id'] for r in plan['repairs']]==[one]
+    assert '尚未改对' in next(t for t in plan['tasks'] if t['kind']=='independent')['reason']
+    c.post('/api/variants/'+one+'/answer',json={'answer':answer}).raise_for_status()
+    assert c.get('/api/exam').json()['plan']['repairs']==[]
 
 
 def test_rolling_schedule_accounts_for_today_and_defers_overflow(study):

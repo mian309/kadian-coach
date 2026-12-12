@@ -3,6 +3,7 @@ import { ArrowDownToLine, ArrowLeft, BookOpen, CheckCircle2, ChevronDown, Compas
 import type { GuideInput } from './studyDrafts';
 import type { Diagnosis, Exercise } from './api';
 import { MathBlock } from './components';
+import { revisionChecks, formatCheck } from './revisionChecks';
 import { guides } from './solveGuides';
 import { examples, exampleKey } from './parallelExamples';
 import { issueIndex, numberText, planInsertion, resultLine, starter } from './guideSteps';
@@ -54,6 +55,7 @@ export default function ProblemGuide({ref, form, setForm, draftStatus, exercise,
 
   const {shape, expr, read, next, check} = guide;
   const issue = issueIndex(diagnosis, dirty);
+  const review = diagnosis?.status === 'uncertain' ? formatCheck : revisionChecks[exercise.concept_id];
   const done = !dirty && diagnosis?.status === 'verified';
   const midway = !dirty && diagnosis?.status === 'in_progress';
   const hasWork = steps.some(s => s.trim());
@@ -99,6 +101,10 @@ export default function ProblemGuide({ref, form, setForm, draftStatus, exercise,
     if (issue !== null) return <>
       <h3>{diagnosis?.status === 'uncertain' ? '先核对这一行的写法' : '从最早出错的一行改起'}</h3>
       <code>{steps[issue]}</code><p>{diagnosis?.steps[issue]?.reason}</p>
+      {review && !sample && <div className="solve-recheck" key={issue + ':' + steps[issue]}>
+        <strong>{review[0]}</strong>
+        <details><summary>展开核对方法</summary><p>{review[1]}</p></details>
+      </div>}
       {goToStep(issue, '修改第 ' + (issue + 1) + ' 步')}
     </>;
     if (done) return <><h3>推导已通过</h3><p>试着合上步骤，口述为什么选这个方法。准备好后，用独立检验试一题新数字。</p></>;

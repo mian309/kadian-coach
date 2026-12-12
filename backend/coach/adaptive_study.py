@@ -1,4 +1,7 @@
 """Derive today's order from learning evidence, without changing a saved assignment."""
+from collections import defaultdict
+from datetime import datetime
+
 from .course_catalog import TOPICS, ordered_topics
 from .curriculum import get_exercise
 
@@ -15,15 +18,44 @@ def prioritize(tasks, scope, attempts, sessions, variants):
     for s in sorted(sessions, key=lambda s:(s.created_at, s.id), reverse=True):
         if s.input_mode != 'sample':
             latest.setdefault(s.exercise_id, s)
-    unfinished = {}
+    repairs = []
+    unfinished = defaultdict(set)
     for s in latest.values():
-        if s.diagnosis['status'] != 'verified':
-            key = get_exercise(s.exercise_id)['concept_id']
-            unfinished.setdefault(key, []).append(s)
+        status = s.diagnosis['status']
+        if status == 'verified':
+            continue
+        exercise = get_exercise(s.exercise_id)
+        key = exercise['concept_id']
+        if key not in scope:
+            continue
+        unfinished[key].add(status)
+        issue = s.diagnosis.get('first_issue')
+        kind = {'needs_revision': 'revision', 'uncertain': 'uncertain', 'in_progress': 'continue'}[status]
+        repairs.append({'concept_id': key, 'exercise_id': s.exercise_id, 'title': exercise['title'],
+                        'step': issue + 1 if issue is not None else None, 'kind': kind,
+                        'action': {'kind': 'session', 'id': s.id}})
+
+    # A later success on a different exercise cannot resolve this exercise.
+    # A submission can also arrive long after the variant was generated.
+    def last_submission(v):
+        if not v.submissions:
+            return v.created_at
+        return datetime.fromisoformat(v.submissions[-1]['at'].replace('Z', '+00:00')).replace(tzinfo=None)
+
     practice = {}
-    for v in variants:  # Most recent assignment first, ignoring untouched variants.
-        if v.attempts:
-            practice.setdefault((v.payload['concept_id'], v.is_retest), v)
+    for v in sorted(variants, key=lambda v:(last_submission(v), v.created_at, v.id), reverse=True):
+        if v.attempts and v.payload['concept_id'] in scope:
+            practice.setdefault((v.payload['exercise_id'], v.is_retest), v)
+    mistakes, corrected = set(), set()
+    for (exercise_id, retest), v in practice.items():
+        key = v.payload['concept_id']
+        if not v.completed:
+            mistakes.add((key, retest))
+            repairs.append({'concept_id': key, 'exercise_id': exercise_id, 'title': get_exercise(exercise_id)['title'],
+                            'step': None, 'kind': 'retest' if retest else 'variant',
+                            'action': {'kind': 'variant', 'id': v.id}})
+        elif v.first_correct is False:
+            corrected.add((key, retest))
 
     scores, reasons = {}, {}
     started = {t.get('concept_id') for t in tasks if t['done'] and t['kind'] in ('exercise','independent')}
@@ -35,18 +67,19 @@ def prioritize(tasks, scope, attempts, sessions, variants):
             score, reason = 1, '本轮已通过部分练习，接着完成剩余步骤。'
         if key in unfinished:
             work = unfinished[key]
-            if any(s.diagnosis.get('first_issue') is not None for s in work):
+            if 'needs_revision' in work:
                 score += 8
                 reason = '还有推导需要修正。先找出第一处错误，再代回原题验算。'
-            else:
+            elif 'in_progress' in work:
                 score += 2
                 reason = '有一道推导还没写完，继续补全并核验。'
+            elif not score:
+                reason = '有一步暂时无法核验。请对照原稿，或把等式拆开再试。'
         for retest, label in ((False, '独立练习'), (True, '三日复测')):
-            result = practice.get((key, retest))
-            if result and not result.completed:
+            if (key, retest) in mistakes:
                 score += 10
                 reason = f'{label}尚未改对。回看上次的卡点，再独立试一次。'
-            elif result and result.first_correct is False and score < 3:
+            elif (key, retest) in corrected and score < 3:
                 score, reason = 3, f'{label}在修改后通过。合上资料，再回忆一次关键条件。'
         scores[key] = score if key in pending else 0
         reasons[key] = reason
@@ -63,7 +96,10 @@ def prioritize(tasks, scope, attempts, sessions, variants):
     for task in ranked:
         if task.get('concept_id') and not task['done']:
             task['reason'] = reasons[task['concept_id']]
-    return ranked
+    # Optional links use the same evidence as the order, without replacing assigned tasks.
+    priority = {'retest': 0, 'variant': 1, 'revision': 2, 'continue': 3, 'uncertain': 4}
+    repairs.sort(key=lambda r: (r['kind'] == 'uncertain', positions[r['concept_id']], priority[r['kind']]))
+    return ranked, repairs
 
 
 def summarize(original, scheduled, today, reserved):

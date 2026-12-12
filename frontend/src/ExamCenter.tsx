@@ -1,14 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, Check, CheckCircle2, FileCheck2, RefreshCw, Target, X } from 'lucide-react';
 import { api, APIError } from './api';
-import { configKey, completed, type StudyDrafts, type Selections, type PlanInput } from './studyDrafts';
+import { configKey, completed, quizReview, type StudyDrafts, type Selections, type PlanInput } from './studyDrafts';
 import { useQuizAutosave, type SaveAnswers } from './useQuizAutosave';
 import { ChapterPicker } from './CourseLesson';
 import { CourseScope } from './CourseScope';
 import { scopeMinutes } from './course';
 import { RemediationDesk } from './RemediationDesk';
 import { MathBlock } from './components';
-import { dayOffset, daysBetween, todayQueue, type ExamAction, type ExamPlan, type ExamAttempt, type ExamDashboard, type ExamTask, type ReviewCard } from './exam';
+import { dayOffset, daysBetween, repairLabel, taskPrompt, todayQueue, type ExamAction, type ExamPlan, type ExamAttempt, type ExamDashboard, type ExamTask, type Repair, type ReviewCard } from './exam';
 
 type Tab = 'today' | 'schedule' | 'check' | 'cards' | 'repair';
 const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习' }, { id: 'schedule', title: '复习日程' }, { id: 'check', title: '章节摸底' }, { id: 'cards', title: '考前速记' }, { id: 'repair', title: '补弱清单' }];
@@ -136,10 +136,10 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
       {!plan ? <section className="exam-welcome"><div><h2>先知道哪里卡，再决定练什么。</h2><p>选好日期和每天能用的时间，计划会结合摸底结果与最近的推导记录安排专题。每项任务都能直接开始。</p><div className="exam-actions"><button className="button primary" onClick={openEditor}>制定我的复习计划 <ArrowRight size={17} /></button><button className="button secondary" onClick={() => setTab('check')} disabled={busy}>{data.draft ? '继续章节摸底' : '按考试范围摸底'}</button></div></div><ol className="exam-path"><li><span>01</span><div><strong>找到卡点</strong><p>错在哪一步，缺哪个条件。</p></div></li><li><span>02</span><div><strong>换题自己做</strong><p>把看懂转成独立作答。</p></div></li><li><span>03</span><div><strong>隔几天再检验</strong><p>三日复测检查能否保留。</p></div></li></ol></section> : <section className="exam-today">
         <div className="exam-section-heading"><div><h2 tabIndex={-1}>今天，从这里开始</h2><p>接下来约 {queue.minutes} 分钟，今天已完成任务按 {queue.spent} 分钟预留。均为任务估算，非实际计时。</p></div><span className="exam-date">{data.today.slice(5).replace('-', ' / ')}</span></div>
         {plan.expired && <div className="exam-alert">考试日期已过。调整日期后可继续排期；已完成记录会保留。<button className="text-button" onClick={openEditor}>调整日期</button></div>}
-        {plan.adjustment && <Adjustment plan={plan}/>}
+        {plan.adjustment && <Adjustment plan={plan} today={data.today} busy={busy} onRepair={act}/>}
         {plan.overdue > 0 && !plan.expired && <p className="exam-soft-note">还有 {plan.overdue} 项过去的安排未完成，已优先纳入今日候选。调整计划可从今天重新排期。</p>}
         {queue.due.map(task => <article className="exam-task exam-task-due" key={task.id}><div className="exam-task-icon"><RefreshCw size={20} /></div><div className="exam-task-copy"><span className="exam-task-kind">已到复测时间</span><h3>{task.title}</h3><p>距离独立练习已满三天，现在换一道题检查保留情况。</p></div><span className="exam-minutes">约 {task.minutes} 分钟</span><button className="button primary" disabled={busy} onClick={() => act(task.action)}>开始复测</button></article>)}
-        {queue.tasks.map(task => <TaskRow key={task.id} task={task} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}
+        {queue.tasks.map(task => <TaskRow key={task.id} task={task} card={data.cards[task.concept_id ?? '']} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}
         {!queue.tasks.length && !queue.due.length && <div className="exam-empty"><CheckCircle2 size={26} /><h3>{completed === plan.tasks.length ? '这份计划中的任务已完成' : plan.expired ? '调整日期后继续复习' : queue.remaining > 0 ? '剩余预算放不下下一项任务' : '今天的安排已完成，或下一项尚未到日期'}</h3><p>完成计划不代表全部掌握。还可以检查独立首答与复测记录，或到日程提前学习下一项。</p><button className="button secondary" onClick={() => setTab('schedule')}>查看完整日程</button></div>}
         {queue.remaining > 0 && <p className="exam-soft-note">当天预算内还有 {queue.remaining} 项未放入此列表。可到日程查看，或调整每天的投入时间。</p>}
         {plan.deferred > 0 && <div className="exam-alert">考前时间不足，{plan.deferred} 项尚未排入。建议缩小复习范围或增加每天的时间。<button className="text-button" onClick={openEditor}>调整安排</button></div>}
@@ -150,8 +150,8 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     </>}
     {plan?.prerequisite_gaps && plan.prerequisite_gaps.length > 0 && <details className="course-gap"><summary>所选范围有前置知识未纳入计划</summary><p>计划尊重你的考试范围；遇到这些卡点时，可以先回看下面的知识。</p>{plan.prerequisite_gaps.map(gap => <div key={gap.id}><strong>{data.cards[gap.id].title}</strong><span> 建议先理解：</span>{gap.needs.map(id => <button className="text-button" key={id} onClick={() => onLearn(id)}>{data.cards[id].title}</button>)}</div>)}</details>}
     {tab === 'schedule' && plan && <section className="exam-schedule"><div className="exam-section-heading"><div><h2>每天都有具体的一步</h2><p>完成情况自动核验；“补条件”和“主动回忆”为本人确认。重排保留已安排题目，练习与独立题按同题核验。</p></div><button className="text-button" onClick={openEditor}><RefreshCw size={15} />从今天重排</button></div>
-      {plan.adjustment && <Adjustment plan={plan}/>}
-      {Array.from(new Set(plan.tasks.map(t => t.date))).sort((a, b) => (a || '9999').localeCompare(b || '9999')).map(day => <section className="exam-day" key={day || 'deferred'}><div className="exam-day-label"><strong>{day ? day.slice(5).replace('-', ' / ') : '待安排'}</strong><span>{day === data.today ? '今天' : day && day < data.today ? '此前安排' : day ? '复习日' : '预算不足'}</span><small>约 {plan.tasks.filter(t => t.date === day).reduce((n, t) => n + t.minutes, 0)} 分钟</small></div><div className="exam-day-tasks">{plan.tasks.filter(t => t.date === day).map(task => <TaskRow key={task.id} task={task} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}</div></section>)}
+      {plan.adjustment && <Adjustment plan={plan} today={data.today} busy={busy} onRepair={act}/>}
+      {Array.from(new Set(plan.tasks.map(t => t.date))).sort((a, b) => (a || '9999').localeCompare(b || '9999')).map(day => <section className="exam-day" key={day || 'deferred'}><div className="exam-day-label"><strong>{day ? day.slice(5).replace('-', ' / ') : '待安排'}</strong><span>{day === data.today ? '今天' : day && day < data.today ? '此前安排' : day ? '复习日' : '预算不足'}</span><small>约 {plan.tasks.filter(t => t.date === day).reduce((n, t) => n + t.minutes, 0)} 分钟</small></div><div className="exam-day-tasks">{plan.tasks.filter(t => t.date === day).map(task => <TaskRow key={task.id} task={task} card={data.cards[task.concept_id ?? '']} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}</div></section>)}
       <p className="exam-soft-note">到期的三日复测会在“今日复习”优先出现，占用当天预算。没有排满的日期可以休息，不会自动添加无关任务。</p>
     </section>}
     {(tab === 'check' || data.draft) && <section className="exam-check" hidden={tab !== 'check'}>
@@ -162,7 +162,7 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
       {data.draft ? <ExamQuiz conflict={conflict && !!error} reload={reload} drafts={drafts} key={data.draft.id + ':' + reloadKey} attempt={data.draft} guest={guest} active={tab === 'check'} busy={busy} save={saveAnswers} /> : report ? <div className="exam-report">
         <div className="exam-report-score" tabIndex={-1} role="group" aria-label="本次检测结果"><FileCheck2 size={30} /><div><strong>{report.correct} / {report.total}</strong><p>最近一套答对题数 · {data.latest?.form} 卷</p></div><button className="button secondary" onClick={openEditor}>{plan ? '调整计划设置' : '根据结果制定计划'}</button></div>
         <div className="exam-report-topics">{[...report.concepts].sort((a,b) => b.priority-a.priority).map(topic => <article key={topic.id}><div><strong>{topic.title}</strong><span>{topic.correct}/{topic.total} 题正确</span></div><p>{topic.reason}</p>{!!topic.prerequisites?.length && <p className="course-report-prerequisites">先回看：{topic.prerequisites.map(id => <button key={id} className="text-button" onClick={() => onLearn(id)}>{data.cards[id].title}</button>)}</p>}<button className="text-button" onClick={() => { setCardId(topic.id); setCardChapter('all'); setTab('cards'); setDestination('cards'); }}>复习这一专题 <ArrowRight size={14} /></button></article>)}</div>
-        {plan?.adjustment && <Adjustment plan={plan} onToday={()=>{setTab('today');setDestination('today');}}/>}
+        {plan?.adjustment && <Adjustment plan={plan} today={data.today} onToday={()=>{setTab('today');setDestination('today');}}/>}
         <h3>逐题核对</h3><div className="exam-explanations">{report.items.map((item, i) => <details key={item.id}><summary><span className={item.is_correct ? 'exam-result-ok' : 'exam-result-wrong'}>{item.is_correct ? <Check size={16} /> : <X size={16} />}</span><span>第 {i + 1} 题 · {data.cards[item.concept_id].title}</span><em>{SIGNAL[item.signal]}</em></summary><p>{item.prompt}</p><p>你的选择：{item.options[item.choice]}<br />正确选项：{item.options[item.correct]}</p><p className="exam-explanation">{item.explanation}</p><button className="text-button" onClick={() => onLearn(item.concept_id)}>继续学习推导</button></details>)}</div>
       </div> : <div className="exam-empty"><Target size={30} /><h3>正确答案和把握程度，一起看</h3><p>“猜对”会安排换题验证；“有把握却答错”会优先核对概念条件。选出最真实的把握程度即可。</p></div>}
       {data.history.length > 0 && <details className="exam-history"><summary>最近的检测记录（最多显示 6 次）</summary>{data.history.map(item => <p key={item.id}>{new Date(item.updated_at).toLocaleString('zh-CN')} · {item.form} 卷 · {item.correct}/{item.total} 题正确</p>)}<small>题目相同或近似，分数变化不能直接证明学习效果。</small></details>}
@@ -175,7 +175,26 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
   </div>;
 }
 
-function Adjustment({plan, onToday}: {plan: ExamPlan; onToday?:()=>void}) {
+function RepairList({repairs, busy, onOpen}: {repairs:Repair[]; busy:boolean; onOpen:(action:ExamAction)=>void}) {
+  if (!repairs.length) return null;
+  const row = (item:Repair) => {
+    const label = repairLabel(item);
+    return <div className="repair-line" key={item.action.id}>
+      <span>{item.title}</span>
+      <button className="text-button" type="button" disabled={busy}
+        onClick={()=>onOpen({...item.action,focusIssue:true})}>{label} <ArrowRight size={14}/></button>
+    </div>;
+  };
+  return <section className="repair-targets" aria-label="回到原题">
+    <strong>回到原题</strong> <small>按需处理，保留原计划进度</small>
+    {row(repairs[0])}
+    {repairs.length>1 && <details><summary>还有 {repairs.length-1} 题待处理</summary>{repairs.slice(1).map(row)}</details>}
+  </section>;
+}
+
+function Adjustment({plan, today, busy=false, onRepair, onToday}: {
+  plan: ExamPlan; today:string; busy?:boolean; onRepair?:(action:ExamAction)=>void; onToday?:()=>void;
+}) {
   const update = plan.adjustment;
   if (!update) return null;
   const next = plan.tasks.find(t=>t.id===update.next_id);
@@ -185,13 +204,15 @@ function Adjustment({plan, onToday}: {plan: ExamPlan; onToday?:()=>void}) {
     <div><RefreshCw size={15}/><strong>按学习进度自动安排</strong>
       {onToday && <button type="button" className="text-button" onClick={onToday}>查看今日复习</button>}
     </div>
-    {next && <p>接下来先做 <b>{next.title}</b>。{next.reason}</p>}
+    {!!update.reserved && <p>今天先做三日复测，已预留 {update.reserved} 分钟。</p>}
+    {next && <p>{next.date === today ? (update.reserved ? '复测后' : '今天') : when(next.date)} · <b>{next.title}</b>。{next.reason}</p>}
+    {!next && plan.deferred>0 && <p>还有 {plan.deferred} 项待安排。可到复习日程调整每天的时长。</p>}
     <details><summary>{update.advanced ? update.advanced + ' 项提前，' : ''}{moved.length ? moved.length + ' 项日期变化' : '查看安排依据'}</summary>
       <p>对照生成计划时的安排，优先处理未改对的题和相关基础。已完成的任务保留，原题、考试日期和每天时长不变。</p>
       {!!update.carried && <p>已重新安排 {update.carried} 项逾期任务。</p>}
-      {!!update.reserved && <p>已为今天到期的复测留出 {update.reserved} 分钟。</p>}
       {moved.length > 0 && <ul>{moved.map(t=><li key={t.id}>{t.title}<span>{when(t.original_date)} → {when(t.date)}</span></li>)}</ul>}
     </details>
+    {onRepair && <RepairList repairs={plan.repairs ?? []} busy={busy} onOpen={onRepair}/>}
   </aside>;
 }
 
@@ -224,8 +245,8 @@ function PlanEditor({ data, busy, onSave, onClose, drafts }: { drafts: StudyDraf
   </form>;
 }
 
-function TaskRow({ task, busy, onAct, onAcknowledge }: { task: ExamTask; busy: boolean; onAct: (action: ExamAction) => void; onAcknowledge: (task: ExamTask) => void }) {
-  return <article className={`exam-task${task.done ? ' exam-task-done' : ''}`}><div className="exam-task-icon">{task.done ? <CheckCircle2 size={21} /> : task.kind === 'read' || task.kind === 'recall' ? <BookOpen size={21} /> : <Target size={21} />}</div><div className="exam-task-copy"><span className="exam-task-kind">{KIND[task.kind]}{!task.done && task.advanced && <em className="study-early">已提前</em>}</span><h3>{task.title}</h3><p>{task.done ? task.evidence : task.reason}</p>{task.selection_reason&&<p className="exam-task-selection">选题依据：{task.selection_reason}</p>}{!task.done && task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) && <small>先完成同专题推导核验，再生成一道新的独立题。</small>}</div><span className="exam-minutes">约 {task.minutes} 分钟</span><div className="exam-task-controls"><button className="button secondary" disabled={busy} onClick={() => onAct(task.action)}>{task.done ? '再次查看' : task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) ? '先完成推导' : '开始任务'}</button>{['read','recall'].includes(task.kind) && <button className="text-button" disabled={busy} onClick={() => onAcknowledge(task)}>{task.done ? '撤销确认' : '确认已完成'}</button>}</div></article>;
+function TaskRow({ task, card, busy, onAct, onAcknowledge }: { task: ExamTask; card?:ReviewCard; busy: boolean; onAct: (action: ExamAction) => void; onAcknowledge: (task: ExamTask) => void }) {
+  return <article className={`exam-task${task.done ? ' exam-task-done' : ''}`}><div className="exam-task-icon">{task.done ? <CheckCircle2 size={21} /> : task.kind === 'read' || task.kind === 'recall' ? <BookOpen size={21} /> : <Target size={21} />}</div><div className="exam-task-copy"><span className="exam-task-kind">{KIND[task.kind]}{!task.done && task.advanced && <em className="study-early">已提前</em>}</span><h3>{task.title}</h3><p>{taskPrompt(task,card)}</p>{task.advanced && <small>{task.reason}</small>}{task.selection_reason && task.kind==='exercise' &&<p className="exam-task-selection">选题依据：{task.selection_reason}</p>}{!task.done && task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) && <small>先核验计划指定的推导，再生成独立题。</small>}</div><span className="exam-minutes">约 {task.minutes} 分钟</span><div className="exam-task-controls"><button className="button secondary" disabled={busy} onClick={() => onAct(task.action)}>{task.done ? '再次查看' : task.kind === 'independent' && ['exercise','session'].includes(task.action.kind) ? '先完成推导' : '开始任务'}</button>{['read','recall'].includes(task.kind) && <button className="text-button" disabled={busy} onClick={() => onAcknowledge(task)}>{task.done ? '撤销确认' : '确认已完成'}</button>}</div></article>;
 }
 
 function Evidence({ data, onLearn }: { data: ExamDashboard; onLearn: (id: string) => void }) {
@@ -238,14 +259,35 @@ function RevisionCard({ card, onLearn, onPractice }: { card: ReviewCard; onLearn
 }
 
 function ExamQuiz({ attempt, active, guest, busy, save, drafts, conflict, reload }: { conflict:boolean; reload:()=>void; attempt: ExamAttempt; active: boolean; guest: boolean; busy: boolean; save: SaveAnswers; drafts: StudyDrafts }) {
-  const {index, setIndex, count, chosen, complete, synced, failed, writing, stale, backedUp, change, persist, unsynced} =
+  const {index, setIndex, answers, count, chosen, complete, synced, failed, writing, stale, backedUp, change, persist, unsynced} =
     useQuizAutosave(attempt, drafts, save, busy);
   const progress = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     if (active) reveal(progress.current);
   }, [index, active]);
   const question = attempt.questions[index];
-  return <div className="exam-quiz"><div className="exam-question-nav" aria-label="选择检测题目">{attempt.questions.map((q, i) => <button key={q.id} disabled={busy} aria-current={index === i ? 'step' : undefined} aria-label={`第 ${i + 1} 题${completed(attempt.answers[q.id]) ? '，已保存' : ''}`} onClick={() => { setIndex(i); }}>{completed(attempt.answers[q.id]) ? <Check size={15} /> : i + 1}</button>)}</div><p className="exam-quiz-progress" ref={progress} tabIndex={-1}>第 {index + 1} / {attempt.questions.length} 题 · 已填写 {count} 题 · 已同步 {synced} 题</p>
+  const {missing, revisit, next} = quizReview(attempt.questions, answers, index);
+  const ready = !missing.length;
+  const cue = chosen.choice === undefined
+    ? (chosen.confidence ? '还需选择答案' : '请选择答案和把握程度') : '还需选择把握程度';
+  return <div className="exam-quiz">
+    <div className="exam-question-nav" aria-label="选择检测题目">{attempt.questions.map((q,i)=>{
+      const saved = completed(attempt.answers[q.id]);
+      const review = revisit.includes(i);
+      const state = review ? '待复查' : completed(answers[q.id]) ? '已填写' : answers[q.id] ? '未填完整' : '未答';
+      return <button type="button" key={q.id} disabled={busy} aria-current={index === i ? 'step' : undefined}
+        aria-label={'第 '+(i+1)+' 题'+(saved ? '，已保存' : '')}
+        aria-description={state} data-state={state} title={state} onClick={()=>setIndex(i)}>{i+1}</button>;
+    })}</div>
+    <p className="exam-quiz-progress" ref={progress} tabIndex={-1}>第 {index + 1} / {attempt.questions.length} 题 · 已填写 {count} 题 · 已同步 {synced} 题</p>
+    <div className="quiz-review" aria-label="交卷前检查">
+      <span>{ready ? '已全部填完' : '还差 '+missing.length+' 题'}{revisit.length>0 && <em>{revisit.length} 题没把握</em>}</span>
+      {next !== undefined && next !== index
+        ? <button type="button" disabled={busy} className="text-button" onClick={()=>setIndex(next)}>
+            {ready ? '复查' : '去补'}第 {next+1} 题 <ArrowRight size={14}/>
+          </button>
+        : <small>{!ready ? cue : revisit.length ? '当前题可再核对' : '确认后可直接交卷'}</small>}
+    </div>
     <div className={'study-save' + (failed || stale ? ' has-error' : '')}>
       <span role="status">{stale ? '检测已在其他页面更新，已载入最新记录。' : failed && conflict ? '这份检测已在另一处更新。请先载入最新记录。' : failed
         ? (backedUp ? '同步未完成，本页保留了草稿。' : '草稿未保存，请勿关闭页面。')
@@ -254,7 +296,15 @@ function ExamQuiz({ attempt, active, guest, busy, save, drafts, conflict, reload
       {failed && <button className="text-button" type="button" disabled={busy} onClick={conflict ? reload : ()=>void persist()}>{conflict?'载入最新记录':'重试保存'}</button>}
     </div>
     <fieldset disabled={busy} className="exam-question"><legend>{question.prompt}</legend><div className="exam-options">{question.options.map((option, i) => <label key={option} className={chosen.choice === i ? 'is-selected' : ''}><input type="radio" name={question.id} checked={chosen.choice === i} onChange={() => change({ choice: i })} /><span>{String.fromCharCode(65 + i)}</span>{option}</label>)}</div><fieldset className="exam-confidence"><legend>这题，你有多大把握？</legend>{([{ id: 'sure', title: '有把握，能解释' }, { id: 'unsure', title: '有些不确定' }, { id: 'guess', title: '主要靠猜' }] as const).map(item => <label key={item.id}><input type="radio" name={question.id + '-confidence'} checked={chosen.confidence === item.id} onChange={() => change({ confidence: item.id })} />{item.title}</label>)}</fieldset></fieldset>
-    <div className="exam-quiz-actions"><button className="button secondary" disabled={busy || index === 0} onClick={() => setIndex(index - 1)}>上一题</button><button className="button secondary" disabled={busy || !complete} onClick={() => void persist(false)}>{busy ? '正在保存…' : '保存本题'}</button>{index < attempt.questions.length - 1 ? <button className="button primary" disabled={busy || !complete} onClick={() => void persist(true)}>保存并下一题 <ArrowRight size={15} /></button> : <button className="button primary" disabled={busy || count !== attempt.questions.length} onClick={() => void persist(false, true)}>提交整套，查看解析</button>}</div>
+    <div className="exam-quiz-actions">
+      <button className="button secondary" disabled={busy || index === 0} onClick={() => setIndex(index - 1)}>上一题</button>
+      <button className="button secondary" disabled={busy || !complete} onClick={() => void persist(false)}>{busy ? '正在保存…' : '保存本题'}</button>
+      {ready ? <button className="button primary" disabled={busy || conflict} onClick={() => void persist(false, true)}>提交整套，查看解析</button>
+        : index < attempt.questions.length-1 ? <button className="button primary" disabled={busy || !complete} onClick={() => void persist(true)}>保存并下一题 <ArrowRight size={15} /></button>
+        : <button className="button primary" disabled={busy || next === index} onClick={()=>setIndex(next)}>
+            {next === index ? cue : '返回第 '+(next+1)+' 题'} <ArrowRight size={15}/>
+          </button>}
+    </div>
     <p className="exam-soft-note">只选一项也会保存。选完答案和把握程度才算答完一题，交卷前请完成全部 {attempt.questions.length} 题。</p>
   </div>;
 }

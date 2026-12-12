@@ -65,7 +65,7 @@ function Today({ records, variants, onAction, onExam, onPage }: Pick<Props, 'rec
     const action = row.action;
     if (action?.kind === 'card') onExam({tab:'cards',id:action.id});
     else if (action?.kind === 'check') onExam({tab:'check',scope:action.scope});
-    else if (action) onAction(action, row.kind === 'task' || row.kind === 'due');
+    else if (action) onAction(action, row.kind === 'task' || row.kind === 'due' || row.kind === 'repair');
     else if (row.kind === 'library') onPage('library');
     else onExam({tab:row.kind === 'schedule' || row.kind === 'repair' ? row.kind : 'check'});
   }

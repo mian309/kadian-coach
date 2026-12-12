@@ -36,6 +36,16 @@ test('due, draft, scheduled card, respecting scope, minutes and date', () => {
   assert.deepEqual(todayRows({...exam,draft:null,due:[],plan:{...plan,expired:true}},[],[]).map(r=>r.kind),['schedule']);
 });
 
+test('the overview opens the exact repair without duplicating a due retest or an assigned session',()=>{
+  const repair={kind:'revision',title:'原题',step:2,action:{kind:'session',id:'problem'}};
+  const scheduled={...plan.tasks[0],action:repair.action};
+  const rows=todayRows({...exam,draft:null,plan:{...plan,repairs:[{kind:'retest',action:due[1].action},repair],
+    tasks:[scheduled]}},[],[]);
+  assert.deepEqual(rows.map(r=>r.kind),['due','repair']);
+  assert.equal(rows[1].title,'订正第 2 步');
+  assert.deepEqual(rows[1].action,{kind:'session',id:'problem',focusIssue:true});
+});
+
 test('no plan offers meaningful next steps, excluding sample and superseded attempts', () => {
   const fresh={...exam,draft:null,due:[],plan:null};
   assert.deepEqual(todayRows(fresh,[],[]).map(r=>r.kind),['check','schedule','library']);

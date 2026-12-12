@@ -2,8 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import katex from 'katex';
 import { guides } from '../src/solveGuides.ts';
+import { revisionChecks, formatCheck } from '../src/revisionChecks.ts';
 import { examples } from '../src/parallelExamples.ts';
 import { numberText, starter, resultLine, planInsertion, issueIndex } from '../src/guideSteps.ts';
+
+test('each topic has a distinct question and check for revision, with a neutral fallback for uncertain input',()=>{
+  const prompts = Object.values(revisionChecks);
+  assert.equal(prompts.length,17);
+  assert.equal(new Set(prompts.flat()).size,34);
+  for (const [question,method] of [...prompts,formatCheck]) {
+    assert.match(question,/？$/);
+    assert.ok(method.length>=30);
+  }
+  assert.doesNotMatch(formatCheck.join(''),/答错|错误/);
+});
 
 test('every problem has its own method, checkpoint and independent check', () => {
   assert.equal(Object.keys(guides).length, 72);

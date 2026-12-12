@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {completed, configKey, resumeAnswers, StudyDrafts, syncedAnswers, workKey} from '../src/studyDrafts.ts';
+import {completed, configKey, quizReview, resumeAnswers, StudyDrafts, syncedAnswers, workKey} from '../src/studyDrafts.ts';
 import {todayRows} from '../src/study.ts';
 
 const attempt = {version:2, answers:{a:{choice:0}}, questions:[{id:'a'},{id:'b'}]};
@@ -58,6 +58,51 @@ test('local scratchpads isolate users, services, revisions and quiz tabs and exp
     assert.equal(localStorage.length,0);
   } finally { Date.now=clock; }
   assert.equal(new StudyDrafts('','').write(key,'x'),false);
+});
+
+test('review wraps to unanswered fields first, then revisits guesses without exposing a score',()=>{
+  const questions=['a','b','c','d'].map(id=>({id}));
+  const answers={a:{choice:0}, b:answer, c:{confidence:'guess'}, d:{choice:2,confidence:'unsure'}};
+  assert.deepEqual(quizReview(questions,answers,3),{missing:[0,2], revisit:[1,3], next:0});
+  assert.equal(quizReview(questions,answers,0).next,2);
+  answers.a.confidence='sure';
+  assert.equal(quizReview(questions,answers,2).next,2);
+  answers.c={choice:0,confidence:'sure'};
+  assert.deepEqual(quizReview(questions,answers,1),{missing:[], revisit:[1,3], next:3});
+  assert.equal(quizReview(questions,answers,3).next,1);
+  assert.equal(quizReview([{id:'a'}],answers,0).next,undefined);
+});
+
+test('the draft shelf keeps earlier work, excludes foreign, malformed and expired drafts, and never extends their life',()=>{
+  globalThis.localStorage=storage();
+  const drafts=new StudyDrafts('one','a');
+  const clock=Date.now;
+  let now=clock();
+  try {
+    Date.now=()=>now;
+    drafts.write('work:a',{exercise:'a',steps:['old']});
+    drafts.write('recent-work','work:a');
+    new StudyDrafts('other','a').write('work:b',{exercise:'b',steps:['private']});
+    new StudyDrafts('one','b').write('independent:x','private');
+    now+=1000;
+    drafts.write('work:b',{exercise:'b',steps:[''],guide:{first:'',entries:{'0-0':'3'},width:1,panel:'result',choice:null}});
+    drafts.write('revision:s',{exercise:'c',session:'s',revision:0,steps:['fixed']});
+    drafts.write('work:d',{exercise:'d',steps:['bad'],guide:{first:42,entries:{},width:0}});
+    drafts.write('work:e',{exercise:'other',steps:['bad']});
+    drafts.write('work:f',{exercise:'f',steps:['  ']});
+    now+=1000;
+    drafts.write('independent:v','1/2');
+    drafts.write('independent:bad',{});
+    drafts.write('plan',{scope:['a']});
+    const keys=()=>drafts.list().map(d=>d.key);
+    assert.equal(keys()[0],'independent:v');
+    assert.deepEqual(keys().sort(),['independent:v','revision:s','work:a','work:b']);
+    drafts.remove('independent:v');
+    assert.equal(keys().at(-1),'work:a');
+    now=now-2000+7*86400000;
+    assert.deepEqual(keys().sort(),['revision:s','work:b']);
+    assert.deepEqual(new StudyDrafts('','').list(),[]);
+  } finally { Date.now=clock; }
 });
 
 test('unavailable local storage never reports a successful save',()=>{

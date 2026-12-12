@@ -20,6 +20,10 @@
 .solve-guide h3 { font-size:15px; line-height:1.55; font-weight:650 }
 .solve-guide p, .solve-guide label { font-size:14px; line-height:1.75; color:#334e50 }
 .solve-guide small { font-size:12px; color:#536d6b }
+.solve-recheck { margin:10px 0; padding:10px 14px; border-left:3px solid #ce923e; background:#fff8ea; color:#66421c; }
+.solve-recheck strong { font-size:14px; line-height:1.6; }
+.solve-recheck summary { cursor:pointer; font-size:13px; color:#82511a; padding:8px 0 3px; }
+.solve-recheck details[open] p { color:#58472e; }
 .solve-guide button { min-height:44px; font-size:13px; line-height:1.45 }
 .solve-summary { gap:14px; min-width:0 }
 .solve-summary p { text-wrap:pretty }

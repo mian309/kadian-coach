@@ -82,6 +82,6 @@ export function useQuizAutosave(attempt: ExamAttempt, drafts: StudyDrafts, save:
     };
   }, [drafts, key]);
 
-  return {index, setIndex, chosen, count, synced, complete:completed(chosen), failed, backedUp,
+  return {index, setIndex, answers, chosen, count, synced, complete:completed(chosen), failed, backedUp,
     writing, stale, change, persist, unsynced};
 }

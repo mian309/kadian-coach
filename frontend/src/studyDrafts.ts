@@ -22,6 +22,38 @@ export function completed(answer?: Partial<ExamAnswer>) {
   return answer?.choice !== undefined && answer.confidence !== undefined;
 }
 
+// Check only the student's own selections. No grading data is needed before submit.
+export function quizReview(questions: {id:string}[], answers: Selections, current: number) {
+  const missing: number[] = [], revisit: number[] = [];
+  questions.forEach(({id}, index) => {
+    if (!completed(answers[id])) missing.push(index);
+    else if (answers[id].confidence !== 'sure') revisit.push(index);
+  });
+  const targets = missing.length ? missing : revisit;
+  return {missing, revisit, next: targets.find(index => index > current) ?? targets[0]};
+}
+
+export function validWork(value: WorkDraft | undefined, key:string): value is WorkDraft {
+  if (!value || typeof value.exercise !== 'string' || !value.exercise || workKey(value.exercise,value.session)!==key) return false;
+  if (value.session !== undefined
+    ? typeof value.session !== 'string' || !value.session || !Number.isInteger(value.revision) || value.revision! < 0
+    : value.revision !== undefined) return false;
+  const {steps,guide} = value;
+  if (!Array.isArray(steps) || !steps.length || steps.length > 30 || !steps.every(s=>typeof s==='string')) return false;
+  if (guide !== undefined && (!guide || typeof guide.first !== 'string' ||
+    !Number.isInteger(guide.width) || guide.width < 0 || guide.width > 10 ||
+    ![null,'method','result','example'].includes(guide.panel) ||
+    !(guide.choice === null || Number.isInteger(guide.choice)) ||
+    !guide.entries || typeof guide.entries !== 'object' || Array.isArray(guide.entries) ||
+    !Object.values(guide.entries).every(entry=>typeof entry==='string'))) return false;
+  return steps.some(s=>s.trim()) || !!(guide && (guide.width || guide.first.trim() || Object.values(guide.entries).some(s=>s.trim())));
+}
+
+export type DraftSummary = {key:string; updated:number} & (
+  | {kind:'work'; exercise:string; session?:string; revision?:number; lines:number; fields:number}
+  | {kind:'variant'; id:string}
+);
+
 export function syncedAnswers(local: Selections, remote: Selections) {
   return Object.keys(local).length === Object.keys(remote).length &&
     Object.entries(local).every(([id,a]) => a.choice === remote[id]?.choice && a.confidence === remote[id]?.confidence);
@@ -55,6 +87,35 @@ export class StudyDrafts {
       if (saved?.until > Date.now()) return saved.value;
       this.remove(name);
     } catch { return; }
+  }
+  // Derive the shelf from existing drafts, including those saved before the shelf existed.
+  // Looking at the overview must not reset their seven-day lifetime.
+  list(): DraftSummary[] {
+    const results: DraftSummary[] = [];
+    if (!this.key) return results;
+    try {
+      for (let i=0; i<localStorage.length; i++) {
+        const name = localStorage.key(i);
+        if (!name?.startsWith(this.key)) continue;
+        const key = name.slice(this.key.length);
+        if (!/^(work|revision|independent):.+/.test(key)) continue;
+        try {
+          const {value,until} = JSON.parse(localStorage.getItem(name) || '{}');
+          if (!Number.isFinite(until) || until <= Date.now()) continue;
+          const updated = until - week;
+          if (key.startsWith('independent:')) {
+            if (typeof value === 'string' && value.trim())
+              results.push({kind:'variant', key, updated, id:key.slice('independent:'.length)});
+          } else if (validWork(value,key)) {
+            const {exercise,session,revision,steps,guide} = value;
+            results.push({kind:'work', key, updated, exercise, session, revision,
+              lines:steps.filter(s=>s.trim()).length,
+              fields:guide ? [guide.first,...Object.values(guide.entries)].filter(v=>v.trim()).length : 0});
+          }
+        } catch { /* A damaged entry should not hide the other drafts. */ }
+      }
+    } catch { /* Local storage can be disabled. */ }
+    return results.sort((a,b)=>b.updated-a.updated || a.key.localeCompare(b.key));
   }
   write(name: string, value: unknown) {
     if (!this.key) return false;

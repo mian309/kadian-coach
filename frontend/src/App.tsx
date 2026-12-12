@@ -74,6 +74,7 @@ import {
 } from "./api";
 import { MathBlock, Modal, Handwriting, CropImage } from "./components";
 
+import { DraftShelf } from "./DraftShelf";
 import { StudyOverview } from "./StudyOverview";
 import { VisualStudy, type VisualFocus } from "./VisualStudy";
 import { LazyContent } from "./LazyContent";
@@ -199,13 +200,20 @@ export default function App() {
   const init = useRef(false);
   const workVersion = useRef(0);
   const showGuide = useRef<() => void>(null);
+  const pendingGuide = useRef<number | null>(null);
+  // The guide is a lazy chunk. A frame after navigation can still be too early on a cold load.
+  const guideReady = useCallback((open: (() => void) | null) => {
+    showGuide.current = open;
+    if (open && pendingGuide.current === workVersion.current) {
+      pendingGuide.current = null;
+      open();
+    }
+  }, []);
   const navigationVersion = useRef(0);
   const photoInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const exercise = exercises.find((e) => e.id === selected);
   const scratch = useWorkDraft(drafts, selected, session, steps, dirty, inputMode === "text" && !uploadId);
-  const recentWork = scratch.recent;
-  const recentExercise = recentWork && exercises.find(e => e.id === recentWork.exercise);
   const [variantSaved, setVariantSaved] = useState("");
   // Preserve verdicts on an unchanged prefix only. Later lines can depend on a changed row.
   const changedAt = session && dirty ? steps.findIndex((step, i) => session.steps[i] !== step) : -1;
@@ -334,6 +342,7 @@ export default function App() {
     }
   };
   const navigate = (next: Page, link: ExamLink = {tab:"today"}) => {
+    if (next !== "workspace") pendingGuide.current = null;
     if (next === "exam") setExamLink(link);
     if ((next === "library" || next === "learn") && !course.data) void loadLibrary().catch(() => {});
     if (next === "learn" && page === "learn") setLessonReturn(null);
@@ -433,7 +442,8 @@ export default function App() {
   const openVariant = (value: Variant) => {
     workVersion.current += 1;
     setActiveVariant(value);
-    const saved = drafts.read<string>("independent:" + value.id);
+    const raw = drafts.read<unknown>("independent:" + value.id);
+    const saved = typeof raw === "string" ? raw : undefined;
     setAnswer(value.completed ? "" : variantDrafts.current.get(value.id) ?? saved ?? "");
     setVariantSaved(!value.completed && saved ? "已恢复本机草稿" : "");
     setAnswerResult(null);
@@ -449,7 +459,7 @@ export default function App() {
   };
   const examAction = (action: ExamAction) => {
     if (action.kind === "exercise") start(action.id, true);
-    else if (action.kind === "session") loadSession(action.id, true);
+    else if (action.kind === "session") loadSession(action.id, true, action.focusIssue);
     else if (["variant", "generate", "retest"].includes(action.kind)) {
       void run("exam-action", async () => {
         const version = workVersion.current;
@@ -495,7 +505,7 @@ export default function App() {
       await refresh();
     });
   };
-  const loadSession = (id: string, planned = false) => {
+  const loadSession = (id: string, planned = false, focusIssue = false) => {
     if (session?.id === id && dirty) {
       setExamReturn(planned);
       navigate("workspace");
@@ -526,6 +536,7 @@ export default function App() {
         setImage(source);
       }
       setExamReturn(planned);
+      pendingGuide.current = focusIssue && !saved && value.diagnosis.first_issue !== null ? loadedVersion : null;
       navigate("workspace");
     }));
   };
@@ -689,6 +700,10 @@ export default function App() {
               aria-current={page === item.id ? "page" : undefined}
               onClick={() => {
                 if (item.id === "learn") setLessonReturn(null);
+                if (item.id === "workspace" && page !== "workspace" && !session && !dirty && !scratch.started &&
+                    !uploadId && inputMode === "text" && !steps.some(Boolean) && drafts.read(workKey(selected))) {
+                  resetWork(selected);
+                }
                 navigate(item.id);
               }}
             >
@@ -839,14 +854,14 @@ export default function App() {
                 }}
                 onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={!lessonReturn ? undefined : lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
               </LazyContent>
-              {page === "overview" && recentWork && recentExercise &&
-                (!recentWork.session || records.some(r=>r.id===recentWork.session && r.revision_count===recentWork.revision)) &&
-                <div className="study-save resume-work"><span>上次写到 <b>{recentExercise.title}</b> · 本机草稿</span>
-                  <button className="text-button" onClick={()=>{
-                    if (recentWork.session) loadSession(recentWork.session);
-                    else if (selected===recentWork.exercise && scratch.started && !session) navigate("workspace");
-                    else start(recentWork.exercise);
-                  }}>继续上次推导 <ArrowRight size={15}/></button></div>}
+              {page === "overview" && stats && <DraftShelf drafts={drafts} exercises={exercises}
+                records={records} variants={variants} onWork={item=>{
+                  if (item.session) loadSession(item.session);
+                  else if (selected===item.exercise && scratch.started && !session) {
+                    setExamReturn(false);
+                    navigate("workspace");
+                  } else start(item.exercise);
+                }} onVariant={item=>{setExamReturn(false); openVariant(item);}}/>}
               {page === "overview" && stats && <StudyOverview key={user?.id} name={user?.name || "同学"}
                 questions={questions} issue={visual.error} reload={visual.reload}
                 records={records} exercises={exercises} variants={variants} stats={stats}
@@ -904,7 +919,7 @@ export default function App() {
                     <span className="difficulty">{exercise.difficulty}</span>
                   </section>
                   <LazyContent>
-                    <ProblemGuide draftStatus={scratch.started ? scratch.status : ''} form={scratch.form} setForm={scratch.setForm} ref={showGuide} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
+                    <ProblemGuide draftStatus={scratch.started ? scratch.status : ''} form={scratch.form} setForm={scratch.setForm} ref={guideReady} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
                       exercise={exercise} steps={steps} diagnosis={session?.diagnosis ?? null}
                       dirty={dirty} busy={!!busy} sample={inputMode === "sample"}
                       pendingPhoto={!!uploadId && !confirmed}

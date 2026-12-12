@@ -163,8 +163,9 @@ def plan_json(row, sessions, variants, attempts):
     day = local_day()
     today = day.isoformat()
     adjustment = None
+    repairs = []
     if row.exam_date >= today:
-        ranked = prioritize(tasks, row.scope, attempts, sessions, variants)
+        ranked, repairs = prioritize(tasks, row.scope, attempts, sessions, variants)
         for task in ranked:
             if task['done'] and task['completed_at']:
                 task['date'] = completion_day(task['completed_at'])
@@ -177,7 +178,7 @@ def plan_json(row, sessions, variants, attempts):
                              reserved_today=spent_retest + reserved)
         adjustment = summarize(tasks, scheduled, today, reserved)
         tasks = scheduled
-    return {'adjustment': adjustment, 'version': row.version, 'exam_date': row.exam_date, 'daily_minutes': row.daily_minutes,
+    return {'adjustment': adjustment, 'repairs': repairs, 'version': row.version, 'exam_date': row.exam_date, 'daily_minutes': row.daily_minutes,
             'scope': row.scope, 'tasks': tasks, 'created_at': iso(row.created_at), 'updated_at': iso(row.updated_at),
             'prerequisite_gaps': [{'id': key, 'needs': [p for p in TOPICS[key]['prerequisites'] if p not in row.scope]} for key in row.scope if any(p not in row.scope for p in TOPICS[key]['prerequisites'])],
             'expired': row.exam_date < today,

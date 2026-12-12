@@ -1,6 +1,6 @@
 import type { Session, Variant } from './api';
 import { completed } from './studyDrafts.ts';
-import { todayQueue, type ExamAction, type ExamDashboard } from './exam.ts';
+import { repairLabel, taskPrompt, todayQueue, type ExamAction, type ExamDashboard } from './exam.ts';
 import { latestAttempts } from './review.ts';
 
 export type AnswerResult = {
@@ -42,8 +42,13 @@ export function todayRows(exam: ExamDashboard, records: Session[], variants: Var
   if (draft) rows.push({ kind: 'draft', title: '继续章节摸底',
     detail: '已答 ' + Object.values(draft.answers).filter(completed).length + ' / ' + draft.questions.length + ' 题' });
   if (plan) {
+    const repair = !plan.expired && plan.repairs?.find(r=>!queue.due.some(d=>d.action.id===r.action.id));
+    if (repair) rows.push({kind:'repair', title:repairLabel(repair), detail:repair.title,
+      action:{...repair.action,focusIssue:true}});
     for (const task of queue.tasks) {
-      rows.push({ kind: 'task', title: task.title, detail: task.minutes + ' 分钟 · ' + task.reason, action: task.action });
+      if (repair && task.action.id===repair.action.id && task.action.kind===repair.action.kind) continue;
+      rows.push({ kind: 'task', title: task.title, detail: task.minutes + ' 分钟 · ' +
+        taskPrompt(task,exam.cards?.[task.concept_id ?? '']), action: task.action });
     }
     if (!queue.tasks.length) rows.push({ kind: 'schedule',
       title: plan.expired ? '更新考试日期' : '查看复习日程',
