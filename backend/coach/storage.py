@@ -105,6 +105,16 @@ class Job(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
 
 
+class VisualProgress(Base):
+    __tablename__ = 'visual_progress'
+    owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    question_id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    first_choice: Mapped[int] = mapped_column(Integer)
+    latest_choice: Mapped[int] = mapped_column(Integer)
+    attempts: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+
+
 class WorkshopProgress(Base):
     __tablename__ = 'workshop_progress'
     __table_args__ = (UniqueConstraint('owner_id', 'task_id', 'mode'),)

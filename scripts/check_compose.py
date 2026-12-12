@@ -52,6 +52,12 @@ try:
     assert session['diagnosis']['status']=='verified'
     assert client.get('sessions/'+session['id'],headers={'Authorization':'Bearer '+other['token']}).status_code==404
     evidence['account_isolation']=True
+    first=call('POST','visual-study/swap',json={'choice':0,'expected_attempts':0})
+    assert not first['is_correct'] and first['first_choice']==0
+    assert client.get('visual-study',headers={'Authorization':'Bearer '+other['token']}).json()[0]['result'] is None
+    retry=call('POST','visual-study/swap',json={'choice':1,'expected_attempts':1})
+    assert retry['is_correct'] and retry['attempts']==2
+    assert client.post('visual-study/swap',json={'choice':2,'expected_attempts':1}).status_code==409
     image=Image.new('RGB',(1100,220),'white'); draw=ImageDraw.Draw(image)
     font=ImageFont.truetype('/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',44)
     draw.text((30,65),'det(A) = 2 * 4 - 3 * 1',font=font,fill='black')
@@ -77,6 +83,8 @@ try:
     assert call('GET','sessions/'+session['id'])['id']==session['id']
     assert call('GET','jobs/'+job['id'])['status']=='done'
     assert (call('GET','export')['sessions'][0]['id'])==session['id']
+    assert call('GET','visual-study')[0]['result']==retry
+    evidence['visual_progress_private_and_persistent']=True
     again=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'text'})
     wait_job(again['id'])
     evidence['postgres_files_models_survive_recreate']=True
@@ -124,7 +132,7 @@ try:
     assert client.get('sessions').status_code==401
     client.headers['Authorization']='Bearer '+other['token']
     call('DELETE','account',json={'account_id':other['user']['id']})
-    for table in ['users','tokens','uploads','learning_sessions','jobs']:
+    for table in ['users','tokens','uploads','learning_sessions','jobs','visual_progress']:
         assert int(compose('exec','-T','db','psql','-U','coach','-d','coach','-tAc',f'SELECT count(*) FROM {table}'))==0,table
     evidence['postgres_account_cascades']=True
     print(json.dumps(evidence,ensure_ascii=False,indent=2))

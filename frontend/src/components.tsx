@@ -5,34 +5,15 @@ import {
   type ReactNode,
   type PointerEvent,
 } from "react";
-import katex from "katex";
+import { lazy } from "react";
+import { LazyContent } from "./LazyContent";
 import { Eraser, PenLine, RotateCcw, Trash2, X } from "lucide-react";
 
-export function MathBlock({
-  value,
-  inline = false,
-}: {
-  value: string;
-  inline?: boolean;
-}) {
-  try {
-    return (
-      <span
-        className={inline ? "math-inline" : "math-block"}
-        dangerouslySetInnerHTML={{
-          __html: katex.renderToString(value, {
-            throwOnError: false,
-            displayMode: !inline,
-            trust: false,
-            strict: false,
-            maxExpand: 100,
-          }),
-        }}
-      />
-    );
-  } catch {
-    return <span>{value}</span>;
-  }
+const RenderedMath = lazy(() => import("./RenderedMath"));
+
+export function MathBlock({value, inline = false}: {value: string; inline?: boolean}) {
+  const fallback = <span className={inline ? "math-inline" : "math-block"}>{value}</span>;
+  return <LazyContent plain={fallback}><RenderedMath value={value} inline={inline}/></LazyContent>;
 }
 export function Modal({
   title,
@@ -54,6 +35,7 @@ export function Modal({
   return (
     <dialog
       ref={dialog}
+      aria-label={title}
       className={"modal " + (wide ? "wide" : "")}
       onCancel={close}
       onClick={(event) => {

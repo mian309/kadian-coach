@@ -35,7 +35,8 @@ from .course_catalog import CHAPTERS, TOPICS
 from .course_content import COURSE_LESSONS
 from .providers import assess, provider_status, run_ocr_job
 from .image_utils import opaque_image
-from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt
+from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt, VisualProgress
+from . import visual_study
 
 ROOT = Path(__file__).resolve().parents[2]
 Image.MAX_IMAGE_PIXELS = 16_000_000
@@ -152,6 +153,7 @@ def create_app(data_dir=None, testing=False):
                     if hasattr(row, 'path'): Path(row.path).unlink(missing_ok=True)
                     db.delete(row)
                 db.flush()
+            db.execute(delete(VisualProgress).where(VisualProgress.updated_at < cutoff))
             db.execute(delete(WorkshopProgress).where(WorkshopProgress.updated_at < cutoff))
             db.execute(delete(StudyPlan).where(StudyPlan.updated_at < cutoff))
             db.execute(delete(ExamAttempt).where(ExamAttempt.updated_at < cutoff))
@@ -204,6 +206,9 @@ def create_app(data_dir=None, testing=False):
         response.headers['Referrer-Policy'] = 'same-origin'
         if request.url.path.startswith('/api/'):
             response.headers['Cache-Control'] = 'no-store'
+        elif request.url.path in ('/', '/index.html'):
+            # Revalidate the entry point so it references the current hashed chunks.
+            response.headers['Cache-Control'] = 'no-cache'
         return response
 
     def db_session():
@@ -315,6 +320,14 @@ def create_app(data_dir=None, testing=False):
                                         body.row_result, body.demonstrate)
         except ValueError as error:
             raise HTTPException(400, str(error)) from error
+
+    @app.get('/api/visual-study')
+    def visual_questions(user=Depends(current_user), db=Depends(db_session)):
+        return visual_study.catalog(visual_study.records(db, user.id))
+
+    @app.post('/api/visual-study/{question_id}')
+    def visual_answer(question_id: str, body: visual_study.Answer, user=Depends(current_user), db=Depends(db_session)):
+        return visual_study.submit(db, user.id, question_id, body)
 
     @app.get('/api/exam')
     def exam_dashboard(user=Depends(current_user), db=Depends(db_session)):
@@ -616,7 +629,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/export')
     def export(user=Depends(current_user), db=Depends(db_session)):
-        return {'user': user_json(user), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'exam_review': exam.export_exam(db, user.id)}
+        return {'user': user_json(user), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'visual_study': [visual_study.export(r) for r in visual_study.records(db, user.id).values()], 'exam_review': exam.export_exam(db, user.id)}
 
     @app.delete('/api/account')
     def delete_account(body: DeleteAccountBody, user=Depends(current_user), db=Depends(db_session)):

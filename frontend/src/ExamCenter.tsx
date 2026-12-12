@@ -13,28 +13,16 @@ const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习'
 const KIND = { read: '补条件', exercise: '写推导', independent: '独立做', recall: '主动回忆', check: '混合检测' };
 const SIGNAL: Record<string, string> = { confident_error: '有把握却答错', needs_review: '需要补习', fragile_correct: '答对但把握不足', secure_correct: '答对且有把握' };
 
-export function ExamEntry({ onOpen }: { onOpen: () => void }) {
+export function ExamCenter({ onAction, onLearn, initial }: { initial: import('./study').ExamLink; onAction: (action: ExamAction) => void; onLearn: (id: string) => void }) {
   const [data, setData] = useState<ExamDashboard | null>(null);
-  useEffect(() => { let alive = true; void api<ExamDashboard>('/exam').then(value => { if (alive) setData(value); }).catch(() => {}); return () => { alive = false; }; }, []);
-  const plan = data?.plan;
-  return <section className="exam-entry" aria-label="期末复习入口">
-    <div className="exam-entry-icon"><CalendarDays size={25} /></div>
-    <div><h2>{plan ? `复习有安排，今天接着走。` : '期末临近，从哪里开始复习？'}</h2>
-      <p>{plan ? `考试日期 ${plan.exam_date}，每天约 ${plan.daily_minutes} 分钟。${plan.expired ? '考试日期已过，可以调整下一轮安排。' : '到期复测、薄弱专题和今天的任务，一起看。'}` : '设定日期 → 摸清薄弱点 → 按计划练习 → 三日后检验。'}</p><small>六章联动复习 · 条件理解、独立作答、三日复测分别记录</small></div>
-    <button className="button primary" onClick={onOpen}>进入期末复习 <ArrowRight size={17} /></button>
-  </section>;
-}
-
-export function ExamCenter({ onAction, onLearn }: { onAction: (action: ExamAction) => void; onLearn: (id: string) => void }) {
-  const [data, setData] = useState<ExamDashboard | null>(null);
-  const [tab, setTab] = useState<Tab>('today');
+  const [tab, setTab] = useState<Tab>(initial.tab);
   const [editing, setEditing] = useState(false);
-  const [cardId, setCardId] = useState('determinant');
+  const [cardId, setCardId] = useState(initial.id ?? 'determinant');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
-  const [checkScope, setCheckScope] = useState<string[]>(['determinant', 'determinant-properties']);
+  const [checkScope, setCheckScope] = useState<string[]>(initial.scope ?? ['determinant', 'determinant-properties']);
   const [cardChapter, setCardChapter] = useState('all');
   const [confirmCancel, setConfirmCancel] = useState(false);
   const inFlight = useRef(false);

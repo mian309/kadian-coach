@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Search, ArrowRight, BookOpen, CheckCircle2, Clock3, SlidersHorizontal, RotateCcw, Lightbulb } from 'lucide-react';
 import type { Exercise, Knowledge, Session } from './api';
 import { MathBlock } from './components';
@@ -69,8 +69,13 @@ function Lesson({card,onPractice,exercises,onStart,knowledge,onSelect}:{card:Kno
   </div>;
 }
 
-export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConcept="determinant",onReturn,returnLabel}:{onReturn?:()=>void;returnLabel?:string;initialConcept?:string;knowledge:Knowledge[];exercises:Exercise[];records:Session[];onStart:(id:string)=>void}){
+export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConcept="determinant",onReturn,returnLabel,visualTopics,onVisual}:{visualTopics:string[];onVisual:(id:string)=>void;onReturn?:()=>void;returnLabel?:string;initialConcept?:string;knowledge:Knowledge[];exercises:Exercise[];records:Session[];onStart:(id:string)=>void}){
   const [selected,setSelected]=useState(initialConcept);
+  useEffect(()=>{
+    if (!returnLabel) return;
+    const frame=requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));
+    return ()=>cancelAnimationFrame(frame);
+  },[returnLabel]);
   const [synthesis,setSynthesis]=useState(false);
   const [synthesisCase,setSynthesisCase]=useState('');
   const [workshop,setWorkshop]=useState<WorkshopMode>('concept');
@@ -94,7 +99,9 @@ export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConc
     {!!card?.synthesis_ids?.length&&<div className="synthesis-related"><span>正在学习：{card.title}</span><button className="text-button" onClick={()=>{setSynthesisCase(card.synthesis_ids![0]);setSynthesis(true);}}>放进综合题理解 <ArrowRight size={14}/></button></div>}
     <div className="knowledge-search"><label className="search-field"><Search size={18}/><input aria-label="搜索知识内容" placeholder="搜索概念、条件或疑问，如：方阵、主元、面积" value={query} onChange={e=>setQuery(e.target.value)}/></label><span role="status">找到 {filtered.length} / {knowledge.length} 个知识点</span>{query&&<button className="text-button" onClick={()=>setQuery('')}>清除知识搜索</button>}</div>
     <div className="studio-layout"><nav className="lesson-nav" aria-label="选择知识讲解">{filtered.map(k=><button key={k.id} aria-current={card?.id===k.id?'page':undefined} onClick={()=>setSelected(k.id)}><span>{k.section}</span><strong>{topics[k.id]}</strong><ArrowRight size={15}/></button>)}</nav>
-      {card?<Lesson key={card.id} card={card} knowledge={knowledge} onSelect={selectLesson} exercises={exercises} onStart={onStart} onPractice={()=>{const e=exercises.find(e=>e.concept_id===card.id);if(e)onStart(e.id)}}/>:<div className="library-empty knowledge-empty"><Search size={30}/><h2>没有找到对应知识点</h2><p>试试“阶梯形”“可逆”或“乘法顺序”。多个关键词用空格隔开。</p><button className="button secondary" onClick={()=>{setQuery('');setChapter('all');}}>查看全部知识点</button></div>}
+      {card?<div className="lesson-column">
+        {visualTopics.includes(card.id) && <button className="button secondary lesson-visual" onClick={()=>onVisual(card.id)}>用图解练习这个知识点 <ArrowRight size={15}/></button>}
+        <Lesson key={card.id} card={card} knowledge={knowledge} onSelect={selectLesson} exercises={exercises} onStart={onStart} onPractice={()=>{const e=exercises.find(e=>e.concept_id===card.id);if(e)onStart(e.id)}}/></div>:<div className="library-empty knowledge-empty"><Search size={30}/><h2>没有找到对应知识点</h2><p>试试“阶梯形”“可逆”或“乘法顺序”。多个关键词用空格隔开。</p><button className="button secondary" onClick={()=>{setQuery('');setChapter('all');}}>查看全部知识点</button></div>}
     </div></div>
   </div>;
 }

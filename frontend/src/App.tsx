@@ -1,4 +1,5 @@
 import {
+  lazy,
   useCallback,
   useEffect,
   useRef,
@@ -40,7 +41,9 @@ import {
   CheckCircle2,
   CircleDashed,
   AlertCircle,
-  Braces,
+  NotebookPen,
+  LibraryBig,
+  ScanSearch,
   GraduationCap,
   CalendarDays,
 } from "lucide-react";
@@ -70,12 +73,19 @@ import {
 } from "./api";
 import { MathBlock, Modal, Handwriting, CropImage } from "./components";
 
-import { ExerciseLibrary, KnowledgeStudio, LearningRoutes } from "./LearningLibrary";
-
-import { ReviewDesk, NextSteps } from "./ReviewDesk";
-import { ExamCenter, ExamEntry } from "./ExamCenter";
+import { StudyOverview } from "./StudyOverview";
+import { VisualStudy, type VisualFocus } from "./VisualStudy";
+import { LazyContent } from "./LazyContent";
+import { useResource } from "./useResource";
+import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
+
+const loadLibrary = () => import("./LearningLibrary");
+const ExerciseLibrary = lazy(() => loadLibrary().then(m => ({default:m.ExerciseLibrary})));
+const KnowledgeStudio = lazy(() => loadLibrary().then(m => ({default:m.KnowledgeStudio})));
+const ReviewDesk = lazy(() => import("./ReviewDesk").then(m => ({default:m.ReviewDesk})));
+const ExamCenter = lazy(() => import("./ExamCenter").then(m => ({default:m.ExamCenter})));
 
 type Page = "exam" | "review" | "library" | "learn" | "overview" | "workspace" | "practice" | "history" | "materials";
 const NAV = [
@@ -83,11 +93,11 @@ const NAV = [
   { id: "exam", title: "期末复习", icon: CalendarDays },
   { id: "library", title: "练习题库", icon: BookOpen },
   { id: "learn", title: "知识实验室", icon: GraduationCap },
-  { id: "workspace", title: "卡点诊断", icon: Focus },
+  { id: "workspace", title: "卡点诊断", icon: ScanSearch },
   { id: "practice", title: "独立练习", icon: Target },
-  { id: "review", title: "错题复盘", icon: Focus },
+  { id: "review", title: "错题复盘", icon: NotebookPen },
   { id: "history", title: "学习记录", icon: History },
-  { id: "materials", title: "课程资料", icon: BookOpen },
+  { id: "materials", title: "课程资料", icon: LibraryBig },
 ] as const;
 const LABELS: Record<string, string> = {
   verified: "已核验",
@@ -109,11 +119,14 @@ const delay = (ms: number) =>
 const Brand = () => (
   <div className="brand">
     <span className="brand-mark">
-      <Braces size={28} />
-      <i />
+      <svg width="34" height="34" viewBox="0 0 36 36" fill="none" aria-hidden="true">
+        <path d="M3 22 18 30 33 22M3 16 18 24 33 16" stroke="#8cebc6" strokeWidth="3" strokeLinejoin="round"/>
+        <path d="m3 10 15-7 15 7-15 8z" fill="white"/>
+        <path d="M19 9 32 4m-6-1 6 1-3 6" stroke="#ffca71" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round"/>
+      </svg>
     </span>
     <div>
-      卡点教练<small>把思路，走通。</small>
+      卡点教练
     </div>
   </div>
 );
@@ -126,7 +139,8 @@ export default function App() {
   const [user, setUser] = useState<User | null>(null);
   const [health, setHealth] = useState<Health | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
-  const [knowledge, setKnowledge] = useState<Knowledge[]>([]);
+  const [visualFocus, setVisualFocus] = useState<VisualFocus | null>(null);
+  const [examLink, setExamLink] = useState<ExamLink>({tab:"today"});
   const [records, setRecords] = useState<Session[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [documents, setDocuments] = useState<Document[]>([]);
@@ -175,6 +189,22 @@ export default function App() {
   const docInput = useRef<HTMLInputElement>(null);
   const exercise = exercises.find((e) => e.id === selected);
 
+  const needsKnowledge = page === "library" || page === "learn" || page === "materials";
+  const course = useResource<Knowledge[]>("/knowledge", ready && (needsKnowledge || !!citation?.id));
+  const knowledge = course.data ?? [];
+  const visual = useResource<VisualQuestion[]>("/visual-study", ready);
+  const questions = visual.data ?? [];
+  useEffect(() => {
+    if (!sidebar) return;
+    const escape = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
+        setSidebar(false);
+        document.querySelector<HTMLButtonElement>(".mobile-menu")?.focus();
+      }
+    };
+    document.addEventListener("keydown", escape);
+    return () => document.removeEventListener("keydown", escape);
+  }, [sidebar]);
   const refresh = useCallback(async () => {
     const [progress, sessions, practice, docs] = await Promise.all([
       api<Progress>("/progress"),
@@ -206,17 +236,15 @@ export default function App() {
           );
           setToken(identity.token);
         }
-        const [me, status, problems, cards] = await Promise.all([
+        const [me, status, problems] = await Promise.all([
           api<User>("/me"),
           api<Health>("/health"),
           api<Exercise[]>("/exercises"),
-          api<Knowledge[]>("/knowledge"),
+          refresh(),
         ]);
         setUser(me);
         setHealth(status);
         setExercises(problems);
-        setKnowledge(cards);
-        await refresh();
         setReady(true);
       } catch (e) {
         setError(e instanceof Error ? e.message : "加载失败");
@@ -270,7 +298,10 @@ export default function App() {
       setBusy("");
     }
   };
-  const navigate = (next: Page) => {
+  const navigate = (next: Page, link: ExamLink = {tab:"today"}) => {
+    if (next === "exam") setExamLink(link);
+    if ((next === "library" || next === "learn") && !course.data) void loadLibrary().catch(() => {});
+    if (next === "learn" && page === "learn") setLessonReturn(null);
     navigationVersion.current += 1;
     setPage(next);
     setSidebar(false);
@@ -299,6 +330,11 @@ export default function App() {
     setCountdown(0);
     setActiveVariant(null);
     setAnswerResult(null);
+  };
+  const protectDraft = (action: () => void) => {
+    if (!dirty && (!uploadId || session)) { action(); return; }
+    setConfirm({ title: "切换练习？", text: "当前推导还有未核验的内容，切换会丢弃这些修改。取消后可从卡点诊断继续。",
+      action: async () => { action(); } });
   };
   const start = (id = "det-01") => {
     setExamReturn(false);
@@ -361,6 +397,18 @@ export default function App() {
     setAnswer("");
     setAnswerResult(null);
     navigate("practice");
+  };
+  const homeAction = (action: ExamAction, planned: boolean) => {
+    const perform = () => {
+      if (planned) examAction(action);
+      else if (action.kind === "session") { setExamReturn(false); void loadSession(action.id); }
+      else {
+        const variant = variants.find(v => v.id === action.id);
+        if (variant) { setExamReturn(false); openVariant(variant); }
+      }
+    };
+    if (action.kind === "exercise" || action.kind === "session") protectDraft(perform);
+    else perform();
   };
   const examAction = (action: ExamAction) => {
     if (action.kind === "exercise") { start(action.id); setExamReturn(true); }
@@ -576,14 +624,17 @@ export default function App() {
       )}
       <aside className={"sidebar " + (sidebar ? "is-open" : "")}>
         <Brand />
-        <div className="space-label">我的学习空间</div>
+        <div className="space-label">学习空间</div>
         <nav aria-label="主导航">
           {NAV.map((item) => (
             <button
               key={item.id}
               className={"nav-item " + (page === item.id ? "active" : "")}
               aria-current={page === item.id ? "page" : undefined}
-              onClick={() => navigate(item.id)}
+              onClick={() => {
+                if (item.id === "learn") setLessonReturn(null);
+                navigate(item.id);
+              }}
             >
               <item.icon size={19} />
               <span>{item.title}</span>
@@ -593,18 +644,6 @@ export default function App() {
             </button>
           ))}
         </nav>
-        <div className="sidebar-note">
-          <span className="small-icon">
-            <Lightbulb size={20} />
-          </span>
-          <strong>不急着看答案</strong>
-          <p>
-            先找到卡住的一步，
-            <br />
-            再试着自己向前走。
-          </p>
-          <div className="note-line" />
-        </div>
         <div className="sidebar-bottom">
           <button className="nav-item" onClick={() => setSettings(true)}>
             <Settings size={18} />
@@ -621,13 +660,14 @@ export default function App() {
           </div>
         </div>
       </aside>
-      <nav className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>navigate(item.id)}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
+      <nav className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>{if (item.id === "learn") setLessonReturn(null); navigate(item.id);}}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
       <div className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
             <button
               className="mobile-menu icon-button"
               aria-label="展开导航"
+              aria-expanded={sidebar}
               onClick={() => setSidebar(true)}
             >
               <Menu size={21} />
@@ -637,11 +677,8 @@ export default function App() {
             <strong>{NAV.find((item) => item.id === page)?.title}</strong>
           </div>
           <div className="topbar-right">
-            <span className="local-status">
-              <i />
-              {health?.providers.semantic.ready
-                ? "本地双通道就绪"
-                : "本地规则核验"}
+            <span className="study-date"><CalendarDays size={16}/>
+              {new Date().toLocaleDateString("zh-CN",{month:"long", day:"numeric",weekday:"long",timeZone:"Asia/Shanghai"})}
             </span>
             <button
               className="icon-button help-button"
@@ -651,8 +688,8 @@ export default function App() {
                   id: "",
                   title: "怎样使用卡点教练",
                   source: "使用说明",
-                  section: "矩阵与初等变换",
-                  text: "选择一道题，用文字、图片或手写记录步骤。图片识别后要先对照原稿修改；诊断只指出当前可验证的首个问题。你可以逐层查看提示，修改后重新核验，最后做一道独立变式。无法核验的写法会标为待核对。系统不会替你完成整道题。",
+                  section: "线性代数",
+                  text: "在首页切换图形、预测答案，读完反馈后可以自己写推导。图解不计入独立练习或摸底成绩。选择一道题，用文字、图片或手写记录步骤。图片识别后要先对照原稿修改；诊断只指出当前可验证的首个问题。你可以逐层查看提示，修改后重新核验，最后做一道独立变式。无法核验的写法会标为待核对。系统不会替你完成整道题。",
                 })
               }
             >
@@ -726,219 +763,35 @@ export default function App() {
           ) : (
             <>
               {examReturn && (page === "workspace" || page === "practice") && <div className="exam-return-bar"><span><CalendarDays size={16} />正在执行复习任务</span><button className="text-button" onClick={() => { setExamReturn(false); navigate("exam"); }}>返回复习安排 <ArrowRight size={15} /></button></div>}
-              {page === "exam" && <ExamCenter key={user?.id} onAction={examAction} onLearn={openLesson} />}
+              {needsKnowledge && !course.data && <div className="module-status" role="status">
+                {course.error ? <>讲义暂时无法加载。<button className="text-button" onClick={course.reload}>重试加载讲义</button></> : "正在读取课程…"}
+              </div>}
+              <LazyContent key={page}>
+              {page === "exam" && <ExamCenter key={user?.id} initial={examLink} onAction={examAction} onLearn={openLesson} />}
               {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
-              {page === "library" && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
-              {page === "learn" && <KnowledgeStudio onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
-              {page === "overview" && (
-                <div className="overview page-enter">
-                  <div className="page-heading">
-                    <div>
-                      <span className="eyebrow">我的学习工作台</span>
-                      <h1>
-                        {user?.name === "同学"
-                          ? "今天，也把思路走通。"
-                          : `${user?.name}，今天也把思路走通。`}
-                      </h1>
-                      <p>写下思路，找到卡点，再试着独立完成。</p>
-                    </div>
-                    <span className="chapter-pill">
-                      <BookOpen size={15} />
-                      线性代数 · 六章核心专题
-                    </span>
-                  </div>
-                  <section className="hero">
-                    <div className="hero-copy">
-                      <span className="hero-label">
-                        <span />
-                        从你的推导开始
-                      </span>
-                      <h2>
-                        这一步，
-                        <br />
-                        为什么？
-                      </h2>
-                      <p>
-                        把不确定的推导写下来。先定位需要核对的一步，再用提示把思路接起来。
-                      </p>
-                      <button
-                        className="button primary"
-                        onClick={() => start()}
-                      >
-                        开始一次练习 <ArrowRight size={17} />
-                      </button>
-                      <small>拍照、手写或文字输入都可以</small>
-                      <ol className="hero-workflow" aria-label="练习过程"><li>写下思路</li><li>找到卡点</li><li>自己修正</li></ol>
-                    </div>
-                    <div
-                      className="hero-paper"
-                      aria-label="示意：发现卡点，提示后自己修正"
-                    >
-                      <div className="paper-header">
-                        <span>推导草稿 / 二阶行列式</span>
-                        <PenLine size={16} />
-                      </div>
-                      <MathBlock value={String.raw`A=\begin{bmatrix}2&3\\1&4\end{bmatrix}`} />
-                      <div className="paper-step">
-                        <span>01</span>
-                        <MathBlock inline value={String.raw`|A|=2\times 4-3\times 1`} />
-                        <Check size={17} />
-                      </div>
-                      <div className="paper-step marked">
-                        <span>02</span>
-                        <MathBlock inline value="=8-3=6" />
-                        <Focus size={17} />
-                      </div>
-                      <div className="coach-bubble">
-                        <span>
-                          <Lightbulb size={17} />
-                        </span>
-                        <strong>先核对这里</strong>
-                        <p>展开方法没问题。8 − 3 的结果，再算一次？</p>
-                      </div>
-                      <div className="paper-footer">
-                        <span>含错误的教学示意</span>
-                        <span>你的思路，值得保留</span>
-                      </div>
-                    </div>
-                  </section>
-                  <ExamEntry key={user?.id} onOpen={() => navigate("exam")} />
-                  <LearningRoutes count={exercises.length} onLibrary={()=>navigate("library")} onLearn={()=>navigate("learn")}/>
-                  <NextSteps records={records} variants={variants} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onPractice={()=>navigate("practice")}/>
-                  <section className="stat-grid" aria-label="真实学习统计">
-                    {[
-                      {
-                        icon: PenLine,
-                        value: stats?.sessions || 0,
-                        name: "记录过的练习",
-                        sub: "每一份思路都有迹可循",
-                      },
-                      {
-                        icon: CheckCheck,
-                        value: stats?.corrected || 0,
-                        name: "完成核验",
-                        sub: "已走通本题要求的结果",
-                      },
-                      {
-                        icon: Target,
-                        value: `${stats?.independent_correct || 0} / ${stats?.independent_attempted || 0}`,
-                        name: "独立首答正确",
-                        sub: "换一道题，检验是否会了",
-                      },
-                      {
-                        icon: Clock3,
-                        value: stats?.due_count || 0,
-                        name: "待三日复测",
-                        sub: "隔几天，还能自己做吗",
-                      },
-                    ].map((stat, i) => (
-                      <div className="stat-card" key={stat.name}>
-                        <div>
-                          <span className={"stat-icon color-" + i}>
-                            <stat.icon size={19} />
-                          </span>
-                          <span className="stat-label">{stat.name}</span>
-                        </div>
-                        <strong>{stat.value}</strong>
-                        <small>{stat.sub}</small>
-                      </div>
-                    ))}
-                  </section>
-                  <div className="overview-bottom">
-                    <section className="panel chapter-panel">
-                      <div className="section-heading">
-                        <div>
-                          <h2>从这里开始</h2>
-                          <p>六个章节，17 个核心知识点</p>
-                        </div>
-                        <span className="muted-label">{exercises.length} 道引导练习</span>
-                      </div>
-                      <div className="topic-list">
-                        {CHAPTERS.map((chapter, index) => (
-                            <button
-                              className="topic-row"
-                              key={chapter.id}
-                              onClick={() => openLesson(knowledge.find(k => k.chapter_id === chapter.id)?.id || 'determinant')}
-                            >
-                              <span className="topic-number">0{index + 1}</span>
-                              <div>
-                                <strong>{chapter.title}</strong>
-                                <small>{chapter.summary}</small>
-                              </div>
-                              <span className="topic-duration">
-                                {exercises.filter(e => e.chapter_id === chapter.id).length} 道练习
-                              </span>
-                              <ArrowRight size={17} />
-                            </button>
-                          ))}
-                      </div>
-                    </section>
-                    <section className="panel recent-panel">
-                      <div className="section-heading">
-                        <div>
-                          <h2>最近的思路</h2>
-                          <p>继续上一次的小进步</p>
-                        </div>
-                        <button
-                          className="text-button"
-                          onClick={() => navigate("history")}
-                        >
-                          全部 <ChevronRight size={14} />
-                        </button>
-                      </div>
-                      {records.length ? (
-                        <div className="recent-list">
-                          {records.slice(0, 3).map((record) => (
-                            <button
-                              key={record.id}
-                              onClick={() => void loadSession(record.id)}
-                            >
-                              <span
-                                className={
-                                  "record-dot " + record.diagnosis.status
-                                }
-                              />
-                              <div>
-                                <strong>{record.title}</strong>
-                                <small>
-                                  {fmt(record.updated_at)} ·{" "}
-                                  {record.revision_count} 次修订
-                                </small>
-                              </div>
-                              <ChevronRight size={16} />
-                            </button>
-                          ))}
-                        </div>
-                      ) : (
-                        <div className="empty-state compact">
-                          <span className="empty-illustration">
-                            <FileText size={30} />
-                            <i>
-                              <Plus size={13} />
-                            </i>
-                          </span>
-                          <h3>第一份思路，等你写下</h3>
-                          <p>
-                            完成一次诊断后，
-                            <br />
-                            这里会记住你的卡点与修正。
-                          </p>
-                          <button
-                            className="text-button"
-                            onClick={() => start()}
-                          >
-                            去写第一步 <ArrowRight size={15} />
-                          </button>
-                        </div>
-                      )}
-                      <div className="quiet-note">
-                        <ShieldCheck size={16} />
-                        <p>记录仅对你可见，支持导出和删除。</p>
-                      </div>
-                    </section>
-                  </div>
-                </div>
-              )}
+              {page === "library" && course.data && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
+              {page === "learn" && course.data && <KnowledgeStudio key={learnConcept}
+                visualTopics={questions.map(q => q.concept_id)}
+                onVisual={id => {
+                  const selected = questions.find(q=>q.concept_id===id && !q.result?.is_correct) ?? questions.find(q=>q.concept_id===id);
+                  if (selected) setVisualFocus({id:selected.id,filter:selected.chapter_id});
+                }}
+                onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
+              </LazyContent>
+              {page === "overview" && stats && <StudyOverview key={user?.id} name={user?.name || "同学"}
+                questions={questions} issue={visual.error} reload={visual.reload}
+                records={records} exercises={exercises} variants={variants} stats={stats}
+                onOpen={setVisualFocus} onStart={id=>protectDraft(()=>start(id))}
+                onPage={next=>{setLessonReturn(null);navigate(next);}} onLearn={openLesson}
+                onExam={link=>navigate("exam",link)} onAction={homeAction}/>}
+              {visualFocus && visual.data && <VisualStudy questions={questions} focus={visualFocus}
+                close={()=>setVisualFocus(null)} reload={visual.reload}
+                onResult={(id,result)=>visual.setData(old=>old?.map(q=>q.id===id ? {...q,result} : q))}
+                onPractice={id=>protectDraft(()=>start(id))}
+                onLearn={id=>{
+                  if(page==="learn") {setLearnConcept(id); setLessonReturn("overview");}
+                  else openLesson(id);
+                }}/>}
               {page === "workspace" && exercise && (
                 <div className="workspace page-enter">
                   <div className="page-heading compact-heading">

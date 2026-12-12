@@ -1,0 +1,152 @@
+import { useState } from 'react';
+import {
+  ArrowRight, BookOpen, CalendarDays, ChevronRight, ClipboardCheck, Focus,
+  Layers3, PenLine, RefreshCw, RotateCcw, Shapes, Target,
+} from 'lucide-react';
+import type { Exercise, Progress, Session, Variant } from './api';
+import { CHAPTERS } from './course';
+import { daysBetween, type ExamAction, type ExamDashboard } from './exam';
+import { latestAttempts } from './review';
+import { recommended, sequence, todayRows, type ExamLink, type TodayRow, type VisualQuestion } from './study';
+import { ChapterGlyph } from './StudyDiagram';
+import { Comparison, type OpenVisual } from './VisualStudy';
+import { useResource } from './useResource';
+
+type Props = {
+  name: string; questions: VisualQuestion[]; issue: string; reload: () => void;
+  records: Session[]; variants: Variant[]; exercises: Exercise[]; stats: Progress;
+  onStart: (id?: string) => void; onLearn: (id: string) => void; onOpen: OpenVisual;
+  onExam: (link: ExamLink) => void; onAction: (action: ExamAction, planned: boolean) => void;
+  onPage: (page: 'library' | 'history' | 'learn' | 'review') => void;
+};
+
+function Spotlight({ questions, onOpen, onStart, issue, reload }: Pick<Props, 'questions' | 'onOpen' | 'onStart' | 'issue' | 'reload'>) {
+  const [preview, setPreview] = useState('');
+  const suggested = recommended(questions);
+  const q = questions.find(item => item.id === preview) || suggested || questions[0];
+  if (!q) return <section className="spotlight loading" role="status">
+    {issue ? <><span>暂时无法读取图解题，其他练习仍可使用。</span><button onClick={reload}>重新加载图解</button></> : '正在绘制图解…'}
+  </section>;
+  const chapter = CHAPTERS.find(ch => ch.id === q.chapter_id);
+  const wrong = sequence(questions, 'wrong');
+  const titleBreak = q.title.indexOf('，')+1;
+  return <section className="spotlight" aria-label="图解一题">
+    <div className="spot-copy">
+      <div className="spot-kicker"><Shapes size={18}/>图解一题 <i/> {chapter?.title}</div>
+      <h2 aria-live="polite">{titleBreak ? <>{q.title.slice(0,titleBreak)}<wbr/>{q.title.slice(titleBreak)}</> : q.title}</h2>
+      <div className="spot-actions">
+        <button className="spot-start" onClick={() => suggested ? onOpen({id:q.id,filter:'all'}) : onStart(q.exercise_id)}>
+          {!suggested ? '自己写推导' : q.result ? q.result.is_correct ? '回看解析' : '再想一想' : '开始答题'} <ArrowRight size={17}/>
+        </button>
+        <button className="spot-switch" onClick={() => setPreview(questions[(questions.indexOf(q)+1)%questions.length].id)}>
+          <RefreshCw size={14}/>换一题
+        </button>
+      </div>
+    </div>
+    <Comparison question={q} key={q.id} compact/>
+    <div className="spot-foot">
+      <button onClick={() => onOpen({id:q.id,filter:'all'})}><Layers3 size={16}/>
+        {suggested ? '全部图解' : '全部答对 · 回看'} <span>已答 {questions.filter(item=>item.result).length} / {questions.length}</span><ChevronRight size={15}/></button>
+      {wrong.length > 0 && <button onClick={() => onOpen({id:wrong[0].id,filter:'wrong'})}><RotateCcw size={14}/>重练 {wrong.length} 题</button>}
+    </div>
+  </section>;
+}
+
+const rowIcons = { due: RotateCcw, draft: ClipboardCheck, task: PenLine, resume: PenLine,
+  variant: Target, check: ClipboardCheck, schedule: CalendarDays, library: BookOpen, repair: Focus };
+
+function Today({ records, variants, onAction, onExam, onPage }: Pick<Props, 'records' | 'variants' | 'onAction' | 'onExam' | 'onPage'>) {
+  const { data, error, reload } = useResource<ExamDashboard>('/exam');
+  const rows = data ? todayRows(data, records, variants) : [];
+  const plan = data?.plan;
+  const days = plan && data ? daysBetween(data.today,plan.exam_date) : null;
+  function follow(row: TodayRow) {
+    const action = row.action;
+    if (action?.kind === 'card') onExam({tab:'cards',id:action.id});
+    else if (action?.kind === 'check') onExam({tab:'check',scope:action.scope});
+    else if (action) onAction(action, row.kind === 'task' || row.kind === 'due');
+    else if (row.kind === 'library') onPage('library');
+    else onExam({tab:row.kind === 'schedule' || row.kind === 'repair' ? row.kind : 'check'});
+  }
+  return <section className="today-box" aria-label="今日安排">
+    <header><h2>今日安排</h2><span>{days === null ? '建议从这里开始' : days < 0 ? '待更新' : days ? '距考试 '+days+' 天' : '今天考试'}</span></header>
+    {!data && <div role="status">{error ? <button className="text-button" onClick={reload}>重新加载复习安排</button> : '正在读取复习安排…'}</div>}
+    <div className="today-list">
+      {rows.map((row,i) => {
+        const Icon = rowIcons[row.kind];
+        return <button key={i} onClick={()=>follow(row)} title={row.detail}>
+          <i><Icon size={19}/></i><div><strong>{row.title}</strong><small>{row.detail}</small></div><ChevronRight size={16}/>
+        </button>;
+      })}
+    </div>
+    <button className="exam-door" onClick={()=>onExam({tab:'today'})}>进入期末复习 <ArrowRight size={16}/></button>
+  </section>;
+}
+
+function Activity({stats, onPage}: Pick<Props, 'stats' | 'onPage'>) {
+  const total = stats.week.reduce((n, d) => n+d.count,0);
+  const max = Math.max(1,...stats.week.map(w=>w.count));
+  return <section className="activity-box" aria-label="学习记录摘要">
+    <header><h2>近七天</h2><button className="text-button" onClick={()=>onPage('history')}>学习记录 <ChevronRight size={14}/></button></header>
+    <p><strong>{total}</strong> 次推导 <small>含教学示例 · UTC</small></p>
+    <div className="activity-bars">
+      {stats.week.map((d,i)=><div key={d.date} aria-label={d.date+'，'+d.count+' 次推导'} title={d.date+' · '+d.count+' 次'}>
+        <span>{d.count || ''}</span><i style={{height:d.count ? 58*d.count/max+3 : 3}}/>
+        <small>{i===6 ? d.date.slice(5).replace('-','/') : '日一二三四五六'[new Date(d.date).getUTCDay()]}</small>
+      </div>)}
+    </div>
+    <div className="activity-scores">
+      <div><strong>{stats.independent_correct} / {stats.independent_attempted}</strong>独立首答正确</div>
+      <div><strong>{stats.retest_correct} / {stats.retest_attempted}</strong>复测首答正确</div>
+    </div>
+    <button className="activity-link" onClick={()=>onPage('review')}>查看错题复盘 <ChevronRight size={15}/></button>
+  </section>;
+}
+
+export function StudyOverview(props: Props) {
+  const { exercises, records, questions, name, onOpen, onLearn, onStart, onPage } = props;
+  const latest = latestAttempts(records);
+  const verified = new Set(latest.filter(r=>r.diagnosis.status==='verified').map(r=>r.exercise_id));
+  return <div className="study-home page-enter">
+    <header className="study-welcome">
+      <div><h1>你好，{name}</h1><p>先看图想一想，再动笔写出每一步。</p></div>
+      <button className="button primary" onClick={()=>onStart()}><PenLine size={17}/>开始一次练习</button>
+    </header>
+    <div className="study-columns">
+      <Spotlight {...props}/><Today {...props}/>
+      <section className="chapter-area">
+        <header><h2>章节学习</h2>
+          <button className="text-button" onClick={()=>onPage('learn')}>知识实验室 <ArrowRight size={15}/></button>
+        </header>
+        <div className="chapter-tiles">
+          {CHAPTERS.map((chapter,i)=>{
+            const items=exercises.filter(e=>e.chapter_id===chapter.id);
+            const completed=items.filter(e=>verified.has(e.id)).length;
+            const group=sequence(questions,chapter.id);
+            const q=recommended(group)??group[0];
+            return <article key={chapter.id}>
+              <button className="chapter-read" onClick={()=>onLearn(items[0].concept_id)} disabled={!items.length}>
+                <div><span>第 {i+1} 章</span><ChapterGlyph index={i}/></div>
+                <h3>{chapter.title}</h3>
+                <p>{chapter.summary}</p>
+              </button>
+              <div className="chapter-progress">
+                <span>已核验 {completed}/{items.length}</span>
+                {q && <button onClick={()=>onOpen({id:q.id,filter:chapter.id})} aria-label={chapter.title+'图解练习'}>
+                  图解 <ChevronRight size={13}/></button>}
+              </div>
+            </article>;
+          })}
+        </div>
+        <p className="chapter-note">按最近 200 条推导中每题最近一次自主作答统计，图解与教学示例单独记录。</p>
+      </section>
+      <Activity {...props}/>
+    </div>
+    {latest.length>0 && <section className="recent-study"><header><h2>最近的推导</h2>
+      <button className="text-button" onClick={()=>onPage('history')}>查看全部 <ArrowRight size={14}/></button></header>
+      {latest.slice(0,3).map(item=><button key={item.id} onClick={()=>props.onAction({kind:'session',id:item.id},false)}>
+        <PenLine size={16}/><strong>{item.title}</strong><span>{item.diagnosis.status==='verified'?'已核验':'继续推导'}</span><ChevronRight size={15}/>
+      </button>)}
+    </section>}
+  </div>;
+}
