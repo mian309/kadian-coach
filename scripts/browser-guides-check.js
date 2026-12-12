@@ -113,7 +113,12 @@ async (page, base='http://127.0.0.1:8769') => {
     await field('这一步的数值').fill('2');
     await page.evaluate(()=>window.scrollTo(0,0));
     await page.screenshot({path:'output/guides-desktop.png'});
+    // A number typed only into the guide is now a recoverable draft.
     await btn('新练习').click();
+    await page.getByRole('dialog').getByRole('button',{name:'取消',exact:true}).click();
+    assert(await field('这一步的数值').inputValue()==='2','cancel erased guide input');
+    await btn('新练习').click();
+    await confirm();
     await btn('带我起步').click();
     assert(await field('这一步的数值').inputValue()==='','stale field after reset');
     await select.selectOption('row-05');

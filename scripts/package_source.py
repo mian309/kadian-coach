@@ -9,7 +9,9 @@ included_roots = {'backend', 'frontend', 'android', 'scripts', 'docs', 'evaluati
 excluded_parts = {'node_modules', '__pycache__', '.pytest_cache', '.gradle', 'build', 'data', '.git', '.venv', '.cache', '.tools'}
 root_files = {'README.md', 'Dockerfile', 'compose.yaml', '.env.example', '.gitignore', '.gitattributes', '.dockerignore', '启动项目.cmd', '停止项目.cmd', '手机联机启动.cmd'}
 count = 0
-with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6) as archive:
+# Reproducible tar archives may set mtime to 1970. Clamp it to the ZIP date range.
+with zipfile.ZipFile(target, 'w', compression=zipfile.ZIP_DEFLATED, compresslevel=6,
+                     strict_timestamps=False) as archive:
     for path in ROOT.iterdir():
         if path.is_file() and path.name in root_files:
             archive.write(path, '卡点教练/'+path.name)
