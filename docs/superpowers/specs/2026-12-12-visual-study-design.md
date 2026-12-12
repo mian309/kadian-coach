@@ -15,6 +15,15 @@
 - [React lazy](https://react.dev/reference/react/lazy) 与 [web.dev 分包指南](https://web.dev/learn/performance/code-split-javascript) 支持延后加载少用页面。保留首页核心交互，按需载入课程、复习和公式，慢网时有状态和恢复入口。测量相同生产构建下首次打开下载的全部解压后 JS，排除扩展和开发服务器。旧版为 675344 字节，另有知识接口 128331 字节。
 - [WCAG 2.2 页面回流](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) 和 [目标尺寸](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html) 用于检查 320 CSS 像素布局、键盘、文字说明和触控。主要按钮力求至少 44 像素高。此检查不构成完整的无障碍认证。
 
+## 从同类产品中选了什么
+
+| 可借鉴的做法 | 本次如何落地 | 有意保留的边界 |
+| --- | --- | --- |
+| [GeoGebra 平面变换示例](https://www.geogebra.org/m/btefx6hu) 让学习者拖动向量端点，观察矩阵、面积和行列式 | 选取交换两列、剪切和压成一条线三组可逆切换的画面，题目只改变一个条件 | 每题仅有两个确定状态，便于在小屏对比并由服务端判分。自由拖动留给探索性实验 |
+| [Brilliant 的交互学习](https://brilliant.org/faq/) 将直观模型与即时反馈组合 | 无需先读完讲义便可做题，误选时具体指出把哪个量当成了答案 | 每个解释经题目作者预先编写，当前无法据此推断学生心里完整的推理过程 |
+| [Khan Academy 的技能回访](https://support.khanacademy.org/hc/en-us/articles/360037127892-What-are-Mastery-Challenges-in-course-Mastery) 让旧知识再次出现 | 图解可按错题重练，已有独立练习的到期复测进入今日安排 | 读过答案后立即重做会有记忆效应，保留首答与最近一次结果，不把重做算成独立掌握 |
+| [MIT 的问题讲解](https://www.ocw.mit.edu/courses/18-06sc-linear-algebra-fall-2011/resources/problem-solving-videos/) 用具体问题连接概念和计算 | 选择题之后可以看一行关键推导，再到同知识点的另一道题亲自书写 | 未引用课程题面或视频，平台题目与解析独立编写 |
+
 ## 交互与数据
 
 首页先选最近一次仍答错的题，再按章节选未答题。重试正确即移出待重练，保留首次选择。全部通过时提供独立练习和回看。手动换题不产生记录。

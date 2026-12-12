@@ -18,7 +18,9 @@
 - 「今日安排」优先列出到期复测和摸底草稿。有计划时沿用期末中心的范围、顺序与每日分钟数。首页最多列三项，完整日程在期末复习页。七天统计与复习计划均按北京时间计算。
 - 更新时请一起构建前端并重启后端。首次启动会自动创建 visual_progress 表，支持 SQLite 与 PostgreSQL。记录随账号导出、删除，按最后作答时间执行 30 天清理。未提交的独立答案仅在当前页面会话内暂存，刷新前请先完成作答。
 
-参阅 [课程和产品调研](docs/superpowers/specs/2026-12-12-visual-study-design.md) 和 [执行与验证清单](docs/superpowers/plans/2026-12-12-visual-study.md)。
+参阅 [课程和产品调研](docs/superpowers/specs/2026-12-12-visual-study-design.md)、[执行清单](docs/superpowers/plans/2026-12-12-visual-study.md) 和 [图解示例、验收数据与复现方法](docs/release-v1.11.0.md)。仓库中的新版需要更新后端才能使用图解进度，云端试用站的版本可能不同。
+
+[![学习概览](docs/visual-study/study-home-1440.png)](docs/release-v1.11.0.md)
 
 ## v1.10 补弱清单与综合串讲
 
