@@ -234,28 +234,52 @@ export function watchIdentityChanges(onChange: () => void) {
     window.removeEventListener("pageshow", check);
   };
 }
-export function setBackend(value: string) {
-  connection();
-  let cleaned = value.trim().replace(/\/+$/, "");
-  if (cleaned) {
-    const url = new URL(cleaned);
-    if (
-      !["http:", "https:"].includes(url.protocol) ||
-      url.username ||
-      url.password ||
-      !/^\/(?:[a-zA-Z0-9_-]+\/?)*$/.test(url.pathname) || url.search || url.hash
-    )
-      throw new Error(
-        "请输入 http:// 或 https:// 开头的服务地址，可含项目路径，不含查询参数或密码。",
-      );
-    cleaned = url.origin + url.pathname.replace(/\/+$/, "");
-    if (cleaned === window.location?.origin + defaultBase) cleaned = "";
+export const bundledApp = typeof window !== "undefined" && window.location?.origin === "https://appassets.androidplatform.net";
+export const cloudBackend = "https://112.126.95.49/kadian";
+
+function normalizeBackend(value: string) {
+  const input = value.trim();
+  if (!input && !bundledApp) return "";
+  const invalid = new Error("请只填写以 http:// 或 https:// 开头的服务地址，可含项目路径。请移除说明文字、引号和查询参数。");
+  if (!/^https?:\/\/[^/]/i.test(input) || /[\s\\?#]/.test(input)) throw invalid;
+  let url: URL;
+  try { url = new URL(input); } catch { throw invalid; }
+  if (url.username || url.password || !/^\/(?:[a-zA-Z0-9_-]+\/)*[a-zA-Z0-9_-]*$/.test(url.pathname)) throw invalid;
+  if (bundledApp && url.origin === window.location.origin) throw invalid;
+  const cleaned = url.origin + url.pathname.replace(/\/+$/, "");
+  return cleaned === window.location?.origin + defaultBase ? "" : cleaned;
+}
+
+// Probe the candidate without sending the current user's identity. Only the
+// confirmed action below may replace the active service and end the session.
+export async function prepareBackend(value: string) {
+  const previous = connection();
+  const cleaned = normalizeBackend(value);
+  if (cleaned === previous.server) return null;
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 10000);
+  try {
+    const response = await fetch((cleaned || defaultBase) + "/api/health", {
+      credentials: "omit", redirect: "error", cache: "no-store", signal: controller.signal,
+    });
+    const health = response.ok && await response.json();
+    if (health?.ok !== true || !health.providers?.semantic || !health.version || !health.retention_days)
+      throw new Error();
+  } catch {
+    throw new Error("未能连接到卡点教练，请检查服务地址和网络。当前账号和草稿已保留。");
+  } finally {
+    clearTimeout(timer);
   }
-  if (cleaned === activeServer) return false;
-  activeServer = cleaned;
-  localStorage.setItem(SERVER, cleaned);
-  setToken("");
-  return true;
+  assertConnection(previous);
+  return {
+    address: cleaned || window.location.origin + defaultBase,
+    apply() {
+      assertConnection(previous);
+      localStorage.setItem(SERVER, cleaned);
+      activeServer = cleaned;
+      setToken("");
+    },
+  };
 }
 export class APIError extends Error {
   constructor(
@@ -264,6 +288,13 @@ export class APIError extends Error {
   ) {
     super(message);
   }
+}
+export async function startGuest() {
+  const identity = await api<{token: string; user: User}>("/auth/guest", "POST", {name: "同学"});
+  if (!identity?.user?.guest || typeof identity.token !== "string" || !identity.token) {
+    throw new Error("未能建立访客空间，请重试。");
+  }
+  setToken(identity.token);
 }
 export async function api<T>(
   path: string,

@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 
 from coach.app import create_app
 from coach.exam import local_day
-from coach.storage import StudyPlan, ExamPaper, Variant, now
+from coach.storage import StudyPlan, ExamPaper, LearningSession, Variant, now
 
 
 @pytest.fixture
@@ -174,6 +174,112 @@ def test_a_correct_variant_does_not_clear_another_exercise_in_same_topic(study):
     assert '尚未改对' in next(t for t in plan['tasks'] if t['kind']=='independent')['reason']
     c.post('/api/variants/'+one+'/answer',json={'answer':answer}).raise_for_status()
     assert c.get('/api/exam').json()['plan']['repairs']==[]
+
+
+def test_revising_an_assigned_preplan_error_counts_on_the_day_of_verification(study):
+    c, _ = study
+    wrong = c.post('/api/sessions', json={'exercise_id':'det-02','steps':['det(A)=-5']}).json()
+    plan = create(c, ['determinant'])
+    assert plan['repairs'][0]['action']['id'] == wrong['id']
+    assert not any(t['done'] for t in plan['tasks'])
+    c.post('/api/sessions/'+wrong['id']+'/revise',
+           json={'expected_revision':0,'steps':['det(A)=11']}).raise_for_status()
+    state = c.get('/api/exam').json()
+    tasks = {t['kind']:t for t in state['plan']['tasks']}
+    assert not state['plan']['repairs']
+    assert tasks['exercise']['done'] and tasks['exercise']['date']==state['today']
+    assert tasks['exercise']['action']=={'kind':'session','id':wrong['id']}
+    assert tasks['independent']['action']=={'kind':'generate','id':wrong['id']}
+    assert state['spent_today']==10
+
+
+def test_submitting_a_preplan_draft_counts_but_an_already_submitted_test_does_not(study):
+    c, _ = study
+    quiz(c,'determinant',False)
+    a = c.post('/api/exam/attempts', json={'scope':['determinant']}).json()
+    assert not any(t['done'] for t in create(c, ['determinant'])['tasks'])
+    answers={q['id']:{'choice':0,'confidence':'sure'} for q in a['questions']}
+    c.put('/api/exam/attempts/'+a['id'],json={'expected_version':1,'answers':answers,'submit':True}).raise_for_status()
+    state = c.get('/api/exam').json()
+    assert next(t for t in state['plan']['tasks'] if t['kind']=='check')['done']
+    assert state['spent_today']==2
+
+
+def test_preplan_variant_corrected_after_plan_counts_once_and_keeps_first_evidence(study):
+    c, _ = study
+    def generate():
+        work = c.post('/api/sessions',json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+        item = c.post('/api/sessions/'+work['id']+'/variant',json={}).json()
+        with c.app.state.db() as db:
+            answer = db.get(Variant,item['id']).payload['answer']
+        return item['id'], str(answer)
+
+    first, answer = generate()
+    c.post('/api/variants/'+first+'/answer',json={'answer':'999'}).raise_for_status()
+    c.post('/api/sessions',json={'exercise_id':'det-01','steps':['det(A)=-1']}).raise_for_status()
+    plan = create(c,['determinant'])
+    assert plan['repairs'][0]['action']['id']==first
+    c.post('/api/variants/'+first+'/answer',json={'answer':answer}).raise_for_status()
+    state = c.get('/api/exam').json()
+    task = next(t for t in state['plan']['tasks'] if t['kind']=='independent')
+    assert task['done'] and task['action']['id']==first and '首答未对' in task['evidence']
+    assert state['spent_today']==8
+    second, answer = generate()
+    c.post('/api/variants/'+second+'/answer',json={'answer':answer}).raise_for_status()
+    updated = c.get('/api/exam').json()
+    assert next(t for t in updated['plan']['tasks'] if t['kind']=='independent') == task
+    assert updated['spent_today']==18
+
+
+def test_preplan_pass_and_variant_cannot_be_reused_as_new_credit(study):
+    c, _ = study
+    previous = c.post('/api/sessions',json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+    work = '/api/sessions/'+previous['id']
+    old = c.post(work+'/variant',json={}).json()
+    with c.app.state.db() as db:
+        answer = db.get(Variant,old['id']).payload['answer']
+    c.post('/api/variants/'+old['id']+'/answer',json={'answer':str(answer)}).raise_for_status()
+    # This new error makes the plan choose the same exercise as the old pass.
+    c.post('/api/sessions',json={'exercise_id':'det-01','steps':['det(A)=-1']}).raise_for_status()
+    plan = create(c,['determinant'])
+    assert next(t for t in plan['tasks'] if t['kind']=='exercise')['exercise_id']=='det-01'
+    c.post(work+'/hints',json={'level':1}).raise_for_status()
+    state = c.get('/api/exam').json()
+    assert state['spent_today']==0 and not any(t['done'] for t in state['plan']['tasks'])
+
+    # A re-verification can earn this plan's written task. Its old completed
+    # variant is immutable, so generating it again would be a dead end.
+    c.post(work+'/revise',json={'expected_revision':0,'steps':['det(A)=8-3']}).raise_for_status()
+    state = c.get('/api/exam').json()
+    task = next(t for t in state['plan']['tasks'] if t['kind']=='independent')
+    assert state['spent_today']==10 and not task['done']
+    assert task['action']=={'kind':'exercise','id':'det-01'}
+    fresh = c.post('/api/sessions',json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+    state = c.get('/api/exam').json()
+    task = next(t for t in state['plan']['tasks'] if t['kind']=='independent')
+    assert task['action']=={'kind':'generate','id':fresh['id']}
+
+
+def test_old_second_precision_events_count_once_without_using_hint_time(study):
+    c, _ = study
+    create(c,['determinant'])
+    written = c.post('/api/sessions',json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+    with c.app.state.db() as db:
+        row = db.get(LearningSession,written['id'])
+        row.events = [{'kind':'verified','at':row.created_at.isoformat(timespec='seconds')+'Z'}]
+        row.updated_at += timedelta(days=1)
+        db.commit()
+    state = c.get('/api/exam').json()
+    assert state['spent_today']==10
+    assert next(t for t in state['plan']['tasks'] if t['kind']=='exercise')['date']==state['today']
+
+
+def test_reading_old_hint_never_replaces_newer_attempt_in_evidence(study):
+    c, _ = study
+    old = c.post('/api/sessions',json={'exercise_id':'det-02','steps':['det(A)=-5']}).json()
+    c.post('/api/sessions',json={'exercise_id':'det-02','steps':['det(A)=11']}).raise_for_status()
+    c.post('/api/sessions/'+old['id']+'/hints',json={'level':1}).raise_for_status()
+    assert c.get('/api/exam').json()['evidence']['determinant']['steps']==1
 
 
 def test_rolling_schedule_accounts_for_today_and_defers_overflow(study):

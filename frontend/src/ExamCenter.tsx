@@ -1,17 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, Check, CheckCircle2, FileCheck2, RefreshCw, Target, X } from 'lucide-react';
 import { api, APIError } from './api';
-import { configKey, completed, quizReview, type StudyDrafts, type Selections, type PlanInput } from './studyDrafts';
+import { configKey, completed, quizReview, resumePlan, savedSelection, type StudyDrafts, type Selections, type PlanInput } from './studyDrafts';
 import { useQuizAutosave, type SaveAnswers } from './useQuizAutosave';
 import { ChapterPicker } from './CourseLesson';
+import { InsightDesk } from './InsightDesk';
+import { SprintPreview } from './SprintPreview';
+import type { ExamLink } from './study';
 import { CourseScope } from './CourseScope';
 import { scopeMinutes } from './course';
 import { RemediationDesk } from './RemediationDesk';
 import { MathBlock } from './components';
 import { dayOffset, daysBetween, repairLabel, taskPrompt, todayQueue, type ExamAction, type ExamPlan, type ExamAttempt, type ExamDashboard, type ExamTask, type Repair, type ReviewCard } from './exam';
 
-type Tab = 'today' | 'schedule' | 'check' | 'cards' | 'repair';
-const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习' }, { id: 'schedule', title: '复习日程' }, { id: 'check', title: '章节摸底' }, { id: 'cards', title: '考前速记' }, { id: 'repair', title: '补弱清单' }];
+type Tab = ExamLink['tab'];
+const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习' }, { id: 'schedule', title: '复习日程' }, { id: 'check', title: '章节摸底' }, { id: 'cards', title: '考前速记' }, { id: 'repair', title: '补弱清单' }, { id: 'map', title: '掌握度地图' }, { id: 'errors', title: '错因档案' }];
 const KIND = { read: '补条件', exercise: '写推导', independent: '独立做', recall: '主动回忆', check: '混合检测' };
 const SIGNAL: Record<string, string> = { confident_error: '有把握却答错', needs_review: '需要补习', fragile_correct: '答对但把握不足', secure_correct: '答对且有把握' };
 
@@ -21,30 +24,40 @@ function reveal(element: HTMLElement | null) {
   element.scrollIntoView({ block: 'start', behavior: 'instant' });
 }
 
-export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { drafts: StudyDrafts; guest: boolean; initial: import('./study').ExamLink; onAction: (action: ExamAction) => void; onLearn: (id: string) => void }) {
+export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { drafts: StudyDrafts; guest: boolean; initial: ExamLink; onAction: (action: ExamAction, origin?: ExamLink) => void; onLearn: (id: string, origin?: ExamLink) => void }) {
   const [data, setData] = useState<ExamDashboard | null>(null);
   const [tab, setTab] = useState<Tab>(initial.tab);
+  const [insightLink, setInsightLink] = useState<ExamLink>(initial);
+  const openInsight = (link: ExamLink) => {
+    setInsightLink(link);
+    setTab(link.tab);
+    setDestination('insights');
+  };
   const [editing, setEditing] = useState(false);
-  const [cardId, setCardId] = useState(initial.id ?? 'determinant');
+  const [cardId, setCardId] = useState(initial.tab === 'cards' && initial.id ? initial.id : 'determinant');
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [checkScope, setCheckScope] = useState<string[]>(initial.scope ?? ['determinant', 'determinant-properties']);
+  // A resumed paper must keep its range for “按所选范围再检测” after a reload.
+  const [requestedScope, setCheckScope] = useState(initial.scope);
+  const checkScope = requestedScope ?? data?.draft?.scope ?? data?.latest?.scope ?? ['determinant', 'determinant-properties'];
   const [cardChapter, setCardChapter] = useState('all');
-  const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelTarget, setCancelTarget] = useState<string | null>(null);
+  const draftKey = data?.draft ? data.draft.id + ':' + data.draft.version : null;
   const [conflict, setConflict] = useState(false);
   const inFlight = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
-  const [destination, setDestination] = useState<'editor' | 'today' | 'report' | 'cards' | 'scope' | null>(null);
+  const [destination, setDestination] = useState<'editor' | 'today' | 'report' | 'cards' | 'scope' | 'insights' | null>(initial.tab === 'map' || initial.tab === 'errors' ? 'insights' : null);
   // Move focus only after an explicit transition. Background refreshes must not move the reader.
   useLayoutEffect(() => {
     if (!destination || !panel.current) return;
     const selectors = {editor: '.exam-plan-editor h2', today: '.exam-notice, .exam-section-heading h2', report: '.exam-report-score',
-      cards: '.exam-revision-card h3', scope: '.exam-check h2'};
-    reveal(panel.current.querySelector<HTMLElement>(selectors[destination]));
+      cards: '.exam-revision-card h3', scope: '.exam-check h2', insights: '.insight-desk h2'};
+    const target = destination === 'insights' && insightLink.tab === 'map' && insightLink.id && window.innerWidth < 960
+      ? '.mastery-current h3' : selectors[destination];
+    reveal(panel.current.querySelector<HTMLElement>(target));
     setDestination(null);
-  }, [destination]);
+  }, [destination, data, insightLink]);
   const alive = useRef(true);
   useEffect(() => {
     alive.current = true;
@@ -63,7 +76,7 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     }
     finally { inFlight.current = false; if (alive.current) setBusy(false); }
   }
-  const reload = () => void run(async () => { const value = await api<ExamDashboard>('/exam'); if (alive.current) { setData(value); setConflict(false); setReloadKey(old => old + 1); } });
+  const reload = () => void run(async () => { const value = await api<ExamDashboard>('/exam'); if (alive.current) { setData(value); setConflict(false); setCancelTarget(null); } });
   const act = (action: ExamAction) => {
     if (action.kind === 'card') { setCardId(action.id); setCardChapter('all'); setTab('cards'); setDestination('cards'); }
     else if (action.kind === 'check') { if (action.scope) setCheckScope(action.scope); setTab('check'); if (!data?.draft) setDestination('scope'); }
@@ -75,11 +88,14 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     if (alive.current) { setData(old => old && { ...old, draft }); setTab('check'); }
   });
   const cancel = () => void run(async () => {
-    if (!data?.draft) return;
+    if (!data?.draft || cancelTarget!==draftKey) return;
     await api('/exam/attempts/' + data.draft.id, 'DELETE', {expected_version: data.draft.version});
     drafts.remove('quiz:' + data.draft.id);
-    const updated = await api<ExamDashboard>('/exam');
-    if (alive.current) { setData(updated); setConfirmCancel(false); setNotice('未提交草稿已取消，可以重新选择检测范围。历史报告仍保留。'); }
+    if (alive.current) {
+      setCancelTarget(null);
+      setData(old=>old && {...old,draft:null});
+      setNotice('未提交草稿已取消，可以重新选择检测范围。历史报告仍保留。');
+    }
   });
   async function saveAnswers(attempt: ExamAttempt, answers: Selections, submit: boolean) {
     return run(async () => {
@@ -90,8 +106,13 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
         setData(old => old && { ...old, draft: null, latest: saved });
         setNotice('已交卷。有效计划会按本次结果自动安排剩余任务。');
         setDestination('report');
-        const refreshed = await api<ExamDashboard>('/exam');
-        if (alive.current) setData(refreshed);
+        try {
+          const refreshed = await api<ExamDashboard>('/exam');
+          if (alive.current) setData(refreshed);
+        } catch {
+          // The grade is authoritative even if the subsequent dashboard read fails.
+          if (alive.current) setError('交卷成功，复习日程暂未刷新。请刷新记录查看最新安排。');
+        }
       } else setData(old => old && { ...old, draft: saved });
       return saved;
     });
@@ -119,18 +140,21 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
   const report = data.latest?.report;
   const openEditor = () => { setEditing(true); setTab('schedule'); setDestination('editor'); };
   return <div ref={panel} className="exam-center page-enter">
-    <header className="exam-heading"><div><p className="eyebrow">线性代数六章 · 从条件理解到考前复测</p><h1>把复习，安排到每一步。</h1><p>从薄弱点出发，留下自己会做的证据。</p></div><div className="exam-heading-actions"><button className="text-button" onClick={reload} disabled={busy}><RefreshCw size={15} />刷新进度</button><button className="button secondary" onClick={openEditor} disabled={busy}><CalendarDays size={17} />{plan ? '调整复习计划' : '制定复习计划'}</button></div></header>
+    <header className="exam-heading"><div><p className="eyebrow">线性代数六章 · 从条件理解到考前复测</p><h1>把复习，安排到每一步。</h1><p>用智能冲刺安排考前时间，跟着掌握度地图补齐薄弱专题。</p></div><div className="exam-heading-actions"><button className="text-button" onClick={reload} disabled={busy}><RefreshCw size={15} />刷新进度</button><button className="button secondary" onClick={openEditor} disabled={busy}><CalendarDays size={17} />{plan ? '调整复习计划' : '制定复习计划'}</button></div></header>
     <section className="exam-summary" aria-label="复习计划概况">
       <div className="exam-countdown"><CalendarDays size={24} /><div>{days === null ? <strong>定下你的考试日期</strong> : <strong>{days < 0 ? '本轮考试日期已过' : days === 0 ? '今天考试' : `距考试 ${days} 天`}</strong>}<span>{plan ? `${plan.exam_date} · 北京时间` : '未来 30 天内，自选复习节奏'}</span></div></div>
       <div className="exam-summary-stat"><strong>{plan ? `${plan.daily_minutes} 分钟` : '20–60 分钟'}</strong><span>每天计划投入</span></div>
       <div className="exam-summary-stat"><strong>{plan ? `${completed} / ${plan.tasks.length}` : '先摸底，再安排'}</strong><span>{plan ? '已完成任务（含自报阅读）' : '按考纲选择章节与专题'}</span></div>
     </section>
-    <nav className="exam-tabs" aria-label="复习内容">{TABS.map(t => <button key={t.id} disabled={busy} aria-pressed={tab === t.id} onClick={() => setTab(t.id)}>{t.title}{t.id === 'check' && data.draft && <span className="exam-dot" aria-label="有未完成检测" />}</button>)}</nav>
+    <nav className="exam-tabs" aria-label="复习内容">{TABS.map(t => <button key={t.id} disabled={busy} aria-pressed={tab === t.id} onClick={() => {
+      if (t.id === 'map' || t.id === 'errors') openInsight({tab:t.id});
+      else setTab(t.id);
+    }}>{t.title}{t.id === 'check' && data.draft && <span className="exam-dot" aria-label="有未完成检测" />}</button>)}</nav>
     {error && <div className="exam-alert" role="alert"><span>{error}</span><button className="text-button" onClick={reload} disabled={busy}>刷新记录</button></div>}
     {notice && <p className="exam-notice" tabIndex={-1} role="status">{notice}</p>}
     {/* Keep unsaved fields across review tabs without showing a second form in the active panel. */}
     {(editing || !plan) && <div hidden={tab !== 'schedule'}>
-      <PlanEditor drafts={drafts} key={reloadKey} data={data} busy={busy} onSave={savePlan} onClose={() => setEditing(false)} />
+      <PlanEditor drafts={drafts} key={configKey(plan)} data={data} busy={busy} onSave={savePlan} onClose={() => setEditing(false)} />
     </div>}
     {tab === 'today' && <>
       {!plan ? <section className="exam-welcome"><div><h2>先知道哪里卡，再决定练什么。</h2><p>选好日期和每天能用的时间，计划会结合摸底结果与最近的推导记录安排专题。每项任务都能直接开始。</p><div className="exam-actions"><button className="button primary" onClick={openEditor}>制定我的复习计划 <ArrowRight size={17} /></button><button className="button secondary" onClick={() => setTab('check')} disabled={busy}>{data.draft ? '继续章节摸底' : '按考试范围摸底'}</button></div></div><ol className="exam-path"><li><span>01</span><div><strong>找到卡点</strong><p>错在哪一步，缺哪个条件。</p></div></li><li><span>02</span><div><strong>换题自己做</strong><p>把看懂转成独立作答。</p></div></li><li><span>03</span><div><strong>隔几天再检验</strong><p>三日复测检查能否保留。</p></div></li></ol></section> : <section className="exam-today">
@@ -148,7 +172,11 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
       {!!data.remediation?.items.length&&<section className="remediation-entry"><div><strong>还有 {data.remediation.items.length} 道检测题值得回看</strong><p>包括有把握却答错和答对但不确定的题，已按专题整理。</p></div><button className="button secondary" onClick={()=>setTab('repair')}>打开补弱清单 <ArrowRight size={16}/></button></section>}
       <Evidence data={data} onLearn={onLearn} />
     </>}
-    {plan?.prerequisite_gaps && plan.prerequisite_gaps.length > 0 && <details className="course-gap"><summary>所选范围有前置知识未纳入计划</summary><p>计划尊重你的考试范围；遇到这些卡点时，可以先回看下面的知识。</p>{plan.prerequisite_gaps.map(gap => <div key={gap.id}><strong>{data.cards[gap.id].title}</strong><span> 建议先理解：</span>{gap.needs.map(id => <button className="text-button" key={id} onClick={() => onLearn(id)}>{data.cards[id].title}</button>)}</div>)}</details>}
+    {(tab === 'map' || tab === 'errors') && <InsightDesk
+      key={JSON.stringify(insightLink)} data={data} initial={insightLink} busy={busy}
+      onLearn={onLearn} onAction={onAction} onOpen={openInsight}
+      onQuiz={id=>{setCheckScope([id]);setTab('check');setDestination('scope');}} />}
+    {(tab === 'today' || tab === 'schedule') && plan?.prerequisite_gaps && plan.prerequisite_gaps.length > 0 && <details className="course-gap"><summary>所选范围有前置知识未纳入计划</summary><p>计划尊重你的考试范围；遇到这些卡点时，可以先回看下面的知识。</p>{plan.prerequisite_gaps.map(gap => <div key={gap.id}><strong>{data.cards[gap.id].title}</strong><span> 建议先理解：</span>{gap.needs.map(id => <button className="text-button" key={id} onClick={() => onLearn(id)}>{data.cards[id].title}</button>)}</div>)}</details>}
     {tab === 'schedule' && plan && <section className="exam-schedule"><div className="exam-section-heading"><div><h2>每天都有具体的一步</h2><p>完成情况自动核验；“补条件”和“主动回忆”为本人确认。重排保留已安排题目，练习与独立题按同题核验。</p></div><button className="text-button" onClick={openEditor}><RefreshCw size={15} />从今天重排</button></div>
       {plan.adjustment && <Adjustment plan={plan} today={data.today} busy={busy} onRepair={act}/>}
       {Array.from(new Set(plan.tasks.map(t => t.date))).sort((a, b) => (a || '9999').localeCompare(b || '9999')).map(day => <section className="exam-day" key={day || 'deferred'}><div className="exam-day-label"><strong>{day ? day.slice(5).replace('-', ' / ') : '待安排'}</strong><span>{day === data.today ? '今天' : day && day < data.today ? '此前安排' : day ? '复习日' : '预算不足'}</span><small>约 {plan.tasks.filter(t => t.date === day).reduce((n, t) => n + t.minutes, 0)} 分钟</small></div><div className="exam-day-tasks">{plan.tasks.filter(t => t.date === day).map(task => <TaskRow key={task.id} task={task} card={data.cards[task.concept_id ?? '']} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}</div></section>)}
@@ -158,8 +186,8 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
       <div className="exam-section-heading"><div><h2 tabIndex={-1}>{data.draft ? `章节摸底 · ${data.draft.form} 卷 · ${data.draft.questions.length} 题` : '先选考试范围，再找复习起点'}</h2><p>每专题 2 题，预计每题 1 分钟。先独立作答，整套提交后显示解析。</p></div>{!data.draft && <button className="button primary" onClick={begin} disabled={busy || !checkScope.length}>{report ? '按所选范围再检测' : '开始章节摸底'}</button>}</div>
       <p className="exam-soft-note">各专题 A / B 两套题交替使用，重复练习可能记住答案。每次只检测所选范围，结果用于安排复习，不代表整门课掌握度或期末预测分。</p>
       {!data.draft && <div className="course-check-scope"><CourseScope chapters={data.chapters} topics={data.topics} value={checkScope} onChange={setCheckScope} label="这次摸底的范围" disabled={busy}/><p>所选 {checkScope.length} 个专题 · {checkScope.length * 2} 题 · 约 {checkScope.length * 2} 分钟。可以只测一章，也可以跨章组合。</p></div>}
-      {data.draft && <div className="exam-soft-note"><p>当前草稿：{data.draft.scope.map(id => data.cards[id].title).join('、')}。取消草稿后才能换范围。</p>{confirmCancel ? <div className="exam-actions"><span>取消后，此草稿中的选择将删除。</span><button className="button secondary" onClick={cancel} disabled={busy}>确认取消草稿</button><button className="text-button" onClick={() => setConfirmCancel(false)} disabled={busy}>继续保留</button></div> : <button className="text-button" onClick={() => setConfirmCancel(true)} disabled={busy}>取消本次未提交检测</button>}</div>}
-      {data.draft ? <ExamQuiz conflict={conflict && !!error} reload={reload} drafts={drafts} key={data.draft.id + ':' + reloadKey} attempt={data.draft} guest={guest} active={tab === 'check'} busy={busy} save={saveAnswers} /> : report ? <div className="exam-report">
+      {data.draft && <div className="exam-soft-note"><p>当前草稿：{data.draft.scope.map(id => data.cards[id].title).join('、')}。取消草稿后才能换范围。</p>{cancelTarget===draftKey ? <div className="exam-actions"><span>取消后，此草稿中的选择将删除。</span><button className="button secondary" onClick={cancel} disabled={busy}>确认取消草稿</button><button className="text-button" onClick={() => setCancelTarget(null)} disabled={busy}>继续保留</button></div> : <button className="text-button" onClick={() => setCancelTarget(draftKey)} disabled={busy}>取消本次未提交检测</button>}</div>}
+      {data.draft ? <ExamQuiz conflict={conflict && !!error} reload={reload} drafts={drafts} key={data.draft.id} attempt={data.draft} guest={guest} active={tab === 'check'} busy={busy} save={saveAnswers} /> : report ? <div className="exam-report">
         <div className="exam-report-score" tabIndex={-1} role="group" aria-label="本次检测结果"><FileCheck2 size={30} /><div><strong>{report.correct} / {report.total}</strong><p>最近一套答对题数 · {data.latest?.form} 卷</p></div><button className="button secondary" onClick={openEditor}>{plan ? '调整计划设置' : '根据结果制定计划'}</button></div>
         <div className="exam-report-topics">{[...report.concepts].sort((a,b) => b.priority-a.priority).map(topic => <article key={topic.id}><div><strong>{topic.title}</strong><span>{topic.correct}/{topic.total} 题正确</span></div><p>{topic.reason}</p>{!!topic.prerequisites?.length && <p className="course-report-prerequisites">先回看：{topic.prerequisites.map(id => <button key={id} className="text-button" onClick={() => onLearn(id)}>{data.cards[id].title}</button>)}</p>}<button className="text-button" onClick={() => { setCardId(topic.id); setCardChapter('all'); setTab('cards'); setDestination('cards'); }}>复习这一专题 <ArrowRight size={14} /></button></article>)}</div>
         {plan?.adjustment && <Adjustment plan={plan} today={data.today} onToday={()=>{setTab('today');setDestination('today');}}/>}
@@ -221,7 +249,7 @@ function PlanEditor({ data, busy, onSave, onClose, drafts }: { drafts: StudyDraf
   const defaults = {exam_date:data.plan?.exam_date || dayOffset(data.today,14), daily_minutes:data.plan?.daily_minutes || 45, scope:data.plan?.scope || Object.keys(data.cards)};
   const [restored] = useState(() => {
     const old = drafts.read<{base:string; values:PlanInput}>('plan');
-    return old?.base===config && Array.isArray(old.values?.scope) && old.values.scope.every(id=>data.cards[id]) ? old.values : null;
+    return resumePlan(config, data.cards, old);
   });
   const [fields,setFields] = useState(restored ?? defaults);
   const [status,setStatus] = useState(restored ? '已恢复本机草稿，确认后才会更新日程。' : '');
@@ -231,11 +259,12 @@ function PlanEditor({ data, busy, onSave, onClose, drafts }: { drafts: StudyDraf
     setFields(values);
     setStatus(drafts.write('plan',{base:config,values}) ? '已自动保存到本机，确认后才会更新日程。' : '本机暂时无法保存草稿，请确认后再离开。');
   }
-  const submit = (e: FormEvent) => { e.preventDefault(); if (scope.length) void onSave({ exam_date: examDate, daily_minutes: minutes, scope }); };
+  const submit = (e: FormEvent) => { e.preventDefault(); if (e.currentTarget.querySelector('.sprint-preview[data-open="true"]')) return; if (scope.length) void onSave({ exam_date: examDate, daily_minutes: minutes, scope }); };
   const available = Math.max(0, daysBetween(data.today, examDate) + 1) * minutes;
   const estimated = scopeMinutes(scope, data.topics);
   return <form className="exam-plan-editor" onSubmit={submit}><div className="exam-section-heading"><h2 tabIndex={-1}>{data.plan ? '调整你的复习安排' : '给复习留一段可完成的时间'}</h2>{data.plan && <button type="button" className="icon-button" aria-label="关闭计划设置" onClick={onClose}><X size={19} /></button>}</div>
     <fieldset disabled={busy}><div className="exam-plan-fields"><label>考试日期<input type="date" min={data.today} max={dayOffset(data.today, 30)} required value={examDate} onChange={e => edit({exam_date:e.target.value})} /></label><label>每天可用时间<select aria-label="每天可用时间" value={minutes} onChange={e => edit({daily_minutes:Number(e.target.value)})}>{[20,30,45,60].map(n => <option key={n} value={n}>{n} 分钟</option>)}</select></label></div>
+      <SprintPreview data={data} fields={fields} busy={busy} onApply={onSave}/>
       <CourseScope chapters={data.chapters} topics={data.topics} value={scope} onChange={scope=>edit({scope})} label="这轮重点复习哪些专题？"/>
       <p className="exam-soft-note">所选专题完整任务约 {estimated} 分钟，考前可用约 {Number.isFinite(available) ? available : 0} 分钟。含所选专题的检测（每专题 2 题），按章节安排；未包含未来才到期的复测。已完成任务会保留，实际剩余量以生成结果为准。</p>
       {status && <div className="study-save"><span role="status">{status}</span><button type="button" className="text-button" onClick={()=>{drafts.remove('plan');setFields(defaults);setStatus('');}}>丢弃草稿</button></div>}
@@ -272,7 +301,7 @@ function ExamQuiz({ attempt, active, guest, busy, save, drafts, conflict, reload
     ? (chosen.confidence ? '还需选择答案' : '请选择答案和把握程度') : '还需选择把握程度';
   return <div className="exam-quiz">
     <div className="exam-question-nav" aria-label="选择检测题目">{attempt.questions.map((q,i)=>{
-      const saved = completed(attempt.answers[q.id]);
+      const saved = savedSelection(answers[q.id],attempt.answers[q.id]);
       const review = revisit.includes(i);
       const state = review ? '待复查' : completed(answers[q.id]) ? '已填写' : answers[q.id] ? '未填完整' : '未答';
       return <button type="button" key={q.id} disabled={busy} aria-current={index === i ? 'step' : undefined}
@@ -289,7 +318,7 @@ function ExamQuiz({ attempt, active, guest, busy, save, drafts, conflict, reload
         : <small>{!ready ? cue : revisit.length ? '当前题可再核对' : '确认后可直接交卷'}</small>}
     </div>
     <div className={'study-save' + (failed || stale ? ' has-error' : '')}>
-      <span role="status">{stale ? '检测已在其他页面更新，已载入最新记录。' : failed && conflict ? '这份检测已在另一处更新。请先载入最新记录。' : failed
+      <span role="status">{stale ? '已载入最新记录。本页草稿与当前记录不一致，请核对选择。' : failed && conflict ? '这份检测已在另一处更新。请先载入最新记录。' : failed
         ? (backedUp ? '同步未完成，本页保留了草稿。' : '草稿未保存，请勿关闭页面。')
         : writing ? '正在同步…' : unsynced ? (backedUp ? '本页已暂存，正在等待同步…' : '正在等待同步…')
         : Object.keys(attempt.answers).length ? (guest ? '已自动保存到访客空间' : '已自动同步到账号') : '选择后会自动保存'}</span>

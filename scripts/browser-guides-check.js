@@ -2,6 +2,16 @@ async (page, base='http://127.0.0.1:8769') => {
   // Fresh browser context and isolated local database only.
   if (!['127.0.0.1','localhost'].includes(new URL(base).hostname)) throw Error('Local fixture required');
   const errors=[];
+  // The full tour makes over 170 requests. Pace bursts so a preceding local
+  // test does not exhaust the minute window during a revision or cleanup.
+  let next=0;
+  const pace=async route=>{
+    const at=Math.max(next,Date.now());
+    next=at+305;
+    await new Promise(resolve=>setTimeout(resolve,at-Date.now()));
+    await route.continue();
+  };
+  await page.route('**/api/**',pace);
   page.on('pageerror', error => errors.push(error.message));
   const assert=(ok,msg)=>{ if (!ok) throw Error(msg); };
   const btn=name=>page.getByRole('button',{name,exact:true});
@@ -234,5 +244,6 @@ async (page, base='http://127.0.0.1:8769') => {
       if (!r.ok) throw Error('Guest cleanup failed');
       localStorage.removeItem('stuck-coach-token');
     },owner.id);
+    await page.unroute('**/api/**',pace);
   }
 }

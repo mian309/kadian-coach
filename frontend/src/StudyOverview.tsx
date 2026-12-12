@@ -80,6 +80,10 @@ function Today({ records, variants, onAction, onExam, onPage }: Pick<Props, 'rec
         </button>;
       })}
     </div>
+    {data?.insights && <div className="home-insights">
+      <button onClick={()=>onExam({tab:'map'})}><Layers3 size={15}/>掌握度地图</button>
+      <button onClick={()=>onExam({tab:'errors'})}><Focus size={15}/>错因档案{data.insights.open>0 && <b>{data.insights.open}</b>}</button>
+    </div>}
     <button className="exam-door" onClick={()=>onExam({tab:'today'})}>进入期末复习 <ArrowRight size={16}/></button>
   </section>;
 }

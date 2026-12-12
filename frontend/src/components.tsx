@@ -53,19 +53,20 @@ export function Modal({
   );
 }
 type Point = { x: number; y: number };
-type Stroke = { points: Point[]; erase: boolean };
+export type Stroke = { points: Point[]; erase: boolean };
 export function Handwriting({
   onSave,
   busy,
+  strokes,
 }: {
+  strokes: {current: Stroke[]};
   onSave: (file: File) => void;
   busy: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const strokes = useRef<Stroke[]>([]);
   const drawing = useRef(false);
   const [erase, setErase] = useState(false);
-  const [count, setCount] = useState(0);
+  const [count, setCount] = useState(strokes.current.length);
   const paint = () => {
     const canvas = ref.current,
       ctx = canvas?.getContext("2d");
@@ -85,6 +86,13 @@ export function Handwriting({
     }
   };
   useEffect(paint, []);
+  useEffect(()=>{
+    const warn = (event: BeforeUnloadEvent) => {
+      if (strokes.current.length) event.preventDefault();
+    };
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[strokes]);
   const point = (event: PointerEvent<HTMLCanvasElement>): Point => {
     const r = event.currentTarget.getBoundingClientRect();
     return {
@@ -160,7 +168,7 @@ export function Handwriting({
           setCount(strokes.current.length);
         }}
       />
-      <p className="subtle">把每个步骤分行写，矩阵行列留出间距。</p>
+      <p className="subtle">每步分行写。笔迹暂存在本页，刷新前请先保存并识别。</p>
       <button
         className="button secondary full"
         disabled={!count || busy}

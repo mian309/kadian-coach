@@ -76,6 +76,11 @@ async(page,base='http://127.0.0.1:8769')=>{
   await page.getByRole('button',{name:'开始章节摸底',exact:true}).click();await page.locator('.exam-question').waitFor();
   for(let i=0;i<6;i++){
    await page.locator('.exam-options input').nth(i%4).check();await page.locator('.exam-confidence input').nth(i%3).check();
+   if(i===5){
+    await page.locator('.exam-quiz-progress').filter({hasText:'已同步 6 题'}).waitFor();
+    await page.getByRole('button',{name:'取消本次未提交检测',exact:true}).click();
+    await page.getByRole('button',{name:'确认取消草稿',exact:true}).waitFor();
+   }
    await page.getByRole('button',{name:i===5?'提交整套，查看解析':'保存并下一题',exact:true}).click();
    if(i===0){await page.getByText('第 2 / 6 题',{exact:false}).waitFor();await page.reload();await nav('期末复习');await page.getByRole('button',{name:/^章节摸底/}).click();}
    if(i<5)await page.getByText(`第 ${i+2} / 6 题`,{exact:false}).waitFor();
@@ -86,6 +91,9 @@ async(page,base='http://127.0.0.1:8769')=>{
   if(state.evidence.eigenvectors.independent!==1)throw new Error('New exercise missing evidence');
   await page.locator('.exam-report-score').scrollIntoViewIfNeeded();await page.screenshot({path:'output/playwright/v1.9-scoped-report-desktop.png',animations:'disabled'});
   await page.getByRole('button',{name:'按所选范围再检测',exact:true}).click();await page.locator('.exam-question').waitFor();
+  const retake=(await request('/exam')).draft;
+  if(retake.questions.length!==6 || retake.scope.join()!==state.latest.scope.join())throw new Error('Retake lost the resumed chapter');
+  if(await page.getByRole('button',{name:'确认取消草稿',exact:true}).count())throw new Error('Previous cancel confirmation carried into retake');
   await page.getByRole('button',{name:'取消本次未提交检测',exact:true}).click();await page.getByRole('button',{name:'继续保留',exact:true}).click();
   if(!(await request('/exam')).draft)throw new Error('Cancel confirmation did not preserve draft');
   await page.getByRole('button',{name:'取消本次未提交检测',exact:true}).click();await page.getByRole('button',{name:'确认取消草稿',exact:true}).click();await page.locator('.course-check-scope').waitFor();

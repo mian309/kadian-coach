@@ -1,0 +1,38 @@
+.is-connecting .sidebar, .is-connecting .mobile-rail, .is-connecting .topbar, .is-connecting .page-footer {
+  display: none;
+}
+.app-shell.is-connecting .main-shell { margin: 0; padding: 0; }
+.is-connecting .main-shell main {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  margin: auto;
+  min-height: 94vh;
+  min-height: 94svh;
+  padding: 28px 22px;
+  max-width: 466px;
+}
+.is-connecting .connection-state {
+  min-height: 0;
+  gap: 14px;
+  align-items: stretch;
+  text-align: left;
+}
+.connection-heading, .connection-label, .connection-retry {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.connection-heading { padding-bottom: 14px; margin-bottom: 10px; border-bottom: 1px solid #cee2dc; }
+.connection-heading .brand { margin: 0; padding: 0; }
+.connection-state .connection-label label { font-size: 14px; font-weight: 600; }
+.connection-state .connection-label .text-button, .connection-retry .text-button { color: #09695d; font-size: 14px; min-height: 44px; }
+.is-connecting .connection-state form { margin-top: 5px; max-width: none; gap: 10px; }
+.is-connecting .connection-state h1 { font-size: clamp(22px, 6vw, 27px); }
+.is-connecting .connection-state p { font-size: 14px; line-height: 1.75; color: #425e6b; }
+.is-connecting .connection-state input { width: 100%; font-size: 16px; padding: 14px; }
+.is-connecting .connection-state .primary { min-height: 48px; font-size: 15px; }
+.is-connecting .connection-state .spin { margin: auto; }
+.is-connecting .connection-state .spin + p { text-align: center; }
+.is-connecting .message { position: static; margin-bottom: 20px; overflow-wrap: anywhere; }

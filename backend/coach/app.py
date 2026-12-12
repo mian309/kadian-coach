@@ -347,6 +347,10 @@ def create_app(data_dir=None, testing=False):
     def exam_cancel(attempt_id: str, body: exam.CancelCommand, user=Depends(current_user), db=Depends(db_session)):
         return exam.cancel_attempt(db, user.id, attempt_id, body)
 
+    @app.post('/api/exam/sprint')
+    def exam_sprint(body: exam.PlanCommand, user=Depends(current_user), db=Depends(db_session)):
+        return exam.preview_sprint(db, user.id, body)
+
     @app.post('/api/exam/plan')
     def exam_plan(body: exam.PlanCommand, user=Depends(current_user), db=Depends(db_session)):
         return exam.save_plan(db, user.id, body)
@@ -438,7 +442,7 @@ def create_app(data_dir=None, testing=False):
             if not body.ocr_confirmed: raise HTTPException(409, '请先对照原稿确认识别结果。')
         diagnosis = assess(exercise, body.steps, testing)
         session = LearningSession(owner_id=user.id, exercise_id=body.exercise_id, upload_id=body.upload_id, steps=body.steps, diagnosis=diagnosis, input_mode=body.input_mode,
-                                  events=[{'kind': 'verified', 'at': stamp(now())}] if diagnosis['status'] == 'verified' else [])
+                                  events=[{'kind': 'verified', 'at': stamp(now(), timespec='microseconds')}] if diagnosis['status'] == 'verified' else [])
         db.add(session)
         db.commit()
         return session_json(session)
@@ -458,12 +462,14 @@ def create_app(data_dir=None, testing=False):
             raise HTTPException(409, '这份练习已在其他窗口更新，请从学习记录重新打开后再修改。')
         if len(row.revisions) >= 100: raise HTTPException(409, '本次练习已达到修订上限，请新建练习。')
         diagnosis = assess(get_exercise(row.exercise_id), body.steps, testing)
+        revised_at = now()
         changed = db.execute(update(LearningSession).where(
             LearningSession.id == row.id, LearningSession.owner_id == user.id,
             LearningSession.updated_at == row.updated_at
-        ).values(revisions=[*row.revisions, {'steps': row.steps, 'diagnosis': row.diagnosis, 'at': stamp(row.updated_at)}],
-                 steps=body.steps, diagnosis=diagnosis, updated_at=now(),
-                 events=[*row.events, {'kind': 'verified', 'at': stamp(now())}] if diagnosis['status'] == 'verified' else row.events
+        ).values(revisions=[*row.revisions, {'steps': row.steps, 'diagnosis': row.diagnosis, 'at': stamp(row.updated_at),
+                                             'revised_at': stamp(revised_at, timespec='microseconds')}],
+                 steps=body.steps, diagnosis=diagnosis, updated_at=revised_at,
+                 events=[*row.events, {'kind': 'verified', 'at': stamp(revised_at, timespec='microseconds')}] if diagnosis['status'] == 'verified' else row.events
         ).execution_options(synchronize_session=False))
         if changed.rowcount != 1:
             db.rollback()

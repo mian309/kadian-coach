@@ -18,8 +18,26 @@ export function configKey(plan: ExamPlan | null) {
   return plan ? JSON.stringify([plan.created_at, plan.exam_date, plan.daily_minutes, plan.scope]) : 'new';
 }
 
+type PlanBackup = {base:string; values:PlanInput};
+export function resumePlan(config:string, cards: Record<string,unknown>, backup?:PlanBackup) {
+  if (backup?.base!==config || !backup.values) return null;
+  const {scope, daily_minutes, exam_date} = backup.values;
+  // An empty scope or date is a legitimate intermediate state in the editor.
+  if (!Array.isArray(scope) || new Set(scope).size!==scope.length ||
+      !scope.every(id=>typeof id==='string' && Object.hasOwn(cards,id)) ||
+      ![20,30,45,60].includes(daily_minutes) || typeof exam_date!=='string') return null;
+  if (exam_date) {
+    const date = new Date(exam_date+'T00:00:00Z');
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0,10)!==exam_date) return null;
+  }
+  return backup.values;
+}
+
+const validChoice = (value:unknown) => typeof value==='number' && Number.isInteger(value) && value>=0 && value<4;
+const validConfidence = (value:unknown) => value==='sure' || value==='unsure' || value==='guess';
+
 export function completed(answer?: Partial<ExamAnswer>) {
-  return answer?.choice !== undefined && answer.confidence !== undefined;
+  return validChoice(answer?.choice) && validConfidence(answer?.confidence);
 }
 
 // Check only the student's own selections. No grading data is needed before submit.
@@ -54,18 +72,37 @@ export type DraftSummary = {key:string; updated:number} & (
   | {kind:'variant'; id:string}
 );
 
+export function savedSelection(local?: Partial<ExamAnswer>, remote?: Partial<ExamAnswer>) {
+  return completed(local) && local?.choice===remote?.choice && local?.confidence===remote?.confidence;
+}
+
 export function syncedAnswers(local: Selections, remote: Selections) {
-  return Object.keys(local).length === Object.keys(remote).length &&
-    Object.entries(local).every(([id,a]) => a.choice === remote[id]?.choice && a.confidence === remote[id]?.confidence);
+  return !!local && Object.keys(local).length === Object.keys(remote).length &&
+    Object.entries(local).every(([id,a]) => a && remote[id] && a.choice === remote[id].choice && a.confidence === remote[id].confidence);
+}
+
+// PUT replaces the entire paper. Radio buttons can change existing fields but
+// cannot clear them, so a local snapshot missing any synced field is unsafe.
+function validSnapshot(attempt: ExamAttempt, answers: Selections) {
+  if (!answers || typeof answers!=='object' || Array.isArray(answers)) return false;
+  for (const [id,answer] of Object.entries(answers)) {
+    if (!attempt.questions.some(q=>q.id===id) || !answer || typeof answer!=='object' || Array.isArray(answer)) return false;
+    const keys=Object.keys(answer);
+    if (!keys.length || !keys.every(k=>k==='choice' ? validChoice(answer.choice) :
+        k==='confidence' && validConfidence(answer.confidence))) return false;
+  }
+  return Object.entries(attempt.answers).every(([id, saved]) =>
+    (saved.choice===undefined || answers[id]?.choice!==undefined) &&
+    (saved.confidence===undefined || answers[id]?.confidence!==undefined));
 }
 
 export function resumeAnswers(attempt: ExamAttempt, backup?: QuizBackup) {
-  const match = backup && backup.version === attempt.version &&
-    Object.keys(backup.answers ?? {}).every(id => attempt.questions.some(q=>q.id===id));
+  const valid = backup && validSnapshot(attempt, backup.answers);
+  const match = backup && valid && backup.version === attempt.version;
   const answers = match ? backup.answers : attempt.answers;
   let index = match ? backup.index : attempt.questions.findIndex(q => !completed(answers[q.id]));
   if (!Number.isInteger(index) || index < 0 || index >= attempt.questions.length) index = 0;
-  return { answers, index, stale: !!backup && !match && !syncedAnswers(backup.answers ?? {}, attempt.answers) };
+  return { answers, index, stale: !!backup && !match && (!valid || !syncedAnswers(backup.answers, attempt.answers)) };
 }
 
 // No tokens, images, uploaded content, grades or answer keys in the local scratchpad.
@@ -125,8 +162,8 @@ export class StudyDrafts {
     } catch { return false; }
   }
   remove(name: string) {
-    if (!this.key) return;
-    try { this.storage(name).removeItem(this.key + name); } catch { /* storage unavailable */ }
+    if (!this.key) return false;
+    try { this.storage(name).removeItem(this.key + name); return true; } catch { return false; }
   }
   clean(logout = false) {
     if (!this.key) return;

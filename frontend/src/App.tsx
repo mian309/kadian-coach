@@ -47,12 +47,16 @@ import {
   ScanSearch,
   GraduationCap,
   CalendarDays,
+  GitBranch,
 } from "lucide-react";
 import {
   api,
   APIError,
   backend,
-  setBackend,
+  bundledApp,
+  cloudBackend,
+  prepareBackend,
+  startGuest,
   token,
   setToken,
   watchIdentityChanges,
@@ -72,7 +76,8 @@ import {
   type Citation,
   type OCRResult,
 } from "./api";
-import { MathBlock, Modal, Handwriting, CropImage } from "./components";
+import { DraftEdit } from "./draftEdit";
+import { MathBlock, Modal, Handwriting, CropImage, type Stroke } from "./components";
 
 import { DraftShelf } from "./DraftShelf";
 import { StudyOverview } from "./StudyOverview";
@@ -87,6 +92,7 @@ import { inputCue } from "./guideSteps";
 import { StudyDrafts, workKey } from "./studyDrafts";
 import { useWorkDraft } from "./useWorkDraft";
 import "./study-saving.css";
+import "./connection.css";
 const ProblemGuide = lazy(() => import("./ProblemGuide"));
 const loadLibrary = () => import("./LearningLibrary");
 const ExerciseLibrary = lazy(() => loadLibrary().then(m => ({default:m.ExerciseLibrary})));
@@ -144,6 +150,8 @@ export default function App() {
   const [lessonVisit, setLessonVisit] = useState(0);
   const [mathFailed, setMathFailed] = useState(false);
   const variantDrafts = useRef(new Map<string,string>());
+  const variantEdit = useRef<DraftEdit<string> | null>(null);
+  const ink = useRef<Stroke[]>([]);
   const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
   const [examReturn, setExamReturn] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -152,12 +160,15 @@ export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [visualFocus, setVisualFocus] = useState<VisualFocus | null>(null);
+  const returnToExam = useRef<ExamLink | undefined>(undefined);
   const [examLink, setExamLink] = useState<ExamLink>({tab:"today"});
   const [records, setRecords] = useState<Session[]>([]);
   const [variants, setVariants] = useState<Variant[]>([]);
   const [documents, setDocuments] = useState<Document[]>([]);
   const [stats, setStats] = useState<Progress | null>(null);
   const [ready, setReady] = useState(false);
+  const needsServer = bundledApp && !backend();
+  const [startupFailure, setStartupFailure] = useState<"unavailable" | "expired" | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState("");
@@ -213,7 +224,7 @@ export default function App() {
   const photoInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const exercise = exercises.find((e) => e.id === selected);
-  const scratch = useWorkDraft(drafts, selected, session, steps, dirty, inputMode === "text" && !uploadId);
+  const scratch = useWorkDraft(drafts, selected, session, steps, dirty, inputMode !== "sample" && !uploadId);
   const [variantSaved, setVariantSaved] = useState("");
   // Preserve verdicts on an unchanged prefix only. Later lines can depend on a changed row.
   const changedAt = session && dirty ? steps.findIndex((step, i) => session.steps[i] !== step) : -1;
@@ -267,18 +278,11 @@ export default function App() {
     window.location.reload();
   }), [drafts]);
   useEffect(() => {
-    if (init.current) return;
+    if (init.current || needsServer) return;
     init.current = true;
     void (async () => {
       try {
-        if (!token()) {
-          const identity = await api<{ token: string; user: User }>(
-            "/auth/guest",
-            "POST",
-            { name: "同学" },
-          );
-          setToken(identity.token);
-        }
+        if (!token()) await startGuest();
         const [me, status, problems] = await Promise.all([
           api<User>("/me"),
           api<Health>("/health"),
@@ -290,14 +294,16 @@ export default function App() {
         setExercises(problems);
         setReady(true);
       } catch (e) {
+        const expired = !!token() && e instanceof APIError && e.status === 401;
+        setStartupFailure(expired ? "expired" : "unavailable");
         setError(e instanceof Error ? e.message : "加载失败");
-        if (e instanceof APIError && e.status === 401) {
+        if (expired) {
           setAuthMode("login");
           setSettings(true);
         }
       }
     })();
-  }, [refresh]);
+  }, [refresh, needsServer]);
   useEffect(
     () => () => {
       if (image) URL.revokeObjectURL(image);
@@ -343,7 +349,10 @@ export default function App() {
   };
   const navigate = (next: Page, link: ExamLink = {tab:"today"}) => {
     if (next !== "workspace") pendingGuide.current = null;
-    if (next === "exam") setExamLink(link);
+    if (next === "exam") {
+      setExamLink(link);
+      returnToExam.current = undefined;
+    }
     if ((next === "library" || next === "learn") && !course.data) void loadLibrary().catch(() => {});
     if (next === "learn" && page === "learn") setLessonReturn(null);
     navigationVersion.current += 1;
@@ -362,6 +371,7 @@ export default function App() {
     workVersion.current += 1;
     setGuideVisit(n => n + 1);
     setSelected(id);
+    ink.current = [];
     setSession(null);
     const saved = restore ? scratch.restore(id) : undefined;
     if (!restore) scratch.clear();
@@ -379,8 +389,10 @@ export default function App() {
     setAnswerResult(null);
   };
   const protectDraft = (action: () => void | Promise<void>, localSwitch = false) => {
-    if (!dirty && (!uploadId || session) && (!scratch.started || scratch.status.indexOf("不可用") < 0)) { void action(); return; }
-    setConfirm({ localSwitch, title: "切换练习？", text: scratch.started && scratch.status && !scratch.status.includes("不可用") ? "未核验的推导已保存在本机。回到这道题可以继续。" : "切换后未核验的内容可能丢失。取消后可从卡点诊断继续。",
+    if (!dirty && !ink.current.length && (!uploadId || session) && !scratch.unsafe) { void action(); return; }
+    setConfirm({ localSwitch, title: "切换练习？", text: ink.current.length
+      ? "切换练习将清空未上传的手写笔迹。需要保留时请先取消，回到手写面板保存。"
+      : scratch.started && scratch.status && !scratch.unsafe ? "未核验的推导已保存在本机。回到这道题可以继续。" : "切换后未核验的内容可能丢失。取消后可从卡点诊断继续。",
       action: async () => { await action(); } });
   };
   const start = (id = "det-01", planned = false) => protectDraft(() => {
@@ -392,12 +404,21 @@ export default function App() {
     setSteps((old) => old.map((s, i) => (i === index ? text : s)));
     setDirty(true);
   };
-  const diagnose = () =>
+  const diagnose = (textOnlyConfirmed = false): Promise<void> =>
     run("diagnose", async () => {
       const version = workVersion.current;
       const nonempty = steps.map((s) => s.trim()).filter(Boolean);
       if (!nonempty.length)
         throw new Error("先写下你的推导，每一行填写一个步骤。");
+      if (!uploadId && ink.current.length && !textOnlyConfirmed) {
+        setConfirm({
+          title: "仅核验文字步骤？",
+          text: "本题还有未识别的手写笔迹。确认后仅提交文字，核验成功后会清除笔迹。取消后可回到手写区保存并识别。",
+          localSwitch: true,
+          action: () => diagnose(true),
+        });
+        return;
+      }
       if (uploadId && !confirmed)
         throw new Error("请先对照原稿，勾选确认识别结果。");
       const result = await api<Session>(
@@ -408,13 +429,17 @@ export default function App() {
           : {
               exercise_id: selected,
               steps: nonempty,
-              input_mode: inputMode,
+              input_mode: uploadId || inputMode === "sample" ? inputMode : "text",
               upload_id: uploadId,
               ocr_confirmed: confirmed,
             },
       );
       if (version !== workVersion.current) return;
       scratch.clear();
+      if (!session && !uploadId && inputMode !== "sample") {
+        ink.current = [];
+        setInputMode("text");
+      }
       setSession(result);
       setSteps(result.steps);
       setDirty(false);
@@ -442,10 +467,12 @@ export default function App() {
   const openVariant = (value: Variant) => {
     workVersion.current += 1;
     setActiveVariant(value);
-    const raw = drafts.read<unknown>("independent:" + value.id);
+    variantEdit.current = new DraftEdit<string>(drafts, "independent:" + value.id);
+    const raw = variantEdit.current.open();
     const saved = typeof raw === "string" ? raw : undefined;
-    setAnswer(value.completed ? "" : variantDrafts.current.get(value.id) ?? saved ?? "");
-    setVariantSaved(!value.completed && saved ? "已恢复本机草稿" : "");
+    const fallback = variantDrafts.current.get(value.id);
+    setAnswer(value.completed ? "" : saved ?? fallback ?? "");
+    setVariantSaved(value.completed ? "" : saved ? "已恢复本机草稿" : fallback ? "草稿未保存，请勿离开" : "");
     setAnswerResult(null);
     navigate("practice");
   };
@@ -498,7 +525,7 @@ export default function App() {
       }>(`/variants/${activeVariant.id}/answer`, "POST", { answer });
       if (version !== workVersion.current) return;
       variantDrafts.current.delete(activeVariant.id);
-      drafts.remove("independent:" + activeVariant.id);
+      if (variantEdit.current?.matches(drafts, "independent:" + activeVariant.id)) variantEdit.current.save(undefined);
       setVariantSaved("");
       setAnswerResult(result);
       setActiveVariant({ ...activeVariant, ...result });
@@ -582,6 +609,9 @@ export default function App() {
       if (version !== workVersion.current) return;
       setSession(null);
       scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
+      // Never pair a new original with stale steps if recognition fails or returns no lines.
+      setSteps(["", ""]);
+      ink.current = [];
       setUploadId(uploaded.id);
       setImage(URL.createObjectURL(file));
       setCrop(null);
@@ -610,10 +640,7 @@ export default function App() {
         name: String(form.get("name") || "同学"),
       };
       if (authMode === "register") {
-        if (!token()) {
-          const guest = await api<{ token: string }>("/auth/guest", "POST", {});
-          setToken(guest.token);
-        }
+        if (!token()) await startGuest();
         setUser(await api<User>("/auth/register", "POST", body));
         setNotice("账号已建立，当前访客记录已保留。");
         setSettings(false);
@@ -632,13 +659,32 @@ export default function App() {
   };
   const saveServer = (event: FormEvent) => {
     event.preventDefault();
-    try {
-      if (setBackend(server)) drafts.clean(true);
-      window.location.reload();
-    } catch (e) {
-      setError((e as Error).message);
-    }
+    void run("server", async () => {
+      const candidate = await prepareBackend(server);
+      if (!candidate) {
+        if (!ready) window.location.reload();
+        else setNotice("已在使用这个服务。");
+        return;
+      }
+      const apply = async () => {
+        candidate.apply();
+        drafts.clean(true);
+        window.location.reload();
+      };
+      if (token()) {
+        setConfirm({
+          title: "切换学习服务？",
+          text: "将连接到 " + candidate.address + "。切换后需重新登录，并清除本机草稿。访客请先注册以保留当前学习记录。",
+          action: apply,
+        });
+      } else await apply();
+    });
   };
+  const fillCloud = bundledApp && (
+    <button type="button" className="text-button" disabled={!!busy} onClick={() => setServer(cloudBackend)}>
+      填入云端地址
+    </button>
+  );
   const exportData = () =>
     run("export", async () => {
       saveJSON(await api("/export"), "卡点教练-学习记录.json");
@@ -680,7 +726,7 @@ export default function App() {
   );
 
   return (
-    <div className="app-shell">
+    <div className={ready ? "app-shell" : "app-shell is-connecting"}>
       <a inert={sidebar} className="skip-content" href="#learning-content">跳到学习内容</a>
       {sidebar && (
         <button
@@ -794,33 +840,48 @@ export default function App() {
           )}
           {!ready ? (
             <div className="connection-state">
-              <Brand />
-              {error ? (
+              <div className="connection-heading">
+                <Brand />
+                <svg width="85" height="62" viewBox="0 0 85 62" aria-hidden="true">
+                  <path stroke="#c2dcd6" fill="none" d="M0 49h85M15 62V0M0 16h85M0 33h85M32 62V0M49 62V0M66 62V0"/>
+                  <path stroke="#168373" fill="#d4f0e6" fillOpacity=".7" strokeWidth="1.5" d="M15 49l43 -7 14 -33 -43 7z"/>
+                  <path stroke="#0a665b" fill="none" strokeWidth="2.4" d="M15 49l43 -7m-7 -3 7 3 -5 5M15 49l14 -33m-6 4 6 -4 1 7"/>
+                  <circle cx="15" cy="49" r="3" fill="#0a665b"/>
+                </svg>
+              </div>
+              {startupFailure || needsServer ? (
                 <>
                   <h1>连接你的学习空间</h1>
                   <p>
-                    先在电脑运行项目启动脚本。手机使用时，填写电脑的局域网地址。
+                    {bundledApp
+                      ? "填入云端地址后点「连接服务」，无需启动电脑。也可以在同一 Wi-Fi 下填写电脑启动脚本显示的地址。"
+                      : "使用当前网站时请留空。如需连接自己的电脑，请先启动项目并填写服务地址。"}
                   </p>
                   <form onSubmit={saveServer}>
-                    <label htmlFor="initial-server">服务地址</label>
+                    <div className="connection-label">
+                      <label htmlFor="initial-server">服务地址</label>
+                      {fillCloud}
+                    </div>
                     <input
                       id="initial-server"
-                      placeholder="http://192.168.1.10:8765"
+                      placeholder={bundledApp ? "http://192.168.1.10:8765" : "留空使用当前网站"}
+                      disabled={!!busy}
                       value={server}
                       onChange={(e) => setServer(e.target.value)}
                     />
-                    <button className="button primary" type="submit">
-                      连接服务 <ArrowRight size={16} />
+                    <button className="button primary" type="submit" disabled={!!busy}>
+                      {busy==="server" ? "正在检查连接…" : "连接服务"}
                     </button>
                   </form>
+                  {!needsServer && <div className="connection-retry">
                   <button
-                    className="text-button"
+                    className="text-button" disabled={!!busy}
                     onClick={() => window.location.reload()}
                   >
                     重新连接
                   </button>
                   <button
-                    className="text-button"
+                    className="text-button" disabled={!!busy}
                     onClick={() => {
                       setAuthMode("login");
                       setSettings(true);
@@ -828,6 +889,7 @@ export default function App() {
                   >
                     登录已有账号
                   </button>
+                  </div>}
                 </>
               ) : (
                 <>
@@ -838,12 +900,20 @@ export default function App() {
             </div>
           ) : (
             <>
-              {examReturn && (page === "workspace" || page === "practice") && <div className="exam-return-bar"><span><CalendarDays size={16} />正在执行复习任务</span><button className="text-button" onClick={() => { setExamReturn(false); navigate("exam"); }}>返回复习安排 <ArrowRight size={15} /></button></div>}
+              {examReturn && (page === "workspace" || page === "practice") && <div className="exam-return-bar"><span><CalendarDays size={16} />正在执行复习任务</span><button className="text-button" onClick={() => { setExamReturn(false); navigate("exam", returnToExam.current); }}>返回复习安排 <ArrowRight size={15} /></button></div>}
               {needsKnowledge && !course.data && <div className="module-status" role="status">
                 {course.error ? <>讲义暂时无法加载。<button className="text-button" onClick={course.reload}>重试加载讲义</button></> : "正在读取课程…"}
               </div>}
               <LazyContent key={page}>
-              {page === "exam" && <ExamCenter key={user?.id} drafts={drafts} guest={!!user?.guest} initial={examLink} onAction={examAction} onLearn={openLesson} />}
+              {page === "exam" && <ExamCenter key={user?.id} drafts={drafts} guest={!!user?.guest} initial={examLink}
+                onAction={(action, origin) => {
+                  returnToExam.current = origin;
+                  if (origin?.fromWork === action && ((action.kind === 'session' && session?.id === action.id)
+                    || (action.kind === 'exercise' && !session && selected === action.id))) {
+                    setExamReturn(false); navigate('workspace');
+                  } else examAction(action);
+                }}
+                onLearn={(id, origin) => { returnToExam.current = origin; openLesson(id); }} />}
               {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
               {page === "library" && course.data && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
               {page === "learn" && course.data && <KnowledgeStudio key={learnConcept+lessonVisit}
@@ -852,7 +922,7 @@ export default function App() {
                   const selected = questions.find(q=>q.concept_id===id && !q.result?.is_correct) ?? questions.find(q=>q.concept_id===id);
                   if (selected) setVisualFocus({id:selected.id,filter:selected.chapter_id});
                 }}
-                onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={!lessonReturn ? undefined : lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
+                onReturn={lessonReturn ? () => navigate(lessonReturn, lessonReturn==='exam' ? returnToExam.current : undefined) : undefined} returnLabel={!lessonReturn ? undefined : lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
               </LazyContent>
               {page === "overview" && stats && <DraftShelf drafts={drafts} exercises={exercises}
                 records={records} variants={variants} onWork={item=>{
@@ -889,7 +959,7 @@ export default function App() {
                       className="button secondary"
                       disabled={!!busy}
                       onClick={() => {
-                        if (session || steps.some(Boolean) || scratch.started)
+                        if (session || uploadId || ink.current.length || steps.some(Boolean) || scratch.started)
                           setConfirm({
                             title: "开始新的练习",
                             text: "已诊断的步骤会保留在学习记录里。尚未提交的草稿会被清空。",
@@ -918,6 +988,13 @@ export default function App() {
                     <MathBlock value={exercise.latex} />
                     <span className="difficulty">{exercise.difficulty}</span>
                   </section>
+                  {scratch.conflict && <div className="study-save has-error" role="alert">
+                    <span>其他页面已更改或清空草稿。核验只提交本页内容，刷新可读取本机最新草稿。</span>
+                    <button type="button" className="text-button" disabled={!!busy} onClick={() => setConfirm({
+                      title:"用本页内容更新本机草稿？", text:"将覆盖其他页面刚才保存的内容。取消会保留本页输入，暂不写入本机。",
+                      localSwitch:true, action:async()=>scratch.replace(),
+                    })}>保留本页草稿</button>
+                  </div>}
                   <LazyContent>
                     <ProblemGuide draftStatus={scratch.started ? scratch.status : ''} form={scratch.form} setForm={scratch.setForm} ref={guideReady} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
                       exercise={exercise} steps={steps} diagnosis={session?.diagnosis ?? null}
@@ -950,7 +1027,11 @@ export default function App() {
                             }
                             disabled={!!busy || !!session}
                             onClick={() => {
-                              if (inputMode !== "sample") setInputMode(tab.id as typeof inputMode);
+                              if (uploadId && tab.id !== inputMode) {
+                                setConfirm({title:"切换原稿？", localSwitch:true,
+                                  text:"当前图片和识别步骤将从编辑区移除。之前保存在本机的文字草稿会恢复。",
+                                  action:async()=>{ resetWork(); setInputMode(tab.id as typeof inputMode); }});
+                              } else if (inputMode !== "sample") setInputMode(tab.id as typeof inputMode);
                               else if (tab.id !== "text") {
                                 setConfirm({ title:"退出教学示例？", localSwitch:true,
                                   text:"切换输入方式将清空教学错例和对它的修改。取消可继续检查示例。",
@@ -1022,7 +1103,7 @@ export default function App() {
                         </div>
                       ) : inputMode === "handwriting" ? (
                         <Handwriting
-                          busy={!!busy}
+                          strokes={ink} busy={!!busy}
                           onSave={(file) =>
                             void uploadPhoto(file, "handwriting")
                           }
@@ -1068,9 +1149,9 @@ export default function App() {
                                 setInputMode("sample");
                                 setDirty(true);
                               };
-                              if (steps.some(s => s.trim())) {
+                              if (steps.some(s => s.trim()) || scratch.started) {
                                 setConfirm({title:"用错例替换当前推导？", localSwitch:true,
-                                  text:"教学示例包含故意写错的步骤。继续会替换当前草稿，取消可保留你的推导。", action:showSample});
+                                  text:"示例会替换编辑区的推导和填格。已保存的文字草稿仍可从首页恢复。", action:showSample});
                               } else void showSample();
                             }}
                           >
@@ -1319,7 +1400,14 @@ export default function App() {
                                 : "不用推翻所有步骤，先核对眼前的这一处。"}
                         </p>
                       </div>
-                      <button className="text-button" onClick={() => openLesson(exercise.concept_id)}><BookOpen size={16} />回到概念讲解</button>
+                      <div className="work-reference">
+                        <button className="text-button" onClick={() => openLesson(exercise.concept_id)}><BookOpen size={16} />回到概念讲解</button>
+                      {session && session.input_mode !== 'sample' && session.diagnosis.status !== 'verified' && (
+                        <button className="text-button" disabled={!!busy} onClick={() => navigate("exam", {
+                          tab:"map", id:exercise.concept_id, fromWork:{kind:'session',id:session.id,focusIssue:true}
+                        })}><GitBranch size={16}/>追溯前置知识</button>
+                      )}
+                      </div>
                       {session?.diagnosis.status === "verified" && !dirty ? (
                         <div className="completion-card">
                           <CheckCheck size={30} />
@@ -1492,10 +1580,12 @@ export default function App() {
                             maxLength={800}
                             onChange={(e) => {
                               const value = e.target.value;
-                              setAnswer(value); variantDrafts.current.set(activeVariant.id,value);
-                              const name = "independent:" + activeVariant.id;
-                              if (!value) { drafts.remove(name); setVariantSaved(""); }
-                              else setVariantSaved(drafts.write(name,value) ? "已自动保存到本机" : "草稿未保存，请勿离开");
+                              setAnswer(value);
+                              const result = variantEdit.current?.save(value || undefined);
+                              if (result === "unavailable") variantDrafts.current.set(activeVariant.id,value);
+                              else variantDrafts.current.delete(activeVariant.id);
+                              setVariantSaved(result === "conflict" ? "其他页面已更改答案，本页暂未保存"
+                                : result !== "saved" ? "草稿未保存，请勿离开" : value ? "已自动保存到本机" : "");
                             }}
                             placeholder="填写数值、分数或 [[第一行],[第二行]]"
                             disabled={activeVariant.completed || !!busy}
@@ -2005,7 +2095,7 @@ export default function App() {
         <Modal title="账号与设置" close={() => setSettings(false)}>
           <div className="settings-section">
             <h3>学习账号</h3>
-            {user && !user.guest ? (
+            {needsServer ? <p className="subtle">请先连接下方的学习服务，再登录或注册。</p> : user && !user.guest ? (
               <div className="registered-user">
                 <span className="avatar">{user.name.charAt(0)}</span>
                 <div>
@@ -2031,12 +2121,17 @@ export default function App() {
             ) : (
               <>
                 <div className="segmented">
-                  <button
+                  {startupFailure === "expired" ? (
+                    <button disabled={!!busy} onClick={() => void run("guest", async () => {
+                      await startGuest();
+                      window.location.reload();
+                    })}>以新访客继续</button>
+                  ) : <button
                     className={authMode === "register" ? "active" : ""}
                     onClick={() => setAuthMode("register")}
                   >
                     注册并保留记录
-                  </button>
+                  </button>}
                   <button
                     className={authMode === "login" ? "active" : ""}
                     onClick={() => setAuthMode("login")}
@@ -2045,7 +2140,9 @@ export default function App() {
                   </button>
                 </div>
                 <p className="subtle">
-                  访客记录保存在当前浏览器身份下。注册后可在其他设备登录查看。
+                  {startupFailure === "expired"
+                    ? "登录已过期。请登录原账号恢复记录，也可以选择新访客，从空白空间开始。原账号数据仍按保留期保存。"
+                    : "访客记录保存在当前浏览器身份下。注册后可在其他设备登录查看。"}
                 </p>
                 <form className="auth-form" onSubmit={auth}>
                   {authMode === "register" && (
@@ -2099,21 +2196,23 @@ export default function App() {
             )}
           </div>
           <div className="settings-section">
-            <h3>本地服务</h3>
+            <h3>学习服务</h3>
             <p className="subtle">
-              当前网页默认使用同源服务。Android App 填电脑局域网地址，例如
-              http://192.168.1.10:8765。改变服务后需要重新登录。
+              {bundledApp ? "可使用云端，也可以填写电脑启动脚本显示的局域网地址。" : "留空使用当前网站。"}
+              切换服务后需要重新登录。
             </p>
             <form onSubmit={saveServer}>
               <label htmlFor="server-url">后端服务地址</label>
+              {fillCloud}
               <div className="inline-form">
                 <input
                   id="server-url"
+                  disabled={!!busy}
                   value={server}
                   onChange={(e) => setServer(e.target.value)}
-                  placeholder="留空使用当前网站"
+                  placeholder={bundledApp ? "http://192.168.1.10:8765" : "留空使用当前网站"}
                 />
-                <button className="button secondary" type="submit">
+                <button className="button secondary" type="submit" disabled={!!busy}>
                   保存
                 </button>
               </div>

@@ -42,6 +42,7 @@ export type ExamPlan = {
   version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number; prerequisite_gaps?: {id: string; needs: string[]}[] };
 export type DueReview = { id: string; concept_id: string; title: string; minutes: number; due_at: string; action: ExamAction };
 export type ExamDashboard = {
+  insights?: import('./learningInsights').LearningInsights;
   remediation?: RemediationData;
   chapters: CourseChapter[]; topics: Record<string, CourseTopic>;
   today: string; cards: Record<string, ReviewCard>; plan: ExamPlan | null; draft: ExamAttempt | null; latest: ExamAttempt | null;

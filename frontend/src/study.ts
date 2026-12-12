@@ -27,7 +27,7 @@ export function recommended(questions: VisualQuestion[]) {
     questions.find(q => !q.result);
 }
 
-export type ExamLink = { tab: 'today' | 'check' | 'schedule' | 'cards' | 'repair'; id?: string; scope?: string[] };
+export type ExamLink = { tab: 'today' | 'check' | 'schedule' | 'cards' | 'repair' | 'map' | 'errors'; id?: string; scope?: string[]; trail?: string[]; archive?: string; fromWork?: ExamAction };
 export type TodayRow = {
   kind: 'due' | 'draft' | 'task' | 'resume' | 'variant' | 'check' | 'schedule' | 'library' | 'repair';
   title: string; detail: string; action?: ExamAction;

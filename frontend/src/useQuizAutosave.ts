@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useRef, useState} from 'react';
 import type { ExamAnswer, ExamAttempt } from './exam';
-import {completed, resumeAnswers, syncedAnswers, type QuizBackup, type Selections, type StudyDrafts} from './studyDrafts';
+import {completed, resumeAnswers, savedSelection, syncedAnswers, type QuizBackup, type Selections, type StudyDrafts} from './studyDrafts';
 
 export type SaveAnswers = (attempt: ExamAttempt, answers: Selections, submit: boolean) => Promise<ExamAttempt | undefined>;
 
@@ -22,16 +22,18 @@ export function useQuizAutosave(attempt: ExamAttempt, drafts: StudyDrafts, save:
   useLayoutEffect(() => {
     if (attempt.version === version.current) return;
     version.current = attempt.version;
+    // The same answers can have been accepted by a different tab or by a
+    // request whose response was lost. A refresh must clear any network error.
+    setFailed(false);
     if (unsynced) {
       setAnswers(attempt.answers);
       setStale(true);
-      setFailed(false);
     }
     drafts.remove(key);
   }, [attempt, drafts, key, unsynced]);
   const chosen = answers[attempt.questions[index].id] ?? {};
   const count = Object.values(answers).filter(completed).length;
-  const synced = Object.values(attempt.answers).filter(completed).length;
+  const synced = attempt.questions.filter(q=>savedSelection(answers[q.id],attempt.answers[q.id])).length;
 
   function change(value: Partial<ExamAnswer>) {
     const id = attempt.questions[index].id;

@@ -21,7 +21,7 @@ for directory in [build/'gen', build/'classes', build/'dex', output]:
 # Keep the previous deliverable until signing succeeds.
 if not build.resolve().is_relative_to(ROOT.resolve()):
     raise RuntimeError('Unexpected Android build directory')
-for name in ('unsigned.apk', 'aligned.apk'):
+for name in ('unsigned.apk', 'aligned.apk', 'signed.apk', 'signed.apk.idsig'):
     (build/name).unlink(missing_ok=True)
 assets = src/'assets/web'
 # This directory contains generated web build artifacts only. Verify its boundary first.
@@ -51,9 +51,17 @@ run([tools/'zipalign.exe', '-p', '-f', '4', build/'unsigned.apk', build/'aligned
 keystore = ROOT/'android/debug.keystore'
 if not keystore.exists():
     run([jdk/'bin/keytool.exe', '-genkeypair', '-keystore', keystore, '-storepass', 'android', '-alias', 'androiddebugkey', '-keypass', 'android', '-keyalg', 'RSA', '-keysize', '2048', '-validity', '10000', '-dname', 'CN=KadianCoach Development,O=Student Project,C=CN'])
-apk_path = output/'卡点教练-debug.apk'
+# Keep the candidate under an ASCII relative path until all checks pass.
+apk_path = build/'signed.apk'
 run([jdk/'bin/java.exe', '-jar', tools/'lib/apksigner.jar', 'sign', '--ks', keystore, '--ks-key-alias', 'androiddebugkey', '--ks-pass', 'pass:android', '--key-pass', 'pass:android', '--out', apk_path, build/'aligned.apk'])
 run([jdk/'bin/java.exe', '-jar', tools/'lib/apksigner.jar', 'verify', '--verbose', apk_path])
+metadata = subprocess.check_output([tools/'aapt.exe', 'dump', 'badging', apk_path.relative_to(ROOT)], cwd=ROOT).decode('utf-8')
+web_version = json.loads((ROOT/'frontend/package.json').read_text(encoding='utf-8'))['version']
+if "application-label:'卡点教练'" not in metadata.splitlines():
+    raise RuntimeError('APK launcher label is missing or corrupted')
+if f"versionName='{web_version}'" not in metadata.splitlines()[0]:
+    raise RuntimeError('APK and frontend version do not match')
+print(f'Verified launcher label and version {web_version}', flush=True)
 with zipfile.ZipFile(apk_path) as apk:
     expected = {'assets/web/'+p.relative_to(assets).as_posix() for p in assets.rglob('*') if p.is_file()}
     actual = {name for name in apk.namelist() if name.startswith('assets/web/') and not name.endswith('/')}
@@ -62,4 +70,11 @@ with zipfile.ZipFile(apk_path) as apk:
     for name in expected:
         if apk.read(name) != (assets/name.removeprefix('assets/web/')).read_bytes():
             raise RuntimeError('APK web asset does not match the current build')
-print(f'APK built: {apk_path} ({apk_path.stat().st_size} bytes)', flush=True)
+deliverable = apk_path.replace(output/'卡点教练-debug.apk')
+sidecar = apk_path.with_suffix('.apk.idsig')
+published_sidecar = deliverable.with_suffix('.apk.idsig')
+if sidecar.exists():
+    sidecar.replace(published_sidecar)
+else:
+    published_sidecar.unlink(missing_ok=True)
+print(f'APK built: {deliverable} ({deliverable.stat().st_size} bytes)', flush=True)

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {completed, configKey, quizReview, resumeAnswers, StudyDrafts, syncedAnswers, workKey} from '../src/studyDrafts.ts';
+import {completed, configKey, quizReview, resumeAnswers, resumePlan, savedSelection, StudyDrafts, syncedAnswers, workKey} from '../src/studyDrafts.ts';
 import {todayRows} from '../src/study.ts';
 
 const attempt = {version:2, answers:{a:{choice:0}}, questions:[{id:'a'},{id:'b'}]};
@@ -31,11 +31,52 @@ test('reload restores pending choices for the same version, never overwrites a n
   assert.equal(syncedAnswers({a:answer},{a:{choice:1,confidence:'guess'}}),false);
 });
 
+test('changing a saved choice or confidence immediately clears its synced indicator',()=>{
+  assert.equal(savedSelection(answer,answer),true);
+  assert.equal(savedSelection({...answer,choice:2},answer),false);
+  assert.equal(savedSelection({...answer,confidence:'sure'},answer),false);
+  assert.equal(savedSelection(answer),false);
+  assert.equal(savedSelection({choice:0},{choice:0}),false);
+});
+
+test('damaged backups cannot crash the quiz or erase any synced fields',()=>{
+  const snapshot={...attempt,answers:{a:answer,b:{confidence:'sure'}}};
+  for(const answers of [
+    undefined,null,{},[],{a:null},{a:answer},{a:{choice:0},b:{choice:1,confidence:'sure'}},
+    {a:{choice:0,confidence:'guess'},b:{choice:2}},
+    {a:{choice:4,confidence:'sure'},b:answer},{a:{choice:-1,confidence:'sure'},b:answer},
+    {a:{choice:0,confidence:'bad'},b:answer},{a:answer,b:{...answer,unknown:1}}
+  ]) {
+    for(const version of [1,2]){
+      const backup={version,answers,index:0};
+      const resumed=resumeAnswers(snapshot,backup);
+      assert.deepEqual(resumed.answers,snapshot.answers);
+      assert.equal(resumed.index,1);
+      assert.equal(resumed.stale,true);
+    }
+  }
+  const updated={a:{choice:1,confidence:'unsure'},b:answer};
+  assert.deepEqual(resumeAnswers(snapshot,{version:2,answers:updated,index:0}).answers,updated);
+  for(const bad of [{choice:null},{choice:0,confidence:null},{...answer,choice:9}]) assert.equal(completed(bad),false);
+});
+
 test('reading progress does not invalidate plan settings, a new scope does',()=>{
   const plan={created_at:'one',version:1,exam_date:'2026-12-24',scope:['rank'],daily_minutes:20};
   assert.equal(configKey(plan),configKey({...plan,version:2}));
   assert.notEqual(configKey(plan),configKey({...plan,scope:['rank','determinant']}));
   assert.notEqual(configKey(plan),configKey(null));
+});
+
+test('plan recovery accepts unfinished settings but ignores bad fields and superseded plans',()=>{
+  const cards={rank:{},determinant:{}};
+  const values={scope:['rank'],exam_date:'2026-12-23',daily_minutes:30};
+  const restore=(fields,base='new')=>resumePlan('new',cards,{base,values:{...values,...fields}});
+  assert.deepEqual(restore({}),values);
+  assert.deepEqual(restore({scope:[],exam_date:''}),{...values,scope:[],exam_date:''});
+  assert.equal(restore({},'earlier'),null);
+  for(const fields of [{scope:['rank','rank']},{scope:['unknown']},{scope:['constructor']},
+    {exam_date:'2026-02-30'},{exam_date:null},{daily_minutes:'20'},{daily_minutes:80}])
+    assert.equal(restore(fields),null);
 });
 
 test('local scratchpads isolate users, services, revisions and quiz tabs and expire after a week',()=>{

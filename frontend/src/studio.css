@@ -102,6 +102,12 @@
 .today-list small { display:block; font-size:12px; color:var(--muted); line-height:1.5; margin-top:3px; overflow:hidden; white-space:nowrap; text-overflow:ellipsis }
 .study-home .today-box .exam-door { background:#edf7f3; border-radius:9px; justify-content:center; color:#07675d; font-size:14px; min-height:44px; font-weight:600 }
 .study-home .today-box .exam-door:hover { background:#d8f3e8 }
+.work-reference { display:flex; align-items:flex-start; flex-wrap:wrap; gap:0 16px; margin:6px 0 }
+.work-reference .text-button { min-height:36px; gap:6px; font-size:13px; color:#0b6759 }
+.home-insights { display:flex; gap:12px; align-items:center; flex-wrap:wrap; margin-bottom:10px; border-top:1px solid #dce9e6; padding-top:6px }
+.study-home .home-insights button { color:#115b54; font-size:13px; font-weight:600; min-height:38px; gap:6px }
+.study-home .home-insights button:hover { text-decoration:underline }
+.home-insights b { font-size:12px; font-variant-numeric:tabular-nums; color:#98481f }
 .study-home .today-list button:hover,.chapter-read:hover h3,.recent-study button:hover strong { color:var(--blue) }
 .chapter-tiles { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px }
 .chapter-area>header { margin-bottom:12px }
