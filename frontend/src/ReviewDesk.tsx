@@ -1,15 +1,7 @@
 import { useState } from 'react';
-import { ArrowRight, CheckCircle2, Focus, History, Search, Lightbulb } from 'lucide-react';
-import type { Exercise, Session, Variant } from './api';
-import { latestAttempts, nextActions, type Recommendation } from './review';
-
-type Actions={onSession:(id:string)=>void;onStart:(id:string)=>void;onPractice:()=>void};
-export function NextSteps({records,variants,exercises,onSession,onStart,onPractice}:{records:Session[];variants:Variant[];exercises:Exercise[]}&Actions){
- const suggestions=nextActions(records,variants,exercises);
- const act=(item:Recommendation)=>item.action==='session'?onSession(item.target):item.action==='exercise'?onStart(item.target):onPractice();
- if(!suggestions.length)return null;
- return <section className="next-steps"><div className="section-heading"><div><h2>下一步，从这里继续</h2><p>按到期复测、未完成推导和未练题目排序。</p></div><span className="next-note">依据你的实际记录</span></div><div className="next-grid">{suggestions.map((item,i)=><article key={item.key}><span className={'next-symbol next-symbol-'+i}>{item.action==='practice'?<History size={21}/>:item.action==='session'?<Focus size={21}/>:<Lightbulb size={21}/>}</span><h3>{item.title}</h3><p>{item.reason}</p><button className="text-button" onClick={()=>act(item)}>{item.label}<ArrowRight size={15}/></button></article>)}</div></section>;
-}
+import { ArrowRight, CheckCircle2, Focus, Search } from 'lucide-react';
+import type { Exercise, Session } from './api';
+import { latestAttempts } from './review';
 
 export function ReviewDesk({records,exercises,onSession,onInspect,onStart,onLearn}:{onLearn:(conceptId:string)=>void;records:Session[];exercises:Exercise[];onSession:(id:string)=>void;onInspect:(id:string)=>void;onStart:(id:string)=>void}){
  const [filter,setFilter]=useState('all');

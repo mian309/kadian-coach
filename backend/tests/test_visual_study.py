@@ -150,3 +150,26 @@ def test_html_revalidates_before_loading_split_chunks(tmp_path, monkeypatch):
             assert response.status_code == 200
             assert response.headers.get('cache-control') == 'no-cache'
         assert client.get('/api/health').headers['cache-control'] == 'no-store'
+
+
+def test_week_uses_the_same_beijing_midnight_as_exam(tmp_path, monkeypatch):
+    from datetime import datetime
+    from coach import exam
+    from coach.storage import LearningSession
+    with TestClient(create_app(tmp_path, testing=True)) as client:
+        headers = login(client)
+        for _ in range(2):
+            assert client.post('/api/sessions', headers=headers,
+                               json={'exercise_id': 'det-01', 'steps': ['det(A)=5']}).is_success
+        engine, factory = database(tmp_path)
+        utc = datetime(2026, 12, 11, 16, 0)
+        with factory() as db:
+            previous, today = db.scalars(select(LearningSession))
+            previous.created_at = utc - timedelta(seconds=1)
+            today.created_at = utc
+            db.commit()
+        engine.dispose()
+        monkeypatch.setattr(exam, 'now', lambda: utc)
+        week = client.get('/api/progress', headers=headers).json()['week']
+        assert len(week) == 7 and week[-2:] == [
+            {'date': '2026-12-11', 'count': 1}, {'date': '2026-12-12', 'count': 1}]

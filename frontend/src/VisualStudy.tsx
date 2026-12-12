@@ -10,8 +10,8 @@ export type VisualFocus = { id: string; filter: string; phase?: 0 | 1 };
 export type OpenVisual = (focus: VisualFocus) => void;
 const letters = 'ABC';
 
-export function Comparison({ question, initial = 0, compact = false }: {
-  question: VisualQuestion; initial?: 0 | 1; compact?: boolean;
+export function Comparison({ question, initial = 0, compact = false, onPhase }: {
+  question: VisualQuestion; initial?: 0 | 1; compact?: boolean; onPhase?: (value: 0 | 1) => void;
 }) {
   const [phase, setPhase] = useState<0 | 1>(initial);
   return <figure className="comparison">
@@ -21,7 +21,7 @@ export function Comparison({ question, initial = 0, compact = false }: {
     </figcaption>
     <div className="plot-switch" role="group" aria-label="对比图形">
       {([0,1] as const).map(i => <button key={i} aria-pressed={phase === i}
-        onClick={() => setPhase(i)}>{question.frames[i].label}</button>)}
+        onClick={() => {setPhase(i); onPhase?.(i);}}>{question.frames[i].label}</button>)}
     </div>
   </figure>;
 }

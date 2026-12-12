@@ -6,7 +6,8 @@ async(page,base='http://127.0.0.1:8767')=>{
  await page.getByRole('button',{name:'开始一次练习',exact:true}).waitFor();
  await page.screenshot({path:'output/playwright/v1.1-overview.png',fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'练习题库',exact:true}).click();
- if(await page.locator('.exercise-tile').count()!==24)throw new Error('Expected 24 exercises');
+ await page.locator('.exercise-tile').first().waitFor();
+ if(await page.locator('.exercise-tile').count()!==72)throw new Error('Expected 72 exercises');
  await page.getByRole('textbox',{name:'搜索练习'}).fill('长方形');
  if(await page.locator('.exercise-tile').count()!==2)throw new Error('Search failed');
  await page.getByRole('textbox',{name:'搜索练习'}).fill('无匹配的文字');
@@ -25,8 +26,12 @@ async(page,base='http://127.0.0.1:8767')=>{
  if((await (await result).json()).diagnosis.status!=='verified')throw new Error('New exercise failed');
  await page.getByRole('button',{name:'知识实验室',exact:true}).click();
  await page.getByRole('navigation',{name:'选择知识讲解'}).getByRole('button',{name:/矩阵乘法/}).click();
+ await page.getByRole('button',{name:'例题与自测',exact:true}).click();
  await page.getByRole('button',{name:'查看第 2 行第 2 列'}).click();
  if(!await page.locator('.matrix-explanation').innerText().then(s=>s.includes('A 的第 2 行')))throw new Error('Matrix interaction failed');
+ await page.getByRole('button',{name:'概念与方法',exact:true}).click();
+ const recap=page.locator('details.lesson-recap');
+ if(!await recap.evaluate(el=>el.open))await recap.locator('summary').first().click();
  await page.locator('.concept-check button').nth(1).click();
  await page.getByText('再核对一下概念',{exact:true}).waitFor();
  await page.locator('.concept-check button').first().click();
@@ -37,5 +42,5 @@ async(page,base='http://127.0.0.1:8767')=>{
  await page.screenshot({path:'output/playwright/v1.1-studio-mobile.png',fullPage:true,animations:'disabled'});
  const layout=await page.evaluate(()=>({width:innerWidth,contentWidth:document.documentElement.scrollWidth,mathErrors:document.querySelectorAll('.katex-error').length}));
  if(layout.width!==layout.contentWidth||layout.mathErrors||errors.length)throw new Error(JSON.stringify({layout,errors}));
- return {exercises:24,search:true,filter:true,newExercise:'verified',selfCheck:true,matrixInteraction:true,layout,errors};
+ return {exercises:72,search:true,filter:true,newExercise:'verified',selfCheck:true,matrixInteraction:true,layout,errors};
 }

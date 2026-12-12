@@ -134,6 +134,9 @@ const Brand = () => (
 export default function App() {
   const [page, setPage] = useState<Page>("overview");
   const [learnConcept, setLearnConcept] = useState("determinant");
+  const [lessonVisit, setLessonVisit] = useState(0);
+  const [mathFailed, setMathFailed] = useState(false);
+  const variantDrafts = useRef(new Map<string,string>());
   const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
   const [examReturn, setExamReturn] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -195,15 +198,28 @@ export default function App() {
   const visual = useResource<VisualQuestion[]>("/visual-study", ready);
   const questions = visual.data ?? [];
   useEffect(() => {
+    const onMathError = () => setMathFailed(true);
+    window.addEventListener("coach-math-error", onMathError);
+    return () => window.removeEventListener("coach-math-error", onMathError);
+  }, []);
+  useEffect(() => {
     if (!sidebar) return;
+    const viewport = window.matchMedia("(max-width: 760px)");
+    const onResize = () => { if (!viewport.matches) setSidebar(false); };
+    viewport.addEventListener("change", onResize);
+    document.querySelector<HTMLButtonElement>(".sidebar .nav-item.active")?.focus();
     const escape = (e: KeyboardEvent) => {
       if (e.key === "Escape" && !document.querySelector("dialog[open]")) {
         setSidebar(false);
-        document.querySelector<HTMLButtonElement>(".mobile-menu")?.focus();
+
       }
     };
     document.addEventListener("keydown", escape);
-    return () => document.removeEventListener("keydown", escape);
+    return () => {
+      document.removeEventListener("keydown", escape);
+      viewport.removeEventListener("change", onResize);
+      if (viewport.matches) document.querySelector<HTMLButtonElement>(".mobile-menu")?.focus({preventScroll:true});
+    };
   }, [sidebar]);
   const refresh = useCallback(async () => {
     const [progress, sessions, practice, docs] = await Promise.all([
@@ -331,16 +347,16 @@ export default function App() {
     setActiveVariant(null);
     setAnswerResult(null);
   };
-  const protectDraft = (action: () => void) => {
-    if (!dirty && (!uploadId || session)) { action(); return; }
+  const protectDraft = (action: () => void | Promise<void>) => {
+    if (!dirty && (!uploadId || session)) { void action(); return; }
     setConfirm({ title: "切换练习？", text: "当前推导还有未核验的内容，切换会丢弃这些修改。取消后可从卡点诊断继续。",
-      action: async () => { action(); } });
+      action: async () => { await action(); } });
   };
-  const start = (id = "det-01") => {
-    setExamReturn(false);
+  const start = (id = "det-01", planned = false) => protectDraft(() => {
+    setExamReturn(planned);
     resetWork(id);
     navigate("workspace");
-  };
+  });
   const updateStep = (index: number, text: string) => {
     setSteps((old) => old.map((s, i) => (i === index ? text : s)));
     setDirty(true);
@@ -394,25 +410,21 @@ export default function App() {
   const openVariant = (value: Variant) => {
     workVersion.current += 1;
     setActiveVariant(value);
-    setAnswer("");
+    setAnswer(value.completed ? "" : variantDrafts.current.get(value.id) ?? "");
     setAnswerResult(null);
     navigate("practice");
   };
   const homeAction = (action: ExamAction, planned: boolean) => {
-    const perform = () => {
-      if (planned) examAction(action);
-      else if (action.kind === "session") { setExamReturn(false); void loadSession(action.id); }
-      else {
-        const variant = variants.find(v => v.id === action.id);
-        if (variant) { setExamReturn(false); openVariant(variant); }
-      }
-    };
-    if (action.kind === "exercise" || action.kind === "session") protectDraft(perform);
-    else perform();
+    if (planned) examAction(action);
+    else if (action.kind === "session") loadSession(action.id);
+    else {
+      const variant = variants.find(v => v.id === action.id);
+      if (variant) { setExamReturn(false); openVariant(variant); }
+    }
   };
   const examAction = (action: ExamAction) => {
-    if (action.kind === "exercise") { start(action.id); setExamReturn(true); }
-    else if (action.kind === "session") { void loadSession(action.id); setExamReturn(true); }
+    if (action.kind === "exercise") start(action.id, true);
+    else if (action.kind === "session") loadSession(action.id, true);
     else if (["variant", "generate", "retest"].includes(action.kind)) {
       void run("exam-action", async () => {
         const version = workVersion.current;
@@ -450,13 +462,19 @@ export default function App() {
         message: string;
       }>(`/variants/${activeVariant.id}/answer`, "POST", { answer });
       if (version !== workVersion.current) return;
+      variantDrafts.current.delete(activeVariant.id);
       setAnswerResult(result);
       setActiveVariant({ ...activeVariant, ...result });
       await refresh();
     });
   };
-  const loadSession = (id: string) =>
-    run("load", async () => {
+  const loadSession = (id: string, planned = false) => {
+    if (session?.id === id && dirty) {
+      setExamReturn(planned);
+      navigate("workspace");
+      return;
+    }
+    protectDraft(() => run("load", async () => {
       const version = workVersion.current;
       const navigation = navigationVersion.current;
       const value = await api<Session>("/sessions/" + id);
@@ -473,8 +491,10 @@ export default function App() {
         if (loadedVersion !== workVersion.current || navigation !== navigationVersion.current) { URL.revokeObjectURL(source); return; }
         setImage(source);
       }
+      setExamReturn(planned);
       navigate("workspace");
-    });
+    }));
+  };
   const recognize = async (
     id: string,
     mode = ocrMode,
@@ -614,7 +634,7 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      <a className="skip-content" href="#learning-content">跳到学习内容</a>
+      <a inert={sidebar} className="skip-content" href="#learning-content">跳到学习内容</a>
       {sidebar && (
         <button
           className="nav-scrim"
@@ -645,7 +665,7 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <button className="nav-item" onClick={() => setSettings(true)}>
+          <button className="nav-item" onClick={() => {setSidebar(false); setSettings(true);}}>
             <Settings size={18} />
             <span>账号与设置</span>
           </button>
@@ -660,8 +680,8 @@ export default function App() {
           </div>
         </div>
       </aside>
-      <nav className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>{if (item.id === "learn") setLessonReturn(null); navigate(item.id);}}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
-      <div className="main-shell">
+      <nav inert={sidebar} className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>{if (item.id === "learn") setLessonReturn(null); navigate(item.id);}}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
+      <div inert={sidebar} className="main-shell">
         <header className="topbar">
           <div className="breadcrumb">
             <button
@@ -698,6 +718,10 @@ export default function App() {
           </div>
         </header>
         <main id="learning-content" tabIndex={-1}>
+          {mathFailed && <div className="message error" role="alert">
+            公式组件未能加载，已显示公式原文。请先保存输入，恢复联网后再刷新页面。
+            <button className="text-button" onClick={()=>window.location.reload()}>刷新页面</button>
+          </div>}
           {(error || notice) && (
             <div
               className={"message " + (error ? "error" : "success")}
@@ -770,26 +794,26 @@ export default function App() {
               {page === "exam" && <ExamCenter key={user?.id} initial={examLink} onAction={examAction} onLearn={openLesson} />}
               {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
               {page === "library" && course.data && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
-              {page === "learn" && course.data && <KnowledgeStudio key={learnConcept}
+              {page === "learn" && course.data && <KnowledgeStudio key={learnConcept+lessonVisit}
                 visualTopics={questions.map(q => q.concept_id)}
                 onVisual={id => {
                   const selected = questions.find(q=>q.concept_id===id && !q.result?.is_correct) ?? questions.find(q=>q.concept_id===id);
                   if (selected) setVisualFocus({id:selected.id,filter:selected.chapter_id});
                 }}
-                onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
+                onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={!lessonReturn ? undefined : lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
               </LazyContent>
               {page === "overview" && stats && <StudyOverview key={user?.id} name={user?.name || "同学"}
                 questions={questions} issue={visual.error} reload={visual.reload}
                 records={records} exercises={exercises} variants={variants} stats={stats}
-                onOpen={setVisualFocus} onStart={id=>protectDraft(()=>start(id))}
+                onOpen={setVisualFocus} onStart={start}
                 onPage={next=>{setLessonReturn(null);navigate(next);}} onLearn={openLesson}
                 onExam={link=>navigate("exam",link)} onAction={homeAction}/>}
               {visualFocus && visual.data && <VisualStudy questions={questions} focus={visualFocus}
                 close={()=>setVisualFocus(null)} reload={visual.reload}
                 onResult={(id,result)=>visual.setData(old=>old?.map(q=>q.id===id ? {...q,result} : q))}
-                onPractice={id=>protectDraft(()=>start(id))}
+                onPractice={start}
                 onLearn={id=>{
-                  if(page==="learn") {setLearnConcept(id); setLessonReturn("overview");}
+                  if(page==="learn") {setLearnConcept(id); setLessonVisit(n=>n+1); if(!lessonReturn) setLessonReturn("overview");}
                   else openLesson(id);
                 }}/>}
               {page === "workspace" && exercise && (
@@ -825,7 +849,7 @@ export default function App() {
                         aria-label="选择练习题目"
                         value={selected}
                         disabled={!!busy || !!session}
-                        onChange={(e) => resetWork(e.target.value)}
+                        onChange={(e) => {const id=e.target.value; protectDraft(()=>resetWork(id));}}
                       >
                         {CHAPTERS.map(chapter => <optgroup key={chapter.id} label={chapter.title}>{exercises.filter(e => e.chapter_id === chapter.id).map(e => <option value={e.id} key={e.id}>{e.title}</option>)}</optgroup>)}
                       </select>
@@ -1381,7 +1405,7 @@ export default function App() {
                             autoComplete="off"
                             value={answer}
                             maxLength={800}
-                            onChange={(e) => setAnswer(e.target.value)}
+                            onChange={(e) => {setAnswer(e.target.value); variantDrafts.current.set(activeVariant.id, e.target.value);}}
                             placeholder="填写数值、分数或 [[第一行],[第二行]]"
                             disabled={activeVariant.completed || !!busy}
                           />

@@ -7,6 +7,7 @@ import os
 import re
 import secrets
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import timedelta
@@ -572,10 +573,12 @@ def create_app(data_dir=None, testing=False):
             related = [r for r in rows if r.diagnosis['concept_id'] == concept_id]
             tests = [v for v in initial if v.payload['concept_id'] == concept_id and v.first_correct is not None]
             concepts.append({'id': concept_id, 'title': card['title'], 'sessions': len(related), 'issues': sum(bool(r.diagnosis['first_issue'] is not None or any(x['diagnosis']['first_issue'] is not None for x in r.revisions)) for r in related), 'hints': sum(r.max_hint for r in related), 'independent_correct': sum(v.first_correct is True for v in tests), 'independent_attempted': len(tests)})
+        today = exam.local_day()
+        counts = Counter(exam.local_day(r.created_at) for r in rows)
         week = []
         for days_ago in range(6, -1, -1):
-            day = (now()-timedelta(days=days_ago)).date()
-            week.append({'date': str(day), 'count': sum(r.created_at.date() == day for r in rows)})
+            day = today - timedelta(days=days_ago)
+            week.append({'date': str(day), 'count': counts[day]})
         return {'sessions': len(rows), 'corrected': sum(r.diagnosis['status'] == 'verified' for r in rows), 'independent_correct': sum(v.first_correct is True for v in initial), 'independent_attempted': sum(v.first_correct is not None for v in initial), 'retest_correct': sum(v.first_correct is True for v in retests), 'retest_attempted': sum(v.first_correct is not None for v in retests), 'due_count': sum(bool(v.due_at and v.due_at <= now() and not any(r.session_id == v.session_id for r in retests)) for v in initial), 'hint_count': sum(r.max_hint for r in rows), 'concepts': concepts, 'week': week, 'note': '仅统计本账号最近 30 天操作；首次答对、尝试后答对与三日复测分别记录。教学示例也保留来源标记。'}
 
     @app.post('/api/documents')

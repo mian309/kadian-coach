@@ -22,6 +22,7 @@ type Props = {
 
 function Spotlight({ questions, onOpen, onStart, issue, reload }: Pick<Props, 'questions' | 'onOpen' | 'onStart' | 'issue' | 'reload'>) {
   const [preview, setPreview] = useState('');
+  const [phase, setPhase] = useState<0 | 1>(0);
   const suggested = recommended(questions);
   const q = questions.find(item => item.id === preview) || suggested || questions[0];
   if (!q) return <section className="spotlight loading" role="status">
@@ -35,15 +36,15 @@ function Spotlight({ questions, onOpen, onStart, issue, reload }: Pick<Props, 'q
       <div className="spot-kicker"><Shapes size={18}/>图解一题 <i/> {chapter?.title}</div>
       <h2 aria-live="polite">{titleBreak ? <>{q.title.slice(0,titleBreak)}<wbr/>{q.title.slice(titleBreak)}</> : q.title}</h2>
       <div className="spot-actions">
-        <button className="spot-start" onClick={() => suggested ? onOpen({id:q.id,filter:'all'}) : onStart(q.exercise_id)}>
+        <button className="spot-start" onClick={() => suggested ? onOpen({id:q.id,filter:'all',phase}) : onStart(q.exercise_id)}>
           {!suggested ? '自己写推导' : q.result ? q.result.is_correct ? '回看解析' : '再想一想' : '开始答题'} <ArrowRight size={17}/>
         </button>
-        <button className="spot-switch" onClick={() => setPreview(questions[(questions.indexOf(q)+1)%questions.length].id)}>
+        <button className="spot-switch" onClick={() => {setPhase(0); setPreview(questions[(questions.indexOf(q)+1)%questions.length].id);}}>
           <RefreshCw size={14}/>换一题
         </button>
       </div>
     </div>
-    <Comparison question={q} key={q.id} compact/>
+    <Comparison question={q} key={q.id} compact onPhase={setPhase}/>
     <div className="spot-foot">
       <button onClick={() => onOpen({id:q.id,filter:'all'})}><Layers3 size={16}/>
         {suggested ? '全部图解' : '全部答对 · 回看'} <span>已答 {questions.filter(item=>item.result).length} / {questions.length}</span><ChevronRight size={15}/></button>
@@ -88,16 +89,16 @@ function Activity({stats, onPage}: Pick<Props, 'stats' | 'onPage'>) {
   const max = Math.max(1,...stats.week.map(w=>w.count));
   return <section className="activity-box" aria-label="学习记录摘要">
     <header><h2>近七天</h2><button className="text-button" onClick={()=>onPage('history')}>学习记录 <ChevronRight size={14}/></button></header>
-    <p><strong>{total}</strong> 次推导 <small>含教学示例 · UTC</small></p>
+    <p><strong>{total}</strong> 次推导 <small>含教学示例 · 北京时间</small></p>
     <div className="activity-bars">
       {stats.week.map((d,i)=><div key={d.date} aria-label={d.date+'，'+d.count+' 次推导'} title={d.date+' · '+d.count+' 次'}>
         <span>{d.count || ''}</span><i style={{height:d.count ? 58*d.count/max+3 : 3}}/>
         <small>{i===6 ? d.date.slice(5).replace('-','/') : '日一二三四五六'[new Date(d.date).getUTCDay()]}</small>
       </div>)}
     </div>
-    <div className="activity-scores">
-      <div><strong>{stats.independent_correct} / {stats.independent_attempted}</strong>独立首答正确</div>
-      <div><strong>{stats.retest_correct} / {stats.retest_attempted}</strong>复测首答正确</div>
+    <div className="activity-scores" aria-label="近 30 天首答记录">
+      <div><strong>{stats.independent_correct} / {stats.independent_attempted}</strong>30 天独立首答正确</div>
+      <div><strong>{stats.retest_correct} / {stats.retest_attempted}</strong>30 天复测首答正确</div>
     </div>
     <button className="activity-link" onClick={()=>onPage('review')}>查看错题复盘 <ChevronRight size={15}/></button>
   </section>;
@@ -113,7 +114,7 @@ export function StudyOverview(props: Props) {
       <button className="button primary" onClick={()=>onStart()}><PenLine size={17}/>开始一次练习</button>
     </header>
     <div className="study-columns">
-      <Spotlight {...props}/><Today {...props}/>
+      <Spotlight key={questions.reduce((n,q)=>n+(q.result?.attempts??0),0)} {...props}/><Today {...props}/>
       <section className="chapter-area">
         <header><h2>章节学习</h2>
           <button className="text-button" onClick={()=>onPage('learn')}>知识实验室 <ArrowRight size={15}/></button>

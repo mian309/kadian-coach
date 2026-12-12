@@ -33,10 +33,11 @@ async(page,base='http://127.0.0.1:8768')=>{
  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));
  await page.screenshot({path:'output/playwright/v1.2-review-mobile.png',fullPage:true,animations:'disabled'});
  await page.getByRole('button',{name:'手机导航：首页',exact:true}).click();
- await page.locator('.next-steps').waitFor();
- if(await page.locator('.next-grid article').count()>3)throw new Error('Too many recommendations');
+ await page.locator('.today-list button:first-child').waitFor();
+ if(await page.locator('.today-list button').count()>3)throw new Error('Too many recommendations');
  await page.getByRole('button',{name:'手机导航：题库',exact:true}).click();
- if(await page.locator('.exercise-tile').count()!==24)throw new Error('Mobile navigation failed');
+ await page.locator('.exercise-tile').first().waitFor();
+ if(await page.locator('.exercise-tile').count()!==72)throw new Error('Mobile navigation failed');
  const layout=await page.evaluate(()=>({width:innerWidth,contentWidth:document.documentElement.scrollWidth,mathErrors:document.querySelectorAll('.katex-error').length}));
  if(layout.width!==layout.contentWidth||layout.mathErrors||errors.length)throw new Error(JSON.stringify({layout,errors}));
  const cleaned=await page.evaluate(async()=>{

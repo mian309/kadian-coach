@@ -3,6 +3,9 @@ import { Component, Suspense, type ReactNode } from 'react';
 // A failed module download must not remove navigation or erase a draft.
 // A full reload is an explicit choice, since the deployment may have changed.
 export class LazyContent extends Component<{ children: ReactNode; plain?: ReactNode }> {
+  componentDidCatch() {
+    if (this.props.plain) window.dispatchEvent(new Event('coach-math-error'));
+  }
   state = { failed: false };
   static getDerivedStateFromError() { return { failed: true }; }
   render() {

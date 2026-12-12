@@ -23,8 +23,8 @@ export function StudyDiagram({ question: q, phase }: { question: VisualQuestion;
   const dot = (p: Point, color: string) => <circle cx={x(p[0])} cy={y(p[1])} r="4.5" fill={color}/>;
   function arrow(a: Point, b: Point, color: string, label: string, side: number) {
     const angle = Math.atan2(y(b[1])-y(a[1]), x(b[0])-x(a[0]));
-    const lx = x(b[0]) - 15 * Math.sin(angle) * side;
-    const ly = y(b[1]) + 15 * Math.cos(angle) * side;
+    const lx = x(b[0]) - (label.length > 1 ? 25 : 15) * Math.sin(angle) * side;
+    const ly = y(b[1]) + 15 * Math.cos(angle) * side + (label === 'BAp' ? 12 : 0);
     return <g>{line(a,b,color)}
       <path fill={color} d="M 4 0 L -12 -6 L -9 0 L -12 6 Z" transform={'translate('+pos(b)+') rotate('+angle*180/Math.PI+')'}/>
       <text x={lx} y={ly+5} fill={color} textAnchor="middle" fontSize="20">{label}</text>
@@ -58,8 +58,10 @@ export function StudyDiagram({ question: q, phase }: { question: VisualQuestion;
     } else {
       const parallel = u[0]*v[1] === u[1]*v[0];
       const columns = area || ['undo','jordan','collapse'].includes(q.id);
-      const first = arrow(origin,u,mint,columns ? 'u' : 'v',phase && q.id === 'swap' ? -1 : 1);
-      const second = arrow(origin,v,gold,columns ? 'v' : 'Av',phase && q.id === 'swap' ? 1 : -1);
+      const composition = q.id === 'compose';
+      const first = arrow(origin,u,mint,composition ? 'p' : columns ? 'u' : 'v',phase && q.id === 'swap' ? -1 : 1);
+      const second = arrow(origin,v,gold,composition ? (phase ? 'BAp' : 'Ap') : columns ? 'v' : 'Av',
+        phase && (q.id === 'swap' || composition) ? 1 : -1);
       marks = <>{area && <>
         <polygon points={[origin,u,end,v].map(pos).join(' ')} fill={'url(#'+id+'-fill)'}/>
         {line(u,end,gold,'6 5')}{line(v,end,mint,'6 5')}{dot(end,'#ffffff')}

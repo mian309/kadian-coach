@@ -72,7 +72,7 @@ function Lesson({card,onPractice,exercises,onStart,knowledge,onSelect}:{card:Kno
 export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConcept="determinant",onReturn,returnLabel,visualTopics,onVisual}:{visualTopics:string[];onVisual:(id:string)=>void;onReturn?:()=>void;returnLabel?:string;initialConcept?:string;knowledge:Knowledge[];exercises:Exercise[];records:Session[];onStart:(id:string)=>void}){
   const [selected,setSelected]=useState(initialConcept);
   useEffect(()=>{
-    if (!returnLabel) return;
+    if (!returnLabel) return; // Only explicit deep links should skip the course map.
     const frame=requestAnimationFrame(()=>document.querySelector('.studio-layout')?.scrollIntoView({block:'start'}));
     return ()=>cancelAnimationFrame(frame);
   },[returnLabel]);
@@ -104,8 +104,4 @@ export function KnowledgeStudio({knowledge,exercises,records,onStart,initialConc
         <Lesson key={card.id} card={card} knowledge={knowledge} onSelect={selectLesson} exercises={exercises} onStart={onStart} onPractice={()=>{const e=exercises.find(e=>e.concept_id===card.id);if(e)onStart(e.id)}}/></div>:<div className="library-empty knowledge-empty"><Search size={30}/><h2>没有找到对应知识点</h2><p>试试“阶梯形”“可逆”或“乘法顺序”。多个关键词用空格隔开。</p><button className="button secondary" onClick={()=>{setQuery('');setChapter('all');}}>查看全部知识点</button></div>}
     </div></div>
   </div>;
-}
-
-export function LearningRoutes({count,onLibrary,onLearn}:{count:number;onLibrary:()=>void;onLearn:()=>void}){
- return <section className="learning-routes" aria-label="更多学习内容"><button onClick={onLibrary}><span className="route-icon"><SlidersHorizontal size={24}/></span><div><h2>找到适合你的那道题</h2><p>{count} 道练习，按知识点和难度自由选择。</p></div><ArrowRight size={21}/></button><button onClick={onLearn}><span className="route-icon mint"><BookOpen size={24}/></span><div><h2>先把概念想清楚</h2><p>知识讲解、常见误区和交互式矩阵示例。</p></div><ArrowRight size={21}/></button></section>;
 }
