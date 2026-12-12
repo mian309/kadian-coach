@@ -32,6 +32,13 @@
 .study-date { display:flex; align-items:center; gap:8px; font-size:13px }
 .button.primary { background:var(--blue); color:white }
 .button.primary:hover:not(:disabled) { background:#065f54 }
+.button.secondary { color:#275e5a; border-color:#c2d9d4; background:white }
+.button.secondary:hover:not(:disabled) { color:#0b6257; background:#eff8f4; border-color:#8bbeb0 }
+.lesson-nav button[aria-current=page] { color:#07675d; border-left-color:var(--blue); background:var(--wash) }
+.problem-strip,.workspace .panel { border-color:var(--line) }
+.workspace .coach-panel { background:#edf7f4; border-color:#c8e5dc }
+.workspace .coach-icon,.workspace .problem-tag { background:#ddf1ea; color:#11665c }
+.phone-brand { display:none }
 .text-button { color:var(--blue) }
 :is(button,a,summary,select):focus-visible { outline:3px solid #329c97; outline-offset:2px }
 .module-status { padding:24px; color:var(--muted) }
@@ -116,7 +123,8 @@
 .activity-box>p { color:var(--muted); font-size:13px }
 .activity-box>p strong { font-size:26px; color:var(--ink) }
 .activity-box>p small { margin-left:6px }
-.activity-bars { display:flex; height:98px; gap:4px }
+.activity-bars { display:flex; height:98px; gap:4px; position:relative }
+.activity-empty { position:absolute; inset:5px 0 auto; font-size:12px; color:var(--muted); line-height:1.8 }
 .activity-bars>div { flex:1; display:flex; flex-direction:column; justify-content:flex-end; align-items:center; color:var(--muted); gap:5px; font-size:12px }
 .activity-bars i { width:60%; max-width:22px; border-radius:4px; background:#78c8b3 }
 .activity-bars>div:last-child i { background:var(--blue) }
@@ -179,6 +187,11 @@ body:has(dialog[open]) { overflow:hidden }
   .study-plot { max-height:210px }
 }
 @media(max-width:760px) {
+  .home-crumb > :is(span,svg,strong) { display:none }
+  .phone-brand { display:block }
+  .phone-brand .brand { gap:7px; font-size:17px; letter-spacing:0 }
+  .phone-brand .brand-mark { width:30px; height:30px; border-radius:9px }
+  .phone-brand svg { width:27px; height:27px }
   .sidebar:not(.is-open) { visibility:hidden }
   .sidebar .brand { font-size:20px }
   .study-date { display:none }

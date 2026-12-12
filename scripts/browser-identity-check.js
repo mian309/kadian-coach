@@ -7,14 +7,14 @@ async (page) => {
   try {
     await page.evaluate(value=>localStorage.setItem('stuck-coach-token',value),first.token);
     await page.reload();
-    await page.getByRole('heading',{name:'审查甲，今天也把思路走通。'}).waitFor();
+    await page.getByRole('heading',{name:'你好，审查甲'}).waitFor();
     await page.getByRole('button',{name:'账号与设置',exact:true}).click();
     await page.getByRole('button',{name:'删除全部数据',exact:true}).click();
     await page.getByRole('heading',{name:'永久删除账号与全部数据？'}).waitFor();
     other=await page.context().newPage();
     await other.goto(origin);
     await other.evaluate(value=>localStorage.setItem('stuck-coach-token',value),second.token);
-    await page.getByRole('heading',{name:'审查乙，今天也把思路走通。'}).waitFor({timeout:15000});
+    await page.getByRole('heading',{name:'你好，审查乙'}).waitFor({timeout:15000});
     const result={
       oldConfirmationClosed:await page.locator('dialog[open]').count()===0,
       identityUpdated:true,

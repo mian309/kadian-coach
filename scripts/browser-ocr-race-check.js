@@ -10,11 +10,15 @@ async (page) => {
     await gate;
     await route.fulfill({response});
   });
-  await page.locator('input[type=file]').setInputFiles('D:/软件比赛/卡点教练/output/ocr-printed-fixture.png');
+  await page.locator('input[type=file]').setInputFiles('evaluation/formula-ocr/images/plain-det-clean.png');
   await started;
   await page.getByRole('button',{name:'学习概览',exact:true}).click();
-  await page.getByRole('button',{name:/02 矩阵乘法/}).click();
-  release();
+  try {
+    await page.getByRole('button',{name:'练习题库',exact:true}).click();
+    await page.locator('.exercise-tile').filter({hasText:'矩阵乘法可以交换吗'}).getByRole('button',{name:'开始推导'}).click();
+    await page.getByRole('dialog').getByRole('button',{name:'确认',exact:true}).click({timeout:4000});
+    await page.getByLabel('选择练习题目').waitFor();
+  } finally { release(); }
   await page.locator('.activity-pill').waitFor({state:'hidden',timeout:15000});
   const result={
     selected:await page.getByRole('combobox',{name:'选择练习题目'}).inputValue(),

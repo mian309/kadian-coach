@@ -91,6 +91,7 @@ function Activity({stats, onPage}: Pick<Props, 'stats' | 'onPage'>) {
     <header><h2>近七天</h2><button className="text-button" onClick={()=>onPage('history')}>学习记录 <ChevronRight size={14}/></button></header>
     <p><strong>{total}</strong> 次推导 <small>含教学示例 · 北京时间</small></p>
     <div className="activity-bars">
+      {!total && <small className="activity-empty">写下第一次推导后，这里会出现每天的练习次数。</small>}
       {stats.week.map((d,i)=><div key={d.date} aria-label={d.date+'，'+d.count+' 次推导'} title={d.date+' · '+d.count+' 次'}>
         <span>{d.count || ''}</span><i style={{height:d.count ? 58*d.count/max+3 : 3}}/>
         <small>{i===6 ? d.date.slice(5).replace('-','/') : '日一二三四五六'[new Date(d.date).getUTCDay()]}</small>

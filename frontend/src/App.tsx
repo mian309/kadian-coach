@@ -181,6 +181,8 @@ export default function App() {
   const [appeal, setAppeal] = useState(false);
   const [inspect, setInspect] = useState<Session | null>(null);
   const [confirm, setConfirm] = useState<{
+    // Only synchronous navigation can interrupt a pending diagnosis or OCR job.
+    localSwitch?: boolean;
     title: string;
     text: string;
     action: () => Promise<void>;
@@ -347,16 +349,16 @@ export default function App() {
     setActiveVariant(null);
     setAnswerResult(null);
   };
-  const protectDraft = (action: () => void | Promise<void>) => {
+  const protectDraft = (action: () => void | Promise<void>, localSwitch = false) => {
     if (!dirty && (!uploadId || session)) { void action(); return; }
-    setConfirm({ title: "切换练习？", text: "当前推导还有未核验的内容，切换会丢弃这些修改。取消后可从卡点诊断继续。",
+    setConfirm({ localSwitch, title: "切换练习？", text: "当前推导还有未核验的内容，切换会丢弃这些修改。取消后可从卡点诊断继续。",
       action: async () => { await action(); } });
   };
   const start = (id = "det-01", planned = false) => protectDraft(() => {
     setExamReturn(planned);
     resetWork(id);
     navigate("workspace");
-  });
+  }, true);
   const updateStep = (index: number, text: string) => {
     setSteps((old) => old.map((s, i) => (i === index ? text : s)));
     setDirty(true);
@@ -472,6 +474,10 @@ export default function App() {
     if (session?.id === id && dirty) {
       setExamReturn(planned);
       navigate("workspace");
+      return;
+    }
+    if (busy) {
+      setNotice("正在处理上一项任务，完成后可以打开学习记录。");
       return;
     }
     protectDraft(() => run("load", async () => {
@@ -683,7 +689,7 @@ export default function App() {
       <nav inert={sidebar} className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>{if (item.id === "learn") setLessonReturn(null); navigate(item.id);}}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
       <div inert={sidebar} className="main-shell">
         <header className="topbar">
-          <div className="breadcrumb">
+          <div className={"breadcrumb" + (page === "overview" ? " home-crumb" : "")}>
             <button
               className="mobile-menu icon-button"
               aria-label="展开导航"
@@ -692,6 +698,7 @@ export default function App() {
             >
               <Menu size={21} />
             </button>
+            {page === "overview" && <div className="phone-brand"><Brand/></div>}
             <span>线性代数</span>
             <ChevronRight size={14} />
             <strong>{NAV.find((item) => item.id === page)?.title}</strong>
@@ -2189,13 +2196,19 @@ export default function App() {
             </button>
             <button
               className="button primary"
-              disabled={!!busy}
-              onClick={() =>
+              disabled={!!busy && !confirm.localSwitch}
+              onClick={() => {
+                if (confirm.localSwitch) {
+                  // resetWork advances workVersion before any pending response can be applied.
+                  void confirm.action();
+                  setConfirm(null);
+                  return;
+                }
                 void run("confirm", async () => {
                   await confirm.action();
                   setConfirm(null);
-                })
-              }
+                });
+              }}
             >
               确认
             </button>
