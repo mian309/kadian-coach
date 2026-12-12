@@ -123,6 +123,12 @@ async (page, base='http://127.0.0.1:8769/') => {
     await button('修改第 1 步').click();
     await page.waitForFunction(()=>document.activeElement===document.querySelector('.step-item textarea'));
     await first.fill('1-2 = -1');
+    await page.locator('.work-save').filter({hasText:'已自动保存'}).waitFor();
+    await page.reload();
+    await button('继续上次推导').click();
+    await page.locator('.work-save').filter({hasText:'已恢复'}).waitFor();
+    check(await first.inputValue()==='1-2 = -1','Edited step failed to resume');
+    check(!task(await request('exam'),'exercise').done,'Unsubmitted correction credited');
     await button('修改好了，再核验').click();
     await button('这一步通过了，继续看指引').click();
     check(!task(await request('exam'),'exercise').done,'Partial step earned completion');
@@ -143,6 +149,17 @@ async (page, base='http://127.0.0.1:8769/') => {
     await page.locator('#variant-answer').waitFor();
     check(!await guide.count(),'Unexpected guidance in independent exercise');
     await field('你的答案').fill('[[3],[3]]');
+    await page.locator('.practice-save').filter({hasText:'已自动保存'}).waitFor();
+    await page.reload();
+    await button('进入期末复习').click();
+    await today();
+    await button('复习日程').click();
+    const independent=task(await request('exam'),'independent');
+    check(!independent.done,'Draft counted as submission');
+    await page.locator('.exam-task').filter({has:page.getByRole('heading',{name:independent.title,exact:true})})
+      .getByRole('button',{name:'开始任务',exact:true}).click();
+    await page.locator('.practice-save').filter({hasText:'已恢复'}).waitFor();
+    check(await field('你的答案').inputValue()==='[[3],[3]]','Independent draft was not restored');
     await button('提交我的答案').click();
     await page.getByText('首答正确',{exact:false}).first().waitFor();
     await button('返回复习安排').click();
@@ -165,7 +182,7 @@ async (page, base='http://127.0.0.1:8769/') => {
     await page.locator('.exam-question').waitFor();
     check(!await guide.count(),'Unexpected guidance in mock exam');
     check(!errors.length,errors.join(','));
-    return {scan,plan:5,revision:true,exactFraction:true,independent:true,afterReload:2,visual:18,errors};
+    return {scan,plan:5,revision:true,revisionRestored:true,variantRestored:true,exactFraction:true,independent:true,afterReload:2,visual:18,errors};
   } finally {
     await request('account');
     await page.context().unroute(api+'**',pace);
