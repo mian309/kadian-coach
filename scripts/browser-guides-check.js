@@ -75,7 +75,40 @@ async (page, base='http://127.0.0.1:8769') => {
       return {ids:ids.length,prompts:prompts.size,errors,scroll};
     });
     assert(scan.ids===72 && scan.prompts===40 && !scan.errors.length && !scan.scroll.length,JSON.stringify(scan));
+    // A real diagnosis should lead to a different self-check in each topic.
+    const exercises=await page.evaluate(async()=> (await fetch('/api/exercises')).json());
+    const topics=[...new Set(exercises.map(e=>e.concept_id))];
+    const prompts=new Set();
+    const diagnose=async(id,line)=>{
+      await select.selectOption(id);
+      await field('第 1 步').fill(line);
+      await btn('找到我的卡点').click();
+      await btn('查看第 1 步的指引').click();
+      await guide.locator('.solve-recheck summary').click();
+      await layout(id+' self-check');
+      return guide.locator('.solve-recheck').innerText();
+    };
+    for (const topic of topics) {
+      const problem=exercises.find(e=>e.concept_id===topic);
+      const text=await diagnose(problem.id,problem.kind==='assumption'?'A一定可逆':'1+1=3');
+      assert(text.length>30 && !text.includes('人工核对'),topic+' missing prompt');
+      prompts.add(text);
+      await reset();
+    }
+    assert(prompts.size===17,'Expected 17 different revision checks');
+    const unsure=await diagnose('det-02','这一行需人工核对');
+    assert(unsure.includes('人工核对') && !unsure.includes('出错'),'Unsupported input counted wrong');
+    await btn('修改第 1 步').click();
+    await field('第 1 步').fill('det(A)=11');
+    await btn('修改好了，再核验').click();
+    await btn('进入独立检验').click();
+    await field('你的答案').fill('1/2');
+    await page.reload();
+    await page.locator('.draft-shelf button').first().click();
+    assert(await field('你的答案').inputValue()==='1/2' && !await guide.count(),'Independent draft');
     await page.setViewportSize({width:1440,height:975});
+    await page.reload();
+    await btn('开始一次练习').click();
     await select.selectOption('linear-systems-01');
     await btn('带我起步').click();
     assert(!(await field('第 1 步').getAttribute('placeholder')).includes('det(A)'),'wrong cue');
@@ -193,7 +226,7 @@ async (page, base='http://127.0.0.1:8769') => {
     await guide.getByText(/先对照原稿检查/).waitFor();
     assert(!await btn('写入推导').count() && await btn('找到我的卡点').isDisabled(),'unconfirmed photo');
     assert(errors.length===0,errors.join(','));
-    return {passed:true, scan, revise:true,independent:true,rows:true,statement:true,basis:true,example:true,sample:true,photo:true};
+    return {passed:true, scan, topicChecks:prompts.size, independentDraft:true, revise:true,independent:true,rows:true,statement:true,basis:true,example:true,sample:true,photo:true};
   } finally {
     await page.evaluate(async id=>{
       const r=await fetch('/api/account',{method:'DELETE',headers:{Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),
