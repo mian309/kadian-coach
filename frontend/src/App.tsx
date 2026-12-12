@@ -805,7 +805,7 @@ export default function App() {
                 {course.error ? <>讲义暂时无法加载。<button className="text-button" onClick={course.reload}>重试加载讲义</button></> : "正在读取课程…"}
               </div>}
               <LazyContent key={page}>
-              {page === "exam" && <ExamCenter key={user?.id} initial={examLink} onAction={examAction} onLearn={openLesson} />}
+              {page === "exam" && <ExamCenter key={user?.id} guest={!!user?.guest} initial={examLink} onAction={examAction} onLearn={openLesson} />}
               {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
               {page === "library" && course.data && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
               {page === "learn" && course.data && <KnowledgeStudio key={learnConcept+lessonVisit}

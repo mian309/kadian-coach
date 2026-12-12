@@ -1,4 +1,7 @@
 .exam-center { color: #26364d; max-width: 1300px; margin: 0 auto; }
+.exam-center [tabindex="-1"] { scroll-margin-top: 86px; }
+.exam-center [tabindex="-1"]:focus-visible { outline: 2px solid #147767; outline-offset: 4px; }
+.exam-center [hidden] { display: none; }
 .exam-return-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 13px 17px; margin-bottom: 20px; border: 1px solid #ccd9f8; background: #edf2ff; border-radius: 9px; font-size: 12px; flex-wrap: wrap; }
 .exam-return-bar > span { display: flex; align-items: center; gap: 9px; color: #41577a; }
 .exam-center h1 { font-size: clamp(25px, 3vw, 34px); letter-spacing: -.8px; margin: 6px 0 12px; }
