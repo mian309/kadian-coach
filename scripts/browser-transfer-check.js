@@ -1,11 +1,16 @@
 async(page,base='http://127.0.0.1:8769')=>{
+ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local fixture required');
+ const created=page.waitForResponse(r=>r.url().endsWith('/api/auth/guest')&&r.request().method()==='POST');
  const errors=[];page.on('pageerror',error=>errors.push(String(error)));
  let next=Date.now();const pace=async route=>{const at=Math.max(Date.now(),next);next=at+300;await new Promise(resolve=>setTimeout(resolve,Math.max(0,at-Date.now())));await route.continue();};
  await page.context().route('**/api/**',pace);
  await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1440,height:1050});await page.goto(base);
  await page.getByRole('button',{name:'开始一次练习',exact:true}).waitFor();
- const cards=await page.evaluate(async()=>{const prefix=document.querySelector('meta[name="coach-api-base"]')?.content||'';return (await fetch(prefix+'/api/knowledge')).json();});
- await page.getByRole('button',{name:'知识实验室',exact:true}).click();
+ const cards=await page.evaluate(async()=>{const prefix=document.querySelector('meta[name="coach-api-base"]')?.content||'';return (await (await fetch(prefix+'/api/knowledge')).json()).filter(card=>card.extension);});
+ const owner=(await (await created).json()).user;
+ if(!owner.guest)throw Error('Use a fresh test context');
+ await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'知识实验室',exact:true}).click();
+ if(cards.length!==5)throw Error('Expected five transfer lessons');
  let steps=0,quizzes=0,repairs=0;
  for(let i=0;i<cards.length;i++){
    const content=cards[i].extension;
@@ -49,13 +54,15 @@ async(page,base='http://127.0.0.1:8769')=>{
    if(await lesson.locator('.transfer-answer').count())throw new Error('Reset left old feedback');
  }
  const search=page.getByRole('textbox',{name:'搜索知识内容',exact:true});
- await search.fill('特解 齐次解');if(await page.locator('.lesson-nav button').count()!==1)throw new Error('Deep reasoning search failed');
+ await search.fill('特解 齐次解');
+ const matches=await page.locator('.lesson-nav button strong').allTextContents();
+ if(matches.length!==2||!matches.includes('矩阵的秩')||!matches.includes('齐次解与自由变量'))throw new Error('Deep reasoning search failed '+matches);
  await search.fill('订单');if(await page.locator('.lesson-nav button').count()!==1)throw new Error('Applied case search failed');
  await page.locator('.lesson-nav button').first().click();await page.getByRole('button',{name:'推导与迁移',exact:true}).click();
  if(!await page.locator('.transfer-intro h3').textContent().then(t=>t.includes('复合')))throw new Error('Search selected wrong concept');
  await page.locator('.transfer-practice>button').first().click();
  if(await page.getByRole('combobox',{name:'选择练习题目',exact:true}).inputValue()!==cards[1].extension.practice[0])throw new Error('Practice route failed');
- await page.evaluate(async()=>{const prefix=document.querySelector('meta[name="coach-api-base"]')?.content||'';const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};const me=await(await fetch(prefix+'/api/me',{headers})).json();const deleted=await fetch(prefix+'/api/account',{method:'DELETE',headers,body:JSON.stringify({account_id:me.id})});if(!deleted.ok)throw new Error('Cleanup failed');localStorage.removeItem('stuck-coach-token');});
+ await page.evaluate(async ownerId=>{const prefix=document.querySelector('meta[name="coach-api-base"]')?.content||'';const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};const me=await(await fetch(prefix+'/api/me',{headers})).json();if(me.id!==ownerId)throw Error("Guest changed during test");const deleted=await fetch(prefix+'/api/account',{method:'DELETE',headers,body:JSON.stringify({account_id:me.id})});if(!deleted.ok)throw new Error('Cleanup failed');localStorage.removeItem('stuck-coach-token');},owner.id);
  await page.context().unroute('**/api/**',pace);if(errors.length)throw new Error(JSON.stringify(errors));
  return {concepts:cards.length,principles:10,examples:10,workedSteps:steps,selfChecks:quizzes,repairs,levelFilter:true,referenceFocus:true,tabStatePreserved:true,reset:true,search:true,practiceRoute:true,mobileWidths:[768,390,360],overflow:false,mathErrors:0,errors,testAccountRemoved:true};
 }

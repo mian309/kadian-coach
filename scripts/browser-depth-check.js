@@ -1,8 +1,13 @@
 async(page,base='http://127.0.0.1:8769')=>{
+ if(!['localhost','127.0.0.1'].includes(new URL(base).hostname))throw Error('Local fixture required');
+ const created=page.waitForResponse(r=>r.url().endsWith('/api/auth/guest')&&r.request().method()==='POST');
  const errors=[];page.on('pageerror',e=>errors.push(String(e)));
  await page.emulateMedia({reducedMotion:'reduce'});await page.goto(base);await page.setViewportSize({width:1440,height:1050});
  await page.getByRole('button',{name:'开始一次练习',exact:true}).waitFor();
- await page.getByRole('button',{name:'知识实验室',exact:true}).click();
+ const owner=(await (await created).json()).user;
+ if(!owner.guest)throw Error('Use a fresh test context');
+ await page.getByRole('navigation',{name:'主导航'}).getByRole('button',{name:'知识实验室',exact:true}).click();
+ await page.locator('.course-legacy-path>summary').click();
  await page.locator('.chapter-path>summary').click();
  if(await page.locator('.path-stages button').count()!==5)throw new Error('Learning route missing');
  const answers=[[1,0,2],[0,1,2],[1,2,0],[1,2,0],[0,1,2]];
@@ -46,12 +51,13 @@ async(page,base='http://127.0.0.1:8769')=>{
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Review mobile overflow');
  await page.getByRole('button',{name:'回顾这个概念',exact:true}).first().click();
  if(!(await page.locator('.lesson-nav button[aria-current="page"]').innerText()).includes('秩'))throw new Error('Wrong concept from review');
- await page.evaluate(async()=>{
+ await page.evaluate(async ownerId=>{
    const prefix=document.querySelector('meta[name="coach-api-base"]')?.content||'';
    const headers={Authorization:'Bearer '+localStorage.getItem('stuck-coach-token'),'Content-Type':'application/json'};
    const me=await(await fetch(prefix+'/api/me',{headers})).json();
+   if(me.id!==ownerId)throw Error("Guest changed during test");
    const deleted=await fetch(prefix+'/api/account',{method:'DELETE',headers,body:JSON.stringify({account_id:me.id})});
    if(!deleted.ok)throw new Error('Test account cleanup failed');localStorage.removeItem('stuck-coach-token');
- });
+ },owner.id);
  return {lessons:5,workedSteps:15,consolidationChecks:15,route:true,rankExperiment:true,contextualHints:true,conceptReturnLinks:true,layout,errors,testAccountRemoved:true};
 }

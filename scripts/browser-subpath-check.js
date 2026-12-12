@@ -29,7 +29,10 @@ async (page, base='http://127.0.0.1:8769') => {
     await page.locator('.exam-tabs').waitFor();
     await open('错题复盘');
     await page.locator('.review-desk').waitFor();
-    const chunks=['RenderedMath','LearningLibrary','ExamCenter','ReviewDesk'];
+    await open('卡点诊断');
+    await page.getByRole('button',{name:'看同类题',exact:true}).click();
+    await page.locator('.solve-example .katex').first().waitFor();
+    const chunks=['RenderedMath','LearningLibrary','ExamCenter','ReviewDesk','ProblemGuide'];
     for (const name of chunks) {
       if (![...requests].some(p=>p.startsWith('assets/'+name+'-') && p.endsWith('.js'))) throw Error('Missing lazy chunk '+name);
     }

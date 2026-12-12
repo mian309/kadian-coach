@@ -30,7 +30,7 @@ async (page, base='http://127.0.0.1:8769') => {
     await page.locator('.today-list button').first().waitFor();
     const resources=await page.evaluate(()=>performance.getEntriesByType('resource').map(r=>({url:r.name,bytes:r.decodedBodySize})));
     const js=resources.filter(r=>r.url.endsWith('.js')).reduce((n,r)=>n+r.bytes,0);
-    check(js>0 && js<400000 && !resources.some(r=>/knowledge|RenderedMath|LearningLibrary|ExamCenter|ReviewDesk/.test(r.url)), 'Unexpected initial resources');
+    check(js>0 && js<400000 && !resources.some(r=>/knowledge|RenderedMath|LearningLibrary|ExamCenter|ReviewDesk|ProblemGuide/.test(r.url)), 'Unexpected initial resources');
     const questions=await api('visual-study');
     check(questions.length===18 && questions.every(q=>!q.result),'Expected clean catalog');
     for(const width of [1440,1100,1024,768,390,360,320]) {
