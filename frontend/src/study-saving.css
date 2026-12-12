@@ -1,0 +1,38 @@
+.study-save, .study-adjust {
+  color: #185e53;
+  background: #eef8f5;
+  border-inline-start: 3px solid #489183;
+  border-radius: 3px 12px 12px 3px;
+  font-size: .86rem;
+  line-height: 1.65;
+  padding: 10px 14px;
+  margin: 12px 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.study-save, .study-adjust > div, .study-adjust li {
+  display: flex;
+  align-items: center;
+  gap: 3px 10px;
+  flex-wrap: wrap;
+}
+.study-save, .study-adjust li { justify-content: space-between; }
+.study-save small, .study-adjust details p { color: #536a72; font-size: .82rem; }
+.study-save .text-button, .study-adjust .text-button { margin-inline-start: auto; }
+.study-save.has-error { color:#893d14; background:#fff3df; border-color:#cc7424; }
+.study-adjust { margin-block:16px; }
+.study-adjust > div strong { font-weight: 650; letter-spacing: .01em; }
+.study-adjust p { color:#254453; margin:5px 0; line-height:1.7; }
+.study-adjust summary { font-size:.84rem; cursor:pointer; padding:4px 0; }
+.study-adjust ul { padding:0 6px 0 0; margin:4px 0; max-height:15rem; overflow-y:auto; }
+.study-adjust li { padding:7px 0; border-top:1px solid #cadfd9; color:#304f5d; }
+.study-adjust li span { font-variant-numeric:tabular-nums; font-size:.8rem; margin-inline-start:auto; }
+.practice-save { color:#176458; grid-column:1/-1; font-size:.8rem; }
+.study-early { margin-inline-start:.6em; font-weight:600; color:#126553; font-style:normal; }
+.resume-work { margin-top:0; }
+.work-save { display:block; color:#146353; font-size:.79rem; line-height:1.6; margin-top:3px; }
+.exam-quiz .study-save { margin-top:0; }
+@media (max-width: 480px) {
+  .study-save, .study-adjust { font-size:.82rem; padding:9px 11px; }
+  .study-save .text-button, .study-adjust .text-button { min-height:36px; }
+}

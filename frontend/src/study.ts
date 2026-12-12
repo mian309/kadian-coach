@@ -1,4 +1,5 @@
 import type { Session, Variant } from './api';
+import { completed } from './studyDrafts.ts';
 import { todayQueue, type ExamAction, type ExamDashboard } from './exam.ts';
 import { latestAttempts } from './review.ts';
 
@@ -39,7 +40,7 @@ export function todayRows(exam: ExamDashboard, records: Session[], variants: Var
     kind: 'due', title: '到期复测', detail: d.title, action: d.action,
   }));
   if (draft) rows.push({ kind: 'draft', title: '继续章节摸底',
-    detail: '已答 ' + Object.keys(draft.answers).length + ' / ' + draft.questions.length + ' 题' });
+    detail: '已答 ' + Object.values(draft.answers).filter(completed).length + ' / ' + draft.questions.length + ' 题' });
   if (plan) {
     for (const task of queue.tasks) {
       rows.push({ kind: 'task', title: task.title, detail: task.minutes + ' 分钟 · ' + task.reason, action: task.action });

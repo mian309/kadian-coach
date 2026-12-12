@@ -1,6 +1,7 @@
 import {
   lazy,
   useCallback,
+  useMemo,
   useEffect,
   useRef,
   useState,
@@ -82,6 +83,9 @@ import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { inputCue } from "./guideSteps";
 
+import { StudyDrafts, workKey } from "./studyDrafts";
+import { useWorkDraft } from "./useWorkDraft";
+import "./study-saving.css";
 const ProblemGuide = lazy(() => import("./ProblemGuide"));
 const loadLibrary = () => import("./LearningLibrary");
 const ExerciseLibrary = lazy(() => loadLibrary().then(m => ({default:m.ExerciseLibrary})));
@@ -142,6 +146,8 @@ export default function App() {
   const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
   const [examReturn, setExamReturn] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const drafts = useMemo(()=>new StudyDrafts(user?.id ?? "", backend() || document.querySelector<HTMLMetaElement>('meta[name="coach-api-base"]')?.content || location.origin), [user?.id]);
+  useEffect(()=>{drafts.clean();},[drafts]);
   const [health, setHealth] = useState<Health | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [visualFocus, setVisualFocus] = useState<VisualFocus | null>(null);
@@ -197,6 +203,10 @@ export default function App() {
   const photoInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const exercise = exercises.find((e) => e.id === selected);
+  const scratch = useWorkDraft(drafts, selected, session, steps, dirty, inputMode === "text" && !uploadId);
+  const recentWork = scratch.recent;
+  const recentExercise = recentWork && exercises.find(e => e.id === recentWork.exercise);
+  const [variantSaved, setVariantSaved] = useState("");
   // Preserve verdicts on an unchanged prefix only. Later lines can depend on a changed row.
   const changedAt = session && dirty ? steps.findIndex((step, i) => session.steps[i] !== step) : -1;
 
@@ -243,10 +253,11 @@ export default function App() {
   }, []);
   useEffect(() => watchIdentityChanges(() => {
     workVersion.current += 1;
+    drafts.clean(true);
     setSession(null); setImage(""); setUser(null); setReady(false);
     setConfirm(null); setSettings(false); setCitation(null); setInspect(null);
     window.location.reload();
-  }), []);
+  }), [drafts]);
   useEffect(() => {
     if (init.current) return;
     init.current = true;
@@ -338,13 +349,15 @@ export default function App() {
     setLessonReturn(page);
     navigate("learn");
   };
-  const resetWork = (id = selected) => {
+  const resetWork = (id = selected, restore = true) => {
     workVersion.current += 1;
     setGuideVisit(n => n + 1);
     setSelected(id);
     setSession(null);
-    setSteps(["", ""]);
-    setDirty(false);
+    const saved = restore ? scratch.restore(id) : undefined;
+    if (!restore) scratch.clear();
+    setSteps(saved?.steps ?? ["", ""]);
+    setDirty(!!saved?.steps.some(s=>s.trim()));
     setUploadId(null);
     setImage("");
     setCrop(null);
@@ -357,8 +370,8 @@ export default function App() {
     setAnswerResult(null);
   };
   const protectDraft = (action: () => void | Promise<void>, localSwitch = false) => {
-    if (!dirty && (!uploadId || session)) { void action(); return; }
-    setConfirm({ localSwitch, title: "切换练习？", text: "当前推导还有未核验的内容，切换会丢弃这些修改。取消后可从卡点诊断继续。",
+    if (!dirty && (!uploadId || session) && (!scratch.started || scratch.status.indexOf("不可用") < 0)) { void action(); return; }
+    setConfirm({ localSwitch, title: "切换练习？", text: scratch.started && scratch.status && !scratch.status.includes("不可用") ? "未核验的推导已保存在本机。回到这道题可以继续。" : "切换后未核验的内容可能丢失。取消后可从卡点诊断继续。",
       action: async () => { await action(); } });
   };
   const start = (id = "det-01", planned = false) => protectDraft(() => {
@@ -392,6 +405,7 @@ export default function App() {
             },
       );
       if (version !== workVersion.current) return;
+      scratch.clear();
       setSession(result);
       setSteps(result.steps);
       setDirty(false);
@@ -419,7 +433,9 @@ export default function App() {
   const openVariant = (value: Variant) => {
     workVersion.current += 1;
     setActiveVariant(value);
-    setAnswer(value.completed ? "" : variantDrafts.current.get(value.id) ?? "");
+    const saved = drafts.read<string>("independent:" + value.id);
+    setAnswer(value.completed ? "" : variantDrafts.current.get(value.id) ?? saved ?? "");
+    setVariantSaved(!value.completed && saved ? "已恢复本机草稿" : "");
     setAnswerResult(null);
     navigate("practice");
   };
@@ -472,6 +488,8 @@ export default function App() {
       }>(`/variants/${activeVariant.id}/answer`, "POST", { answer });
       if (version !== workVersion.current) return;
       variantDrafts.current.delete(activeVariant.id);
+      drafts.remove("independent:" + activeVariant.id);
+      setVariantSaved("");
       setAnswerResult(result);
       setActiveVariant({ ...activeVariant, ...result });
       await refresh();
@@ -495,7 +513,10 @@ export default function App() {
       resetWork(value.exercise_id);
       const loadedVersion = workVersion.current;
       setSession(value);
-      setSteps(value.steps);
+      const saved = value.input_mode === "text" && !value.upload_id ? scratch.restore(value.exercise_id, value) : undefined;
+      if (value.upload_id || value.input_mode !== "text") scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
+      setSteps(saved?.steps ?? value.steps);
+      setDirty(!!saved && JSON.stringify(saved.steps) !== JSON.stringify(value.steps));
       setInputMode(value.input_mode as typeof inputMode);
       setUploadId(value.upload_id);
       setConfirmed(true);
@@ -549,6 +570,7 @@ export default function App() {
       const uploaded = await api<{ id: string }>("/uploads", "POST", form);
       if (version !== workVersion.current) return;
       setSession(null);
+      scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
       setUploadId(uploaded.id);
       setImage(URL.createObjectURL(file));
       setCrop(null);
@@ -591,6 +613,7 @@ export default function App() {
           "POST",
           body,
         );
+        drafts.clean(true);
         setToken(result.token);
         window.location.reload();
       }
@@ -599,7 +622,7 @@ export default function App() {
   const saveServer = (event: FormEvent) => {
     event.preventDefault();
     try {
-      setBackend(server);
+      if (setBackend(server)) drafts.clean(true);
       window.location.reload();
     } catch (e) {
       setError((e as Error).message);
@@ -805,7 +828,7 @@ export default function App() {
                 {course.error ? <>讲义暂时无法加载。<button className="text-button" onClick={course.reload}>重试加载讲义</button></> : "正在读取课程…"}
               </div>}
               <LazyContent key={page}>
-              {page === "exam" && <ExamCenter key={user?.id} guest={!!user?.guest} initial={examLink} onAction={examAction} onLearn={openLesson} />}
+              {page === "exam" && <ExamCenter key={user?.id} drafts={drafts} guest={!!user?.guest} initial={examLink} onAction={examAction} onLearn={openLesson} />}
               {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
               {page === "library" && course.data && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
               {page === "learn" && course.data && <KnowledgeStudio key={learnConcept+lessonVisit}
@@ -816,6 +839,14 @@ export default function App() {
                 }}
                 onReturn={lessonReturn ? () => navigate(lessonReturn) : undefined} returnLabel={!lessonReturn ? undefined : lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
               </LazyContent>
+              {page === "overview" && recentWork && recentExercise &&
+                (!recentWork.session || records.some(r=>r.id===recentWork.session && r.revision_count===recentWork.revision)) &&
+                <div className="study-save resume-work"><span>上次写到 <b>{recentExercise.title}</b> · 本机草稿</span>
+                  <button className="text-button" onClick={()=>{
+                    if (recentWork.session) loadSession(recentWork.session);
+                    else if (selected===recentWork.exercise && scratch.started && !session) navigate("workspace");
+                    else start(recentWork.exercise);
+                  }}>继续上次推导 <ArrowRight size={15}/></button></div>}
               {page === "overview" && stats && <StudyOverview key={user?.id} name={user?.name || "同学"}
                 questions={questions} issue={visual.error} reload={visual.reload}
                 records={records} exercises={exercises} variants={variants} stats={stats}
@@ -843,11 +874,11 @@ export default function App() {
                       className="button secondary"
                       disabled={!!busy}
                       onClick={() => {
-                        if (session || steps.some(Boolean))
+                        if (session || steps.some(Boolean) || scratch.started)
                           setConfirm({
                             title: "开始新的练习",
                             text: "已诊断的步骤会保留在学习记录里。尚未提交的草稿会被清空。",
-                            action: async () => resetWork(),
+                            action: async () => resetWork(selected, false),
                           });
                         else resetWork();
                       }}
@@ -873,7 +904,7 @@ export default function App() {
                     <span className="difficulty">{exercise.difficulty}</span>
                   </section>
                   <LazyContent>
-                    <ProblemGuide ref={showGuide} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
+                    <ProblemGuide draftStatus={scratch.started ? scratch.status : ''} form={scratch.form} setForm={scratch.setForm} ref={showGuide} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
                       exercise={exercise} steps={steps} diagnosis={session?.diagnosis ?? null}
                       dirty={dirty} busy={!!busy} sample={inputMode === "sample"}
                       pendingPhoto={!!uploadId && !confirmed}
@@ -1017,6 +1048,7 @@ export default function App() {
                             onClick={() => {
                               const showSample = async () => {
                                 setGuideVisit(n => n + 1);
+                                scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
                                 setSteps(exercise.sample_steps);
                                 setInputMode("sample");
                                 setDirty(true);
@@ -1443,10 +1475,17 @@ export default function App() {
                             autoComplete="off"
                             value={answer}
                             maxLength={800}
-                            onChange={(e) => {setAnswer(e.target.value); variantDrafts.current.set(activeVariant.id, e.target.value);}}
+                            onChange={(e) => {
+                              const value = e.target.value;
+                              setAnswer(value); variantDrafts.current.set(activeVariant.id,value);
+                              const name = "independent:" + activeVariant.id;
+                              if (!value) { drafts.remove(name); setVariantSaved(""); }
+                              else setVariantSaved(drafts.write(name,value) ? "已自动保存到本机" : "草稿未保存，请勿离开");
+                            }}
                             placeholder="填写数值、分数或 [[第一行],[第二行]]"
                             disabled={activeVariant.completed || !!busy}
                           />
+                          {variantSaved && <small className="practice-save" role="status">{variantSaved}</small>}
                           <button
                             className="button primary"
                             type="submit"
@@ -1774,6 +1813,8 @@ export default function App() {
                                         "/sessions/" + record.id,
                                         "DELETE",
                                       );
+                                      drafts.remove(workKey(record.exercise_id,record.id));
+                                      for (const v of variants) if (v.session_id===record.id) drafts.remove("independent:"+v.id);
                                       if (session?.id === record.id)
                                         resetWork();
                                       if (
@@ -1962,6 +2003,7 @@ export default function App() {
                   onClick={() =>
                     void run("logout", async () => {
                       await api("/auth/logout", "POST", {});
+                      drafts.clean(true);
                       setToken("");
                       window.location.reload();
                     })
@@ -2116,6 +2158,7 @@ export default function App() {
                       text: "所有作业、原图、课程资料和学习记录会被删除，当前登录也会失效。此操作无法恢复。",
                       action: async () => {
                         await api("/account", "DELETE", { account_id: user.id });
+                        drafts.clean(true);
                         setToken("");
                         window.location.reload();
                       },

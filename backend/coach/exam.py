@@ -17,6 +17,7 @@ CARDS = {**LEGACY_CARDS, **COURSE_CARDS}
 from .storage import ExamAttempt, StudyPlan, LearningSession, Variant, now
 from .practice_selection import choose_practice, task_exercise
 from .remediation import build_remediation
+from .adaptive_study import prioritize, summarize
 
 
 def local_day(value=None):
@@ -98,7 +99,11 @@ def decorate(tasks, plan, sessions, variants):
             exercise = task_exercise(task)
             # A hint/read event also changes updated_at; it must not turn an old
             # solved example into new evidence for this plan.
-            session = next((s for s in sessions if s.exercise_id == exercise and s.created_at >= plan.created_at), None)
+            matching = sorted((s for s in sessions if s.exercise_id == exercise and s.created_at >= plan.created_at),
+                              key=lambda s:(s.created_at, s.id))
+            # Once earned, credit survives an additional wrong attempt on the same exercise.
+            session = next((s for s in matching if s.diagnosis['status'] == 'verified'),
+                           matching[-1] if matching else None)
             task['action'] = {'kind': 'session', 'id': session.id} if session else {'kind': 'exercise', 'id': exercise}
             if kind == 'exercise':
                 task['done'] = bool(session and session.diagnosis['status'] == 'verified')
@@ -155,8 +160,24 @@ def retest_minutes(variants, scope):
 def plan_json(row, sessions, variants, attempts):
     if row is None: return None
     tasks = completed_tasks(row, sessions, variants, attempts)
-    today = local_day().isoformat()
-    return {'version': row.version, 'exam_date': row.exam_date, 'daily_minutes': row.daily_minutes,
+    day = local_day()
+    today = day.isoformat()
+    adjustment = None
+    if row.exam_date >= today:
+        ranked = prioritize(tasks, row.scope, attempts, sessions, variants)
+        for task in ranked:
+            if task['done'] and task['completed_at']:
+                task['date'] = completion_day(task['completed_at'])
+        spent_retest = retest_minutes(variants, row.scope)
+        spent = spent_retest + sum(t['minutes'] for t in tasks if t['done'] and t.get('date') == today)
+        due = sum(t['minutes'] for t in due_tasks(variants) if t['concept_id'] in row.scope)
+        reserved = min(due, max(0, row.daily_minutes - spent) // 8 * 8)
+        # A read-only projection keeps other tabs' version checks and task IDs valid.
+        scheduled = schedule(ranked, day, date.fromisoformat(row.exam_date), row.daily_minutes,
+                             reserved_today=spent_retest + reserved)
+        adjustment = summarize(tasks, scheduled, today, reserved)
+        tasks = scheduled
+    return {'adjustment': adjustment, 'version': row.version, 'exam_date': row.exam_date, 'daily_minutes': row.daily_minutes,
             'scope': row.scope, 'tasks': tasks, 'created_at': iso(row.created_at), 'updated_at': iso(row.updated_at),
             'prerequisite_gaps': [{'id': key, 'needs': [p for p in TOPICS[key]['prerequisites'] if p not in row.scope]} for key in row.scope if any(p not in row.scope for p in TOPICS[key]['prerequisites'])],
             'expired': row.exam_date < today,
@@ -193,27 +214,16 @@ def save_plan(db, owner, body):
     today = local_day()
     if body.exam_date < today or body.exam_date > today + timedelta(days=30):
         raise HTTPException(422, '考试日期需在今天至未来 30 天之间。')
-    reports = db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner, ExamAttempt.active_key.is_(None)).order_by(ExamAttempt.updated_at.desc()))
-    priorities = {}
-    for report in reports:
-        if report.report:
-            for concept in report.report['concepts']: priorities.setdefault(concept['id'], concept)
     sessions, variants = records_for(db, owner)
-    # Prefer an unresolved recent written attempt when the short quiz is inconclusive.
-    from .curriculum import get_exercise
-    recent = {}
-    for s in sessions: recent.setdefault(get_exercise(s.exercise_id)['concept_id'], s)
-    def score(key):
-        return priorities.get(key, {}).get('priority', 0) + (3 if key in recent and recent[key].diagnosis['status'] != 'verified' else 0)
-    scope = ordered_topics(body.scope, {key: score(key) for key in body.scope})
+    # Keep a stable baseline for date comparisons. The public view applies current evidence.
+    scope = ordered_topics(body.scope)
     tasks = []
     for key in scope:
         card = CARDS[key]
         previous_practice = next((t for t in row.tasks if t.get('concept_id') == key and t['kind'] == 'exercise'), None) if row else None
         practice = {'exercise_id': task_exercise(previous_practice),
                     'selection_reason': previous_practice.get('selection_reason', '保留本轮已经安排的练习，历史进度继续有效。')} if previous_practice else choose_practice(key, sessions)
-        reason = priorities.get(key, {}).get('reason', '尚无摸底结果，先按章节基础顺序建立学习证据。')
-        if key in recent and recent[key].diagnosis['status'] != 'verified': reason = '最近一次推导还需修正；先核对条件，再用一道基础题检验。'
+        reason = '按章节基础顺序建立学习证据。'
         for kind, minutes, title in [('read', 5, '梳理条件'), ('exercise', 10, '写出推导'), ('independent', 8, '换题独立做'), ('recall', 4, '合上资料回忆')]:
             tasks.append({'id': f'{kind}:{key}', 'kind': kind, 'concept_id': key, 'title': card['title'] + ' · ' + title, 'minutes': minutes, 'reason': reason,
                           **(practice if kind in ('exercise','independent') else {})})
@@ -275,7 +285,8 @@ def acknowledge(db, owner, body):
 
 def export_exam(db, owner):
     plan = db.get(StudyPlan, owner)
-    return {'plan': None if plan is None else {'exam_date': plan.exam_date, 'daily_minutes': plan.daily_minutes,
-            'scope': plan.scope, 'tasks': plan.tasks, 'acknowledgements': plan.acknowledgements,
-            'version': plan.version, 'created_at': iso(plan.created_at), 'updated_at': iso(plan.updated_at)},
-            'attempts': [attempt_json(a, db) for a in db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner))]}
+    attempts = list(db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner)))
+    public = plan_json(plan, *records_for(db, owner), attempts) if plan else None
+    if public:
+        public['acknowledgements'] = plan.acknowledgements
+    return {'plan': public, 'attempts': [attempt_json(a, db) for a in attempts]}

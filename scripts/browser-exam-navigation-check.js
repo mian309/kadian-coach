@@ -64,7 +64,7 @@ async (page,base='http://127.0.0.1:8769/')=>{
     await btn('提交整套，查看解析').click();
     result.reportVisible=await visible(page.locator('.exam-report-score'));
     await shot('report-landing');
-    await btn('按这次结果调整计划').click();
+    await btn('调整计划设置').click();
     result.editorVisible=await visible(page.locator('.exam-plan-editor h2'));
     await btn('保存并从今天重排').click();
     result.replanVisible=await visible(page.getByRole('heading',{name:'今天，从这里开始',exact:true}));

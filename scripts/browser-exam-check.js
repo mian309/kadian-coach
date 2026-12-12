@@ -59,7 +59,7 @@ async(page,base='http://127.0.0.1:8769')=>{
   state=await request('/exam');
   if(state.latest.report.correct!==9||state.latest.report.items[0].signal!=='confident_error'||state.latest.report.items[2].signal!=='fragile_correct')throw new Error('Confidence diagnosis incorrect');
   await page.locator('.exam-explanations summary').first().click();
-  await page.getByRole('button',{name:'按这次结果调整计划',exact:true}).click();
+  await page.getByRole('button',{name:'调整计划设置',exact:true}).click();
   await page.getByRole('button',{name:'保存并从今天重排',exact:true}).click();
   await page.getByRole('heading',{name:'今天，从这里开始'}).waitFor();
   state=await request('/exam');if(!state.plan.tasks.find(t=>t.id==='read:rank').done)throw new Error('Replan lost reading');

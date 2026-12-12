@@ -3,7 +3,7 @@ import type { RemediationData } from './remediation';
 export type ExamAction = { kind: 'card' | 'check' | 'exercise' | 'session' | 'variant' | 'generate' | 'retest'; id: string; scope?: string[] };
 export type ExamTask = {
   id: string; kind: 'read' | 'recall' | 'exercise' | 'independent' | 'check'; concept_id?: string;
-  exercise_id?: string; selection_reason?: string;
+  exercise_id?: string; selection_reason?: string; advanced?: boolean; original_date?: string | null;
   title: string; minutes: number; reason: string; date: string | null; done: boolean; evidence: string; action: ExamAction;
 };
 export type ReviewCard = { title: string; exercise_id: string; summary: string; formula: string; conditions: string[]; pitfalls: string[]; recall: { question: string; answer: string }[] };
@@ -14,8 +14,10 @@ export type ExamReport = {
   concepts: { id: string; title: string; correct: number; total: number; priority: number; reason: string; prerequisites?: string[] }[];
   items: (ExamQuestion & ExamAnswer & { correct: number; explanation: string; is_correct: boolean; signal: string })[];
 };
-export type ExamAttempt = { id: string; form: string; version: number; scope: string[]; answers: Record<string, ExamAnswer>; questions: ExamQuestion[]; report: ExamReport | null; created_at: string; updated_at: string };
-export type ExamPlan = { version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number; prerequisite_gaps?: {id: string; needs: string[]}[] };
+export type ExamAttempt = { id: string; form: string; version: number; scope: string[]; answers: Record<string, Partial<ExamAnswer>>; questions: ExamQuestion[]; report: ExamReport | null; created_at: string; updated_at: string };
+export type ExamPlan = {
+  adjustment?: {advanced: number; rescheduled: number; carried: number; reserved: number; next_id: string | null} | null;
+  version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number; prerequisite_gaps?: {id: string; needs: string[]}[] };
 export type DueReview = { id: string; concept_id: string; title: string; minutes: number; due_at: string; action: ExamAction };
 export type ExamDashboard = {
   remediation?: RemediationData;

@@ -25,8 +25,9 @@ class BeginCommand(BaseModel):
 
 class Answer(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    choice: int = Field(ge=0, le=3, strict=True)
-    confidence: Literal['sure', 'unsure', 'guess']
+    # A learner may pause between choosing an option and rating confidence.
+    choice: int | None = Field(default=None, ge=0, le=3, strict=True)
+    confidence: Literal['sure', 'unsure', 'guess'] | None = None
 
 
 class AnswerCommand(BaseModel):
@@ -112,10 +113,12 @@ def save_attempt(db, owner, attempt_id, body):
     if not row: raise HTTPException(404, '检测不存在。')
     if row.report is not None or row.version != body.expected_version: conflict()
     questions = paper_questions(row, db)
-    answers = {key:value.model_dump() for key,value in body.answers.items()}
+    answers = {key:value.model_dump(exclude_none=True) for key,value in body.answers.items()}
     expected = {q['id'] for q in questions}
     if not set(answers) <= expected: raise HTTPException(422, '答案中包含本套检测以外的题目。')
-    if body.submit and set(answers)!=expected: raise HTTPException(422, f'请完成全部 {len(expected)} 题，并选择每题的把握程度。')
+    if any(not answer for answer in answers.values()):
+        raise HTTPException(422, '每题草稿至少要有一个选择。')
+    if body.submit and (set(answers)!=expected or any(len(answer)!=2 for answer in answers.values())): raise HTTPException(422, f'请完成全部 {len(expected)} 题，并选择每题的把握程度。')
     values = dict(answers=answers,version=row.version+1,updated_at=now())
     if body.submit: values.update(report=grade_questions(questions,answers),active_key=None)
     changed = db.execute(update(ExamAttempt).where(ExamAttempt.id==row.id,ExamAttempt.owner_id==owner,

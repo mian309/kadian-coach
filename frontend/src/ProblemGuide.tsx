@@ -1,5 +1,6 @@
-import { useImperativeHandle, useRef, useState, type Ref } from 'react';
+import { useImperativeHandle, useRef, type Dispatch, type SetStateAction, type Ref } from 'react';
 import { ArrowDownToLine, ArrowLeft, BookOpen, CheckCircle2, ChevronDown, Compass, Grip, Lightbulb, PencilLine } from 'lucide-react';
+import type { GuideInput } from './studyDrafts';
 import type { Diagnosis, Exercise } from './api';
 import { MathBlock } from './components';
 import { guides } from './solveGuides';
@@ -11,6 +12,9 @@ type Panel = 'method' | 'example' | 'result';
 type Props = {
   ref: Ref<() => void>;
   exercise: Exercise;
+  form: GuideInput;
+  draftStatus?: string;
+  setForm: Dispatch<SetStateAction<GuideInput>>;
   steps: string[];
   diagnosis: Diagnosis | null;
   dirty: boolean;
@@ -28,9 +32,14 @@ function focusLine(index: number) {
   });
 }
 
-export default function ProblemGuide({ref, exercise, steps, diagnosis, dirty, busy, sample, pendingPhoto, write}: Props) {
+export default function ProblemGuide({ref, form, setForm, draftStatus, exercise, steps, diagnosis, dirty, busy, sample, pendingPhoto, write}: Props) {
   const wrapper = useRef<HTMLElement>(null);
-  const [opened, setPanel] = useState<Panel | null>(null);
+  const {panel: opened, choice, first, width, entries} = form;
+  const setPanel = (panel:Panel|null) => setForm(prev=>({...prev,panel}));
+  const setChoice = (choice:number|null) => setForm(prev=>({...prev,choice}));
+  const setFirst = (first:string) => setForm(prev=>({...prev,first}));
+  const setWidth = (width:number) => setForm(prev=>({...prev,width}));
+  const setEntries = (entries:Record<string,string>) => setForm(prev=>({...prev,entries}));
   function showPanel(value: Panel | null) {
     setPanel(value);
     requestAnimationFrame(() => {
@@ -39,11 +48,6 @@ export default function ProblemGuide({ref, exercise, steps, diagnosis, dirty, bu
     });
   }
   useImperativeHandle(ref, () => () => showPanel('method'));
-  const [choice, setChoice] = useState<number | null>(null);
-  const [first, setFirst] = useState('');
-  const [width, setWidth] = useState(0);
-  // Keep cell coordinates stable even when a learner changes the number of basis vectors.
-  const [entries, setEntries] = useState<Record<string,string>>({});
   const guide = guides[exercise.id];
   const example = examples[exampleKey(exercise.id, exercise.concept_id)];
   if (!guide || !example) return null;
@@ -177,7 +181,8 @@ export default function ProblemGuide({ref, exercise, steps, diagnosis, dirty, bu
     <header>
       <div className="solve-summary">
         <span className="solve-compass"><Compass size={23} aria-hidden/></span>
-        <div><h2>做题指引</h2>{!expanded && <p aria-live="polite">{summary}</p>}</div>
+        <div><h2>做题指引</h2>
+          {draftStatus && <small className="work-save" role="status">{draftStatus} · 未核验</small>}{!expanded && <p aria-live="polite">{summary}</p>}</div>
       </div>
       <div className="solve-actions">
         {button('method', done ? '回看思路' : issue !== null ? '定位卡点' : midway ? '下一步' : '带我起步', Lightbulb)}
