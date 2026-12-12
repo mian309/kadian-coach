@@ -80,7 +80,9 @@ import { useResource } from "./useResource";
 import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
+import { inputCue } from "./guideSteps";
 
+const ProblemGuide = lazy(() => import("./ProblemGuide"));
 const loadLibrary = () => import("./LearningLibrary");
 const ExerciseLibrary = lazy(() => loadLibrary().then(m => ({default:m.ExerciseLibrary})));
 const KnowledgeStudio = lazy(() => loadLibrary().then(m => ({default:m.KnowledgeStudio})));
@@ -158,6 +160,7 @@ export default function App() {
   const [server, setServer] = useState(backend());
   const [selected, setSelected] = useState("det-01");
   const [session, setSession] = useState<Session | null>(null);
+  const [guideVisit, setGuideVisit] = useState(0);
   const [steps, setSteps] = useState(["", ""]);
   const [dirty, setDirty] = useState(false);
   const [inputMode, setInputMode] = useState<
@@ -189,10 +192,13 @@ export default function App() {
   } | null>(null);
   const init = useRef(false);
   const workVersion = useRef(0);
+  const showGuide = useRef<() => void>(null);
   const navigationVersion = useRef(0);
   const photoInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const exercise = exercises.find((e) => e.id === selected);
+  // Preserve verdicts on an unchanged prefix only. Later lines can depend on a changed row.
+  const changedAt = session && dirty ? steps.findIndex((step, i) => session.steps[i] !== step) : -1;
 
   const needsKnowledge = page === "library" || page === "learn" || page === "materials";
   const course = useResource<Knowledge[]>("/knowledge", ready && (needsKnowledge || !!citation?.id));
@@ -334,6 +340,7 @@ export default function App() {
   };
   const resetWork = (id = selected) => {
     workVersion.current += 1;
+    setGuideVisit(n => n + 1);
     setSelected(id);
     setSession(null);
     setSteps(["", ""]);
@@ -865,6 +872,13 @@ export default function App() {
                     <MathBlock value={exercise.latex} />
                     <span className="difficulty">{exercise.difficulty}</span>
                   </section>
+                  <LazyContent>
+                    <ProblemGuide ref={showGuide} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
+                      exercise={exercise} steps={steps} diagnosis={session?.diagnosis ?? null}
+                      dirty={dirty} busy={!!busy} sample={inputMode === "sample"}
+                      pendingPhoto={!!uploadId && !confirmed}
+                      write={next => { setSteps(next); setDirty(true); }}/>
+                  </LazyContent>
                   <div className="workspace-grid">
                     <section className="panel original-panel">
                       <div className="section-heading">
@@ -889,9 +903,14 @@ export default function App() {
                                 : ""
                             }
                             disabled={!!busy || !!session}
-                            onClick={() =>
-                              setInputMode(tab.id as typeof inputMode)
-                            }
+                            onClick={() => {
+                              if (inputMode !== "sample") setInputMode(tab.id as typeof inputMode);
+                              else if (tab.id !== "text") {
+                                setConfirm({ title:"退出教学示例？", localSwitch:true,
+                                  text:"切换输入方式将清空教学错例和对它的修改。取消可继续检查示例。",
+                                  action:async () => { resetWork(); setInputMode(tab.id as typeof inputMode); } });
+                              }
+                            }}
                           >
                             <tab.icon size={15} />
                             {tab.label}
@@ -986,30 +1005,33 @@ export default function App() {
                             <span />
                             <span />
                           </div>
-                          <h3>沿着你的思路写</h3>
-                          <p>
-                            在右侧逐行记录推导，
-                            <br />
-                            不需要一次就做对。
-                          </p>
+                          <h3>每行写一步</h3>
+                          <p>可以先核验中间步骤，<br />再补上最后的答案。</p>
                           <div className="syntax-box">
                             <span>本题可识别的写法</span>
-                            <code>{exercise.input_help}</code>
+                            <code>{inputCue(exercise.kind, exercise.goal)}</code>
                           </div>
                           <button
                             className="text-button"
                             disabled={!!busy || !!session}
                             onClick={() => {
-                              setSteps(exercise.sample_steps);
-                              setInputMode("sample");
-                              setDirty(true);
+                              const showSample = async () => {
+                                setGuideVisit(n => n + 1);
+                                setSteps(exercise.sample_steps);
+                                setInputMode("sample");
+                                setDirty(true);
+                              };
+                              if (steps.some(s => s.trim())) {
+                                setConfirm({title:"用错例替换当前推导？", localSwitch:true,
+                                  text:"教学示例包含故意写错的步骤。继续会替换当前草稿，取消可保留你的推导。", action:showSample});
+                              } else void showSample();
                             }}
                           >
                             先体验一个教学示例 <ArrowRight size={14} />
                           </button>
                           {inputMode === "sample" && (
                             <p className="sample-label">
-                              当前为教学示例，不是真实作业。
+                              这是含有错误的教学示例，请找出并修正。
                             </p>
                           )}
                         </div>
@@ -1071,7 +1093,7 @@ export default function App() {
                       <div className="step-list">
                         {steps.map((step, index) => {
                           const result = session?.diagnosis.steps[index];
-                          const valid = result?.text === step;
+                          const valid = (changedAt === -1 || index < changedAt) && result?.text === step;
                           const state = valid ? result.status : "";
                           return (
                             <div className={"step-item " + state} key={index}>
@@ -1086,8 +1108,8 @@ export default function App() {
                                     maxLength={800}
                                     placeholder={
                                       index === 0
-                                        ? "写下你的第一步，例如 det(A) = 2*4 - 3*1"
-                                        : "接着写下一步…"
+                                        ? inputCue(exercise.kind, exercise.goal)
+                                        : exercise.kind === "assumption" ? "写下你的判断" : "继续推导，或写 " + (exercise.goal || "结果") + " = …"
                                     }
                                     onChange={(e) =>
                                       updateStep(index, e.target.value)
@@ -1179,6 +1201,13 @@ export default function App() {
                               ? "修改好了，再核验"
                               : "找到我的卡点"}
                         </button>
+                        {!dirty && session && session.diagnosis.status !== "verified" && (
+                          <button className="solve-return" disabled={!!busy} onClick={() => showGuide.current?.()}>
+                            {session.diagnosis.first_issue !== null
+                              ? "查看第 " + (session.diagnosis.first_issue + 1) + " 步的指引"
+                              : "这一步通过了，继续看指引"}
+                          </button>
+                        )}
                       </div>
                       {session && (
                         <div className="diagnosis-foot">
@@ -1212,7 +1241,7 @@ export default function App() {
                       </div>
                       <div
                         className={
-                          "coach-summary " + (session?.diagnosis.status || "")
+                          "coach-summary " + (dirty ? "" : session?.diagnosis.status || "")
                         }
                       >
                         <span className="eyebrow">
@@ -1222,7 +1251,7 @@ export default function App() {
                               ? "新思路，值得再核验"
                               : session.diagnosis.status === "verified"
                                 ? "这次，你走通了"
-                                : "先关注这一步"}
+                                : session.diagnosis.status === "in_progress" ? "这一步成立" : "先关注这一步"}
                         </span>
                         <h3>
                           {!session
@@ -1233,7 +1262,9 @@ export default function App() {
                         </h3>
                         <p>
                           {!session
-                            ? "没有标准的起步方式。先把你已经想到的写出来。"
+                            ? "还没想好第一步？点题目下方的“带我起步”，也可以先试一道同类题。"
+                            : dirty ? "本次修改还没核验，请确认前后几步仍然一致。"
+                            : session.diagnosis.status === "in_progress" ? "已写的步骤成立。回到做题指引，看看下一步怎么推，或整理你的结果。"
                             : session.diagnosis.status === "uncertain"
                               ? "证据不足时，我会保留判断。先确认原稿与输入是否一致。"
                               : session.diagnosis.status === "verified"

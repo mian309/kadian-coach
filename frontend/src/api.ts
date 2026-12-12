@@ -19,6 +19,7 @@ export type Exercise = {
   minutes: number;
   sample_steps: string[];
   input_help: string;
+  goal: string;
   kind: string;
 };
 export type Step = {
