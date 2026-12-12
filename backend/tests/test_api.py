@@ -1,5 +1,7 @@
 import io
+import json
 from datetime import timedelta
+from pathlib import Path
 import pytest
 from PIL import Image
 from fastapi.testclient import TestClient
@@ -16,6 +18,14 @@ def identity(client, name='同学'):
     r = client.post('/api/auth/guest', json={'name': name})
     assert r.status_code == 200
     return {'Authorization': 'Bearer ' + r.json()['token']}
+
+
+def test_release_version_matches_health_openapi_and_web(client):
+    version = client.get('/api/health').json()['version']
+    assert client.get('/openapi.json').json()['info']['version'] == version
+    package = Path(__file__).resolve().parents[2] / 'frontend' / 'package.json'
+    if package.exists():  # The runtime-only Docker image contains dist without the npm project.
+        assert version == json.loads(package.read_text(encoding='utf-8'))['version']
 
 
 def diagnose_session(client, headers, steps=None):

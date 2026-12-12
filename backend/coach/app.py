@@ -23,6 +23,7 @@ from pydantic import BaseModel, Field, field_validator
 from sqlalchemy import select, delete, update
 from sqlalchemy.exc import IntegrityError
 
+from . import __version__
 from .curriculum import KNOWLEDGE, get_exercise, list_exercises
 from .engine import get_hints, generate_variant, check_answer
 from .lessons import LESSONS
@@ -182,7 +183,7 @@ def create_app(data_dir=None, testing=False):
         pool.shutdown(wait=False, cancel_futures=True)
         engine.dispose()
 
-    app = FastAPI(title='卡点教练', version='1.0.0', lifespan=lifespan)
+    app = FastAPI(title='卡点教练', version=__version__, lifespan=lifespan)
     app.state.db = factory
     app.state.cleanup = cleanup
     app.add_middleware(CORSMiddleware, allow_origins=[
@@ -256,7 +257,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/health')
     def health():
-        return {'ok': True, 'chapter': '线性代数六章核心内容', 'version': '1.0.0', 'providers': provider_status(), 'retention_days': 30, 'queue': 'redis' if os.getenv('REDIS_URL') and not testing else 'local', 'storage': 'postgresql' if database_url else 'sqlite'}
+        return {'ok': True, 'chapter': '线性代数六章核心内容', 'version': app.version, 'providers': provider_status(), 'retention_days': 30, 'queue': 'redis' if os.getenv('REDIS_URL') and not testing else 'local', 'storage': 'postgresql' if database_url else 'sqlite'}
 
     @app.post('/api/auth/guest')
     def guest(body: GuestBody, db=Depends(db_session)):
