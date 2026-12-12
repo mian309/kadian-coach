@@ -4,7 +4,9 @@
 
 云端试用：[打开卡点教练](https://112.126.95.49/kadian/)。源码仓库：[mian309/kadian-coach](https://github.com/mian309/kadian-coach)（公开）。服务器部署、更新与回滚见 [部署说明](docs/server-deployment.md)。
 
-云端已启用数学规则与文字 OCR；受服务器内存限制，公式 OCR 和 Ollama 语义模型未启用。新版 Android 可将服务地址填写为 `https://112.126.95.49/kadian`，使用云端时不需要连接电脑。
+云端已于 2026-12-12 更新至 v1.12.0，支持做题指引、图解进度、学习计划和期末复习。[查看线上实测与操作截图](docs/release-v1.12.0.md#线上续学与复习)。
+
+云端已启用数学规则与文字 OCR。受服务器内存限制，公式 OCR 和 Ollama 语义模型未启用。新版 Android 可将服务地址填写为 `https://112.126.95.49/kadian`，使用云端时不需要连接电脑。
 
 学生写出自己的推导，系统先找需要核对的第一步，再逐层给概念、方法和关键步骤提示。修改后重新核验，最后用一题新变式检验能否独立完成。
 
@@ -28,7 +30,7 @@
 - 「今日安排」优先列出到期复测和摸底草稿。有计划时沿用期末中心的范围、顺序与每日分钟数。首页最多列三项，完整日程在期末复习页。七天统计与复习计划均按北京时间计算。
 - 更新时请一起构建前端并重启后端。首次启动会自动创建 visual_progress 表，支持 SQLite 与 PostgreSQL。记录随账号导出、删除，按最后作答时间执行 30 天清理。未提交的独立答案仅在当前页面会话内暂存，刷新前请先完成作答。
 
-参阅 [课程和产品调研](docs/superpowers/specs/2026-12-12-visual-study-design.md)、[执行清单](docs/superpowers/plans/2026-12-12-visual-study.md) 和 [图解示例、验收数据与复现方法](docs/release-v1.11.0.md)。仓库中的新版需要更新后端才能使用图解进度，云端试用站的版本可能不同。
+参阅 [课程和产品调研](docs/superpowers/specs/2026-12-12-visual-study-design.md)、[执行清单](docs/superpowers/plans/2026-12-12-visual-study.md) 和 [图解示例、验收数据与复现方法](docs/release-v1.11.0.md)。自建站也需要同步更新后端才能保存图解进度。
 
 [![学习概览](docs/visual-study/study-home-1440.png)](docs/release-v1.11.0.md)
 
