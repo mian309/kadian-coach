@@ -1,10 +1,18 @@
-"""Preserve visible strokes when accepting screenshots with an alpha channel."""
+"""Bound the pixel buffers used by uploads and local OCR."""
+import threading
 from PIL import Image, ImageOps
+
+# A 16 MP decode alone can need 64 MB. Don't overlap the decode/encode
+# with inference in the same process. No database work under this lock.
+image_work_lock = threading.Lock()
 
 
 def opaque_image(source):
-    image = ImageOps.exif_transpose(source)
-    if image.mode in ('RGBA', 'LA') or 'transparency' in image.info:
-        rgba = image.convert('RGBA')
-        return Image.alpha_composite(Image.new('RGBA', rgba.size, 'white'), rgba).convert('RGB')
-    return image.convert('RGB')
+    """Consume a freshly opened image, reusing its pixels for opaque RGB."""
+    ImageOps.exif_transpose(source, in_place=True)
+    if source.mode in ('RGBA', 'LA') or 'transparency' in source.info:
+        rgba = source if source.mode == 'RGBA' else source.convert('RGBA')
+        rgb = Image.new('RGB', rgba.size, 'white')
+        rgb.paste(rgba, mask=rgba)
+        return rgb
+    return source if source.mode == 'RGB' else source.convert('RGB')

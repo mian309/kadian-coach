@@ -37,7 +37,7 @@ from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
 from .course_catalog import CHAPTERS, TOPICS
 from .course_content import COURSE_LESSONS
 from .providers import assess, provider_status, run_ocr_job
-from .image_utils import opaque_image
+from .image_utils import image_work_lock, opaque_image
 from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt, VisualProgress
 from . import visual_study
 
@@ -381,20 +381,32 @@ def create_app(data_dir=None, testing=False):
         return result
 
     @app.post('/api/uploads')
-    async def upload(file: UploadFile = File(), user=Depends(current_user), db=Depends(db_session)):
-        raw = await file.read(10*1024*1024+1)
-        if len(raw) > 10*1024*1024: raise HTTPException(413, '图片不能超过 10 MB。')
-        try:
-            with Image.open(io.BytesIO(raw)) as original:
-                if original.width*original.height > 16_000_000 or min(original.size) < 30: raise ValueError('size')
-                image = opaque_image(original)
-                image.load()
-        except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
-            raise HTTPException(422, '请上传有效的 PNG、JPEG 或 WebP 图片，最多 1600 万像素。')
+    def upload(file: UploadFile = File(), user=Depends(current_user), db=Depends(db_session)):
+        # FastAPI runs sync handlers off the event loop. Use its seekable spool
+        # directly, including when a large upload has already rolled to disk.
+        if file.file.seek(0, os.SEEK_END) > 10*1024*1024:
+            raise HTTPException(413, '图片不能超过 10 MB。')
+        file.file.seek(0)
         upload_id = uid()
         path = files_dir / f'{upload_id}.png'
-        image.save(path, 'PNG')
-        row = Upload(id=upload_id, owner_id=user.id, path=str(path), width=image.width, height=image.height)
+        # Release the read transaction while waiting for a local OCR job.
+        # The session uses expire_on_commit=False and remains usable below.
+        db.commit()
+        with image_work_lock:
+            try:
+                with Image.open(file.file) as original:
+                    if original.width*original.height > 16_000_000 or min(original.size) < 30: raise ValueError('size')
+                    image = opaque_image(original)
+            except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+                raise HTTPException(422, '请上传有效的 PNG、JPEG 或 WebP 图片，最多 1600 万像素。')
+            if original is not image:
+                original.close()
+            width, height = image.size
+            try:
+                image.save(path, 'PNG')
+            finally:
+                image.close()
+        row = Upload(id=upload_id, owner_id=user.id, path=str(path), width=width, height=height)
         db.add(row)
         db.commit()
         return {'id': row.id, 'width': row.width, 'height': row.height}

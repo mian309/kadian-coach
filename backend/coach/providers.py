@@ -2,15 +2,13 @@
 import importlib.util
 import json
 import os
-import threading
 from pathlib import Path
 import httpx
 from .engine import diagnose, merge_semantic, split_steps
-from .image_utils import opaque_image
+from .image_utils import image_work_lock, opaque_image
 
 _text_model = None
 _formula_model = None
-_ocr_lock = threading.Lock()
 
 
 def configuration():
@@ -50,43 +48,69 @@ def assess(exercise, steps, testing=False):
         return result
 
 
-def recognize(path: str, mode='text', crop=None):
+def _get_text_model():
+    # Both OCR modes share this lazy instance under image_work_lock. The
+    # default short-side floor of 736 turns 1100 x 220 into 3680 x 736.
+    # Cap only detection. RapidOCR still reads the individual text regions
+    # from its higher resolution input and formula cell reads skip detection.
+    global _text_model
+    if _text_model is None:
+        from rapidocr import RapidOCR
+        _text_model = RapidOCR(params={'Det.limit_type': 'max', 'Det.limit_side_len': 1152})
+    return _text_model
+
+
+def _ocr_image(path, crop):
     from PIL import Image
     with Image.open(path) as source:
         image = opaque_image(source)
         if crop:
             x1, y1, x2, y2 = crop
             image = image.crop((int(x1*image.width), int(y1*image.height), int(x2*image.width), int(y2*image.height)))
-        if max(image.size) > 2400:
+        if min(image.size) and max(image.size) > 2400:
             image.thumbnail((2400, 2400))
+        return image
+
+
+def _text_image(image):
+    # RapidOCR can re-enlarge a sliver to its minimum side or round the
+    # short side to zero on its 32-pixel grid. Add margins, never stretch it.
+    from PIL import ImageOps
+    if min(image.size) == 0:
+        from .formula_images import OCRInputError
+        raise OCRInputError('选区太小，请重新裁剪包含完整文字的区域。')
+    minimum = max(32, (max(image.size) + 31) // 32)
+    if min(image.size) >= minimum:
+        return image
+    dx, dy = max(0, minimum - image.width), max(0, minimum - image.height)
+    return ImageOps.expand(image, (dx//2, dy//2, dx-dx//2, dy-dy//2), fill='white')
+
+
+def _read_formula_text(crop, detect):
+    import numpy as np
+    value = _get_text_model()(np.asarray(crop), use_det=detect, use_cls=False, use_rec=True)
+    return list(zip(value.txts or [], value.scores or []))
+
+
+def recognize(path: str, mode='text', crop=None):
+    global _formula_model
+    with image_work_lock:
+        image = _ocr_image(path, crop)
         if mode == 'formula':
-            from .formula_images import validate_formula_image
+            from .formula_images import recognize_formula, validate_formula_image
             validate_formula_image(image)
-        with _ocr_lock:
-            global _text_model, _formula_model
-            if mode == 'formula':
+            if _formula_model is None:
                 from rapid_latex_ocr import LaTeXOCR
-                if _formula_model is None:
-                    _formula_model = LaTeXOCR()
-                from .formula_images import recognize_formula
-                def read_text(crop, detect):
-                    global _text_model
-                    from rapidocr import RapidOCR
-                    import numpy as np
-                    if _text_model is None:
-                        _text_model = RapidOCR()
-                    value = _text_model(np.asarray(crop),use_det=detect,use_cls=False,use_rec=True)
-                    return list(zip(value.txts or [], value.scores or []))
-                return recognize_formula(_formula_model, image, text_reader=read_text)
-            from rapidocr import RapidOCR
-            import numpy as np
-            if _text_model is None:
-                _text_model = RapidOCR()
-            result = _text_model(np.asarray(image),use_det=True,use_cls=True,use_rec=True)
-            texts = list(result.txts or [])
-            scores = list(result.scores or [])
-            lines = [{'text': str(t), 'confidence': float(s), 'uncertain': float(s) < .85} for t, s in zip(texts, scores)]
-            return {'text': '\n'.join(texts), 'steps': split_steps('\n'.join(texts)), 'lines': lines, 'engine': 'RapidOCR / Paddle 系列 ONNX', 'elapsed': float(getattr(result, 'elapse', 0) or 0), 'needs_confirmation': True, 'note': '识别分数不是数学正确率。低分行、分数、负号和矩阵行列需要人工确认。'}
+                _formula_model = LaTeXOCR()
+            return recognize_formula(_formula_model, image, text_reader=_read_formula_text)
+
+        image = _text_image(image)
+        import numpy as np
+        result = _get_text_model()(np.asarray(image), use_det=True, use_cls=True, use_rec=True)
+        texts = list(result.txts or [])
+        scores = list(result.scores or [])
+        lines = [{'text': str(t), 'confidence': float(s), 'uncertain': float(s) < .85} for t, s in zip(texts, scores)]
+        return {'text': '\n'.join(texts), 'steps': split_steps('\n'.join(texts)), 'lines': lines, 'engine': 'RapidOCR / Paddle 系列 ONNX', 'elapsed': float(getattr(result, 'elapse', 0) or 0), 'needs_confirmation': True, 'note': '识别分数不是数学正确率。低分行、分数、负号和矩阵行列需要人工确认。'}
 
 
 def run_ocr_job(job_id: str, data_dir: str, database_url=None):

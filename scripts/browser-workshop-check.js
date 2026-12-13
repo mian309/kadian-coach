@@ -2,8 +2,9 @@ async(page,base='http://127.0.0.1:8769')=>{
  const errors=[];page.on('pageerror',error=>errors.push(String(error)));
  await page.emulateMedia({reducedMotion:'reduce'});await page.setViewportSize({width:1440,height:1050});await page.goto(base);
  await page.getByRole('button',{name:'开始一次练习',exact:true}).waitFor();
- await page.getByRole('button',{name:'知识实验室',exact:true}).click();
- const nav=page.locator('.workshop-switcher button');await nav.nth(1).click();
+ await page.getByRole('navigation',{name:'主导航',exact:true}).getByRole('button',{name:'知识实验室',exact:true}).click();
+ const nav=page.getByRole('navigation',{name:'知识实验室模块',exact:true});
+ await nav.getByRole('button',{name:/^入门三课/}).click();
  const answers=[[0,1],[1,2],[1,2]];
  for(let i=0;i<3;i++){
    await page.locator('.foundation-tabs button').nth(i).click();
@@ -12,7 +13,7 @@ async(page,base='http://127.0.0.1:8769')=>{
  }
  await page.setViewportSize({width:390,height:844});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Foundation mobile overflow');
- await page.setViewportSize({width:1440,height:1050});await nav.nth(2).click();
+ await page.setViewportSize({width:1440,height:1050});await nav.getByRole('button',{name:/^几何实验/}).click();
  await page.getByRole('button',{name:'压成直线',exact:true}).click();
  await page.getByRole('button',{name:'面积归零',exact:true}).click();await page.getByRole('button',{name:'核对预测',exact:true}).click();
  if(!(await page.locator('.geometry-result').innerText()).includes('预测正确')||!(await page.locator('.geometry-result').innerText()).includes('不可逆'))throw new Error('Singular prediction failed');
@@ -34,7 +35,7 @@ async(page,base='http://127.0.0.1:8769')=>{
  await page.setViewportSize({width:390,height:844});await page.locator('.geometry-canvas').scrollIntoViewIfNeeded();
  await page.screenshot({path:'output/playwright/v1.6-geometry-mobile.png',animations:'disabled'});
  if(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth))throw new Error('Geometry mobile overflow');
- await page.setViewportSize({width:1440,height:1050});await nav.nth(3).click();
+ await page.setViewportSize({width:1440,height:1050});await nav.getByRole('button',{name:/^消元训练/}).click();
  await page.locator('.elimination-stage').waitFor();
  const response=()=>page.waitForResponse(r=>r.url().endsWith('/api/elimination/progress')&&r.request().method()==='POST');
  const act=async(name)=>{const pending=response();await page.getByRole('button',{name,exact:true}).click();const r=await pending;if(!r.ok())throw new Error('Elimination API '+r.status());return r.json();};

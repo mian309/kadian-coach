@@ -4,7 +4,11 @@ async(page,base='http://127.0.0.1:8769')=>{
  await page.context().route('**/api/**',pace);
  const errors=[];page.on('pageerror',error=>errors.push(String(error)));
  await page.setViewportSize({width:1440,height:1050});await page.goto(base);
- const enter=async()=>{await page.getByRole('button',{name:'知识实验室',exact:true}).click();await page.locator('.workshop-switcher button').nth(3).click();await page.locator('.elimination-stage').waitFor();};
+ const enter=async(target=page)=>{
+   await target.getByRole('navigation',{name:'主导航',exact:true}).getByRole('button',{name:'知识实验室',exact:true}).click();
+   await target.getByRole('navigation',{name:'知识实验室模块',exact:true}).getByRole('button',{name:/^消元训练/}).click();
+   await target.locator('.elimination-stage').waitFor();
+ };
  await enter();
  const action=async(name)=>{const pending=page.waitForResponse(r=>r.url().endsWith('/api/elimination/progress')&&r.request().method()==='POST');await page.getByRole('button',{name,exact:true}).click();const response=await pending;return {status:response.status(),data:await response.json()};};
  const fill=async(values)=>{for(let i=0;i<values.length;i++)await page.getByRole('textbox',{name:`目标行结果第 ${i+1} 列`,exact:true}).fill(values[i]);};
@@ -12,7 +16,7 @@ async(page,base='http://127.0.0.1:8769')=>{
  await page.reload();await enter();
  if(await page.locator('.elimination-history button').count()!==2)throw new Error('Reload lost history');
  if(!await page.locator('.training-feedback').textContent().then(t=>t.includes('已随账号保存')))throw new Error('Save status missing');
- const second=await page.context().newPage();await second.goto(base);await second.getByRole('button',{name:'知识实验室',exact:true}).click();await second.locator('.workshop-switcher button').nth(3).click();await second.locator('.elimination-stage').waitFor();
+ const second=await page.context().newPage();await second.goto(base);await enter(second);
  await action('撤销最近一步');
  const pending=second.waitForResponse(r=>r.url().endsWith('/api/elimination/progress')&&r.request().method()==='POST');await second.getByRole('button',{name:'撤销最近一步',exact:true}).click();if((await pending).status()!==409)throw new Error('Concurrent stale update not rejected');
  await second.getByRole('button',{name:'重新载入保存进度',exact:true}).click();await second.waitForFunction(()=>document.querySelectorAll('.elimination-history button').length===1);await second.close();
