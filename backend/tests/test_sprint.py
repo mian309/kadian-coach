@@ -87,6 +87,36 @@ def test_preserve_scope_honest_deferrals_and_prerequisite_gaps(learner):
     apply(client, body, options[0])
 
 
+def test_one_day_focus_keeps_due_retest_even_if_only_part_of_topic_fits(learner):
+    client, _ = learner
+    good = client.post('/api/sessions', json={'exercise_id': 'det-01', 'steps': ['det(A)=5']}).json()
+    item = client.post('/api/sessions/' + good['id'] + '/variant', json={}).json()
+    with client.app.state.db() as db:
+        variant = db.get(Variant, item['id'])
+        variant.completed = True
+        variant.first_correct = True
+        variant.due_at = now() - timedelta(minutes=1)
+        db.commit()
+    body = command(days=1, scope=['determinant', 'matrix-product'])
+    balanced, focus, full = compare(client, body)
+    assert focus['scope'] == ['determinant']
+    assert focus['days'][0]['reserved'] == 8
+    assert focus['deferred'] > 0
+    assert balanced['deferred'] == 0
+    assert full['days'][0]['reserved'] == 8
+    apply(client, body, focus)
+
+
+def test_stale_confirmation_returns_conflict_after_scope_has_changed(learner):
+    client, _ = learner
+    post(client, 'plan', **command(scope=['determinant']))
+    post(client, 'plan', **command(version=1, scope=['matrix-product']))
+    response = client.post('/api/exam/acknowledge', json={
+        'expected_version': 1, 'task_id': 'read:determinant', 'done': True})
+    assert response.status_code == 409
+    assert client.get('/api/exam').json()['spent_today'] == 0
+
+
 def test_preview_validates_owner_version_and_dates(learner):
     client, _ = learner
     body = command()
@@ -175,6 +205,28 @@ def test_check_spend_is_not_refunded_or_double_charged_on_scope_changes(learner)
         body = command(scope=topics, version=version)
         state = apply(client, body, compare(client, body)[2])
         assert state['spent_today'] == 4
+
+
+def test_removed_topics_stay_completed_but_never_charge_the_next_day(learner, monkeypatch):
+    client, _ = learner
+    base = now()
+    post(client, 'plan', **command(scope=['determinant']))
+    post(client, 'acknowledge', expected_version=1, task_id='read:determinant', done=True)
+    submitted = client.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+    hidden = post(client, 'plan', **command(version=2, scope=['matrix-product']))
+    assert hidden['spent_today']==15
+    monkeypatch.setattr('coach.exam.now', lambda: base + timedelta(days=1))
+    assert client.get('/api/exam').json()['spent_today']==0
+    restore = command(days=2, budget=20, version=3, scope=['determinant'])
+    restored = apply(client, restore, compare(client, restore)[2])
+    assert restored['spent_today']==0
+    assert {t['id'] for t in restored['plan']['tasks'] if t['done']} == {'read:determinant','exercise:determinant'}
+    exercise = next(t for t in restored['plan']['tasks'] if t['kind']=='exercise')
+    assert exercise['action']['id']==submitted['id']
+    assert exercise['date']==hidden['today']
+    # A repeated request should not move that reading credit across midnight.
+    confirmed = post(client, 'acknowledge', expected_version=4, task_id='read:determinant', done=True)
+    assert confirmed['spent_today']==0
 
 
 def test_today_over_budget_does_not_reduce_tomorrows_capacity(learner):

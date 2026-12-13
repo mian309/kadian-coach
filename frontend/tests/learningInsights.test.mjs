@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { bridges, chooseTopic, filterMistakes, prerequisiteOptions } from '../src/learningInsights.ts';
+import { bridges, chooseTopic, filterMistakes, prerequisiteOptions, repairPath } from '../src/learningInsights.ts';
 
 test('each prerequisite has a specific bridge, retrieval question and check',()=>{
   const edges=Object.keys(bridges);
@@ -43,4 +43,17 @@ test('archive filters intersect and corrected recurring problems stay visible',(
   assert.deepEqual(filterMistakes(mistakes,'corrected','det'),[mistakes[0]]);
   assert.deepEqual(filterMistakes(mistakes,'all','det','前提未满足'),[mistakes[2]]);
   assert.equal(mistakes.length,3);
+});
+
+test('trace the nearest unresolved prerequisite without guessing from an unpracticed topic',()=>{
+  const topics={goal:{prerequisites:['a','b','missing']},a:{prerequisites:['goal','d','c']},
+    b:{prerequisites:['d','e']},c:{prerequisites:['f']},d:{},e:{},f:{}};
+  const progress=Object.fromEntries(Object.keys(topics).map(id=>[id,{status:'unpracticed',open:0}]));
+  assert.deepEqual(repairPath('goal',topics,progress,[]),[]);
+  Object.assign(progress,{c:{status:'needs_repair',open:1},e:{status:'needs_repair',open:2},f:{status:'needs_repair',open:3}});
+  assert.deepEqual(repairPath('goal',topics,progress,[]),['goal','b','e']);
+  assert.deepEqual(repairPath('goal',topics,progress,['b']),['goal','a','c']);
+  assert.deepEqual(repairPath('a',topics,progress,['goal','c']),[]);
+  progress.a={status:'needs_repair',open:1};
+  assert.deepEqual(repairPath('goal',topics,progress,[]),['goal','a']);
 });

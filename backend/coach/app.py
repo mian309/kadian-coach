@@ -32,6 +32,7 @@ from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
 from . import exam
+from .practice_selection import can_answer_variant, can_revise_session, last_submission_at
 from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
 from .course_catalog import CHAPTERS, TOPICS
 from .course_content import COURSE_LESSONS
@@ -127,6 +128,7 @@ def user_json(user):
 
 def session_json(row, full=True):
     data = {'id': row.id, 'exercise_id': row.exercise_id, 'title': get_exercise(row.exercise_id)['title'], 'input_mode': row.input_mode, 'upload_id': row.upload_id, 'diagnosis': row.diagnosis, 'max_hint': row.max_hint, 'created_at': stamp(row.created_at), 'updated_at': stamp(row.updated_at), 'revision_count': len(row.revisions)}
+    data['last_submitted_at'] = stamp(last_submission_at(row), timespec='microseconds')
     if full:
         data.update(steps=row.steps, hints=row.hints, events=row.events, appeals=row.appeals, revisions=row.revisions)
     return data
@@ -460,7 +462,7 @@ def create_app(data_dir=None, testing=False):
         row = owned(db, LearningSession, session_id, user)
         if body.expected_revision != len(row.revisions):
             raise HTTPException(409, '这份练习已在其他窗口更新，请从学习记录重新打开后再修改。')
-        if len(row.revisions) >= 100: raise HTTPException(409, '本次练习已达到修订上限，请新建练习。')
+        if not can_revise_session(row): raise HTTPException(409, '本次练习已达到修订上限，请新建练习。')
         diagnosis = assess(get_exercise(row.exercise_id), body.steps, testing)
         revised_at = now()
         changed = db.execute(update(LearningSession).where(
@@ -531,18 +533,22 @@ def create_app(data_dir=None, testing=False):
     def variant(session_id: str, user=Depends(current_user), db=Depends(db_session)):
         row = owned(db, LearningSession, session_id, user)
         if row.diagnosis['status'] != 'verified': raise HTTPException(409, '请先修正并完成当前题目的核验。')
-        return variant_json(make_variant(db, user, row))
+        return {**variant_json(make_variant(db, user, row)), 'teaching_example': row.input_mode == 'sample'}
 
     @app.get('/api/variants')
     def variants(user=Depends(current_user), db=Depends(db_session)):
-        return [variant_json(row) for row in db.scalars(select(Variant).where(Variant.owner_id == user.id).order_by(Variant.created_at.desc()))]
+        items = db.execute(select(Variant, LearningSession.input_mode)
+                           .join(LearningSession, LearningSession.id == Variant.session_id)
+                           .where(Variant.owner_id == user.id, LearningSession.owner_id == user.id)
+                           .order_by(Variant.created_at.desc()))
+        return [{**variant_json(row), 'teaching_example': mode == 'sample'} for row, mode in items]
 
     @app.post('/api/variants/{variant_id}/answer')
     def answer(variant_id: str, body: AnswerBody, user=Depends(current_user), db=Depends(db_session)):
         row = db.scalar(select(Variant).where(Variant.id == variant_id, Variant.owner_id == user.id).with_for_update())
         if not row: raise HTTPException(404, '练习不存在。')
         if row.completed: raise HTTPException(409, '这道练习已经完成，不会重复计入记录。')
-        if row.attempts >= 30: raise HTTPException(409, '本题尝试已达到上限，请回到知识卡复习。')
+        if not can_answer_variant(row): raise HTTPException(409, '本题尝试已达到上限，请回到知识卡复习。')
         correct = check_answer(row.payload['answer'], body.answer)
         attempts = row.attempts + 1
         first_correct = correct if row.first_correct is None else row.first_correct
@@ -567,12 +573,11 @@ def create_app(data_dir=None, testing=False):
         source = owned(db, Variant, variant_id, user)
         if source.is_retest or not source.due_at or source.due_at > now(): raise HTTPException(409, '三日复测还未到时间。')
         row = owned(db, LearningSession, source.session_id, user)
-        return variant_json(make_variant(db, user, row, True))
+        return {**variant_json(make_variant(db, user, row, True)), 'teaching_example': row.input_mode == 'sample'}
 
     @app.get('/api/progress')
     def progress(user=Depends(current_user), db=Depends(db_session)):
-        rows = list(db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id)))
-        all_variants = list(db.scalars(select(Variant).where(Variant.owner_id == user.id)))
+        rows, all_variants = exam.records_for(db, user.id)
         initial = [v for v in all_variants if not v.is_retest]
         retests = [v for v in all_variants if v.is_retest]
         concepts = []
@@ -586,7 +591,17 @@ def create_app(data_dir=None, testing=False):
         for days_ago in range(6, -1, -1):
             day = today - timedelta(days=days_ago)
             week.append({'date': str(day), 'count': counts[day]})
-        return {'sessions': len(rows), 'corrected': sum(r.diagnosis['status'] == 'verified' for r in rows), 'independent_correct': sum(v.first_correct is True for v in initial), 'independent_attempted': sum(v.first_correct is not None for v in initial), 'retest_correct': sum(v.first_correct is True for v in retests), 'retest_attempted': sum(v.first_correct is not None for v in retests), 'due_count': sum(bool(v.due_at and v.due_at <= now() and not any(r.session_id == v.session_id for r in retests)) for v in initial), 'hint_count': sum(r.max_hint for r in rows), 'concepts': concepts, 'week': week, 'note': '仅统计本账号最近 30 天操作；首次答对、尝试后答对与三日复测分别记录。教学示例也保留来源标记。'}
+        return {
+            'excludes_samples': True, 'sessions': len(rows),
+            'corrected': sum(r.diagnosis['status'] == 'verified' for r in rows),
+            'independent_correct': sum(v.first_correct is True for v in initial),
+            'independent_attempted': sum(v.first_correct is not None for v in initial),
+            'retest_correct': sum(v.first_correct is True for v in retests),
+            'retest_attempted': sum(v.first_correct is not None for v in retests),
+            'due_count': len(exam.due_tasks(all_variants)), 'hint_count': sum(r.max_hint for r in rows),
+            'concepts': concepts, 'week': week,
+            'note': '统计本账号保留的自主练习。独立首答与三日复测分别记录。教学示例可在历史中查看，不计入学习进度。',
+        }
 
     @app.post('/api/documents')
     async def add_document(file: UploadFile = File(), user=Depends(current_user), db=Depends(db_session)):

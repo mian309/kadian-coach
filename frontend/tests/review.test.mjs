@@ -33,3 +33,15 @@ test('recommendations are bounded and inputs are not mutated',()=>{
  assert.deepEqual(result.map(r=>r.target),['r','b','c']);
  assert.equal(JSON.stringify(records),copy);
 });
+test('revisiting an older attempt can correct a later error, a hint cannot',()=>{
+ const first={...record('a','det-01','verified','2026-11-30'),last_submitted_at:'2026-12-03T01:00:00.000007Z'};
+ const second={...record('b','det-01','needs_revision','2026-12-02'),last_submitted_at:'2026-12-03T01:00:00.000006Z',updated_at:'2026-12-04'};
+ assert.deepEqual(latestAttempts([second,first]),[first]);
+ assert.deepEqual(nextActions([second,first],[],[]),[]);
+});
+test('never recommend a blocked submission or teaching variant as independent practice',()=>{
+ const recordAtLimit={...record('older','rank-01','needs_revision','2026-12-01'),revision_count:100};
+ const variants=[{completed:false,attempts:30},{completed:false,teaching_example:true}];
+ assert.deepEqual(nextActions([recordAtLimit],variants,[]).map(r=>[r.action,r.target]),[['exercise','rank-01']]);
+ assert.equal(nextActions([],[{completed:false,attempts:29}],[])[0].action,'practice');
+});

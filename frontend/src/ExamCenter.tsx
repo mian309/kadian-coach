@@ -5,6 +5,8 @@ import { configKey, completed, quizReview, resumePlan, savedSelection, type Stud
 import { useQuizAutosave, type SaveAnswers } from './useQuizAutosave';
 import { ChapterPicker } from './CourseLesson';
 import { InsightDesk } from './InsightDesk';
+import { DraftEdit } from './draftEdit';
+import type { PlanSubmission } from './sprint';
 import { SprintPreview } from './SprintPreview';
 import type { ExamLink } from './study';
 import { CourseScope } from './CourseScope';
@@ -28,7 +30,9 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
   const [data, setData] = useState<ExamDashboard | null>(null);
   const [tab, setTab] = useState<Tab>(initial.tab);
   const [insightLink, setInsightLink] = useState<ExamLink>(initial);
+  const rememberedInsight = useRef<ExamLink>(initial.tab === 'map' || initial.tab === 'errors' ? initial : {tab:'map'});
   const openInsight = (link: ExamLink) => {
+    rememberedInsight.current = link;
     setInsightLink(link);
     setTab(link.tab);
     setDestination('insights');
@@ -47,11 +51,11 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
   const [conflict, setConflict] = useState(false);
   const inFlight = useRef(false);
   const panel = useRef<HTMLDivElement>(null);
-  const [destination, setDestination] = useState<'editor' | 'today' | 'report' | 'cards' | 'scope' | 'insights' | null>(initial.tab === 'map' || initial.tab === 'errors' ? 'insights' : null);
+  const [destination, setDestination] = useState<'editor' | 'today' | 'report' | 'cards' | 'scope' | 'insights' | 'error' | null>(initial.tab === 'map' || initial.tab === 'errors' ? 'insights' : null);
   // Move focus only after an explicit transition. Background refreshes must not move the reader.
   useLayoutEffect(() => {
     if (!destination || !panel.current) return;
-    const selectors = {editor: '.exam-plan-editor h2', today: '.exam-notice, .exam-section-heading h2', report: '.exam-report-score',
+    const selectors = {error: '.exam-alert[role=alert]', editor: '.exam-plan-editor h2', today: '.exam-notice, .exam-section-heading h2', report: '.exam-report-score',
       cards: '.exam-revision-card h3', scope: '.exam-check h2', insights: '.insight-desk h2'};
     const target = destination === 'insights' && insightLink.tab === 'map' && insightLink.id && window.innerWidth < 960
       ? '.mastery-current h3' : selectors[destination];
@@ -121,20 +125,49 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     const updated = await api<ExamDashboard>('/exam/acknowledge', 'POST', { expected_version: data!.plan!.version, task_id: task.id, done: !task.done });
     if (alive.current) { setData(updated); setNotice(task.done ? '已撤销这项自报记录。' : '已记录；阅读和回忆不会增加独立首答成绩。'); }
   });
-  async function savePlan(values: { exam_date: string; daily_minutes: number; scope: string[] }) {
-    await run(async () => {
+  async function savePlan(values: PlanSubmission) {
+    const success = await run(async () => {
       const updated = await api<ExamDashboard>('/exam/plan', 'POST', { ...values, expected_version: data?.plan?.version || 0 });
-      drafts.remove('plan');
       if (alive.current) {
         setData(updated); setEditing(false); setTab('today');
         setNotice(guest ? '日程已保存到当前访客空间。换设备前，请在账号设置里注册并保留进度。' : '复习日程已保存。登录同一账号可在其他设备继续。');
         setDestination('today');
       }
+      return true;
     });
+    if (!success && alive.current) setDestination('error');
+    return !!success;
   }
   if (!data) return <section className="exam-loading"><h1>期末复习</h1>{error ? <><p role="alert">{error}</p><button className="button primary" onClick={reload} disabled={busy}>重新加载</button></> : <p role="status">正在加载你的复习安排…</p>}</section>;
-  const plan = data.plan;
   const queue = todayQueue(data);
+  const plan = data.plan && { ...data.plan, repairs: queue.repairs };
+  const waitingTasks = queue.remaining - queue.overBudget.length;
+  const retests = (items: ExamDashboard['due'], group?: string) => {
+    if (!items.length) return null;
+    const rows = items.map(task => {
+      const resume = task.action.kind === 'variant';
+      return <article className="exam-task exam-task-due" key={task.id}>
+        <div className="exam-task-icon"><RefreshCw size={20} /></div>
+        <div className="exam-task-copy"><span className="exam-task-kind">{resume ? '复测未完成' : '已到复测时间'}</span>
+          <h3>{task.title}</h3><p>{resume ? '接着完成上次打开的复测，保留已有作答记录。' : '距离独立练习已满三天，换一道题看看还记得多少。'}</p>
+        </div>
+        <span className="exam-minutes">约 {task.minutes} 分钟</span>
+        <button className="button primary" disabled={busy} onClick={() => act(task.action)}>{resume ? '继续复测' : '开始复测'}</button>
+      </article>;
+    });
+    return group ? <details className="exam-due-group">
+      <summary>{group} · {items.length} 道</summary>
+      {rows}
+    </details> : rows;
+  };
+  const optionalRetests = () => (queue.overBudget.length > 0 || queue.outsideScope.length > 0) && (
+    <section className="exam-optional-retests" aria-label="其他到期复测">
+      <h3>其他到期复测</h3>
+      <p>以下复测未占用今天的计划时间。可改天再做，今天完成会计入已用时间。</p>
+      {retests(queue.overBudget, '今日剩余时间不足')}
+      {retests(queue.outsideScope, '本次考试范围外')}
+    </section>
+  );
   const completed = plan?.tasks.filter(t => t.done).length || 0;
   const days = plan ? daysBetween(data.today, plan.exam_date) : null;
   const report = data.latest?.report;
@@ -147,25 +180,31 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
       <div className="exam-summary-stat"><strong>{plan ? `${completed} / ${plan.tasks.length}` : '先摸底，再安排'}</strong><span>{plan ? '已完成任务（含自报阅读）' : '按考纲选择章节与专题'}</span></div>
     </section>
     <nav className="exam-tabs" aria-label="复习内容">{TABS.map(t => <button key={t.id} disabled={busy} aria-pressed={tab === t.id} onClick={() => {
-      if (t.id === 'map' || t.id === 'errors') openInsight({tab:t.id});
+      if (t.id === 'map' || t.id === 'errors') openInsight({...rememberedInsight.current,tab:t.id});
       else setTab(t.id);
     }}>{t.title}{t.id === 'check' && data.draft && <span className="exam-dot" aria-label="有未完成检测" />}</button>)}</nav>
-    {error && <div className="exam-alert" role="alert"><span>{error}</span><button className="text-button" onClick={reload} disabled={busy}>刷新记录</button></div>}
+    {error && <div className="exam-alert" role="alert" tabIndex={-1}><span>{error}</span><button className="text-button" onClick={reload} disabled={busy}>刷新记录</button></div>}
     {notice && <p className="exam-notice" tabIndex={-1} role="status">{notice}</p>}
     {/* Keep unsaved fields across review tabs without showing a second form in the active panel. */}
     {(editing || !plan) && <div hidden={tab !== 'schedule'}>
       <PlanEditor drafts={drafts} key={configKey(plan)} data={data} busy={busy} onSave={savePlan} onClose={() => setEditing(false)} />
     </div>}
     {tab === 'today' && <>
+      {!plan && queue.due.length > 0 && <section className="exam-unplanned-retests" aria-label="到期复测">
+        <div className="exam-section-heading"><div><h2>到期复测 · {queue.due.length} 道</h2>
+          <p>预计共 {queue.minutes} 分钟。可以直接复测，随时再制定学习计划。</p></div></div>
+        {retests(queue.due)}
+      </section>}
       {!plan ? <section className="exam-welcome"><div><h2>先知道哪里卡，再决定练什么。</h2><p>选好日期和每天能用的时间，计划会结合摸底结果与最近的推导记录安排专题。每项任务都能直接开始。</p><div className="exam-actions"><button className="button primary" onClick={openEditor}>制定我的复习计划 <ArrowRight size={17} /></button><button className="button secondary" onClick={() => setTab('check')} disabled={busy}>{data.draft ? '继续章节摸底' : '按考试范围摸底'}</button></div></div><ol className="exam-path"><li><span>01</span><div><strong>找到卡点</strong><p>错在哪一步，缺哪个条件。</p></div></li><li><span>02</span><div><strong>换题自己做</strong><p>把看懂转成独立作答。</p></div></li><li><span>03</span><div><strong>隔几天再检验</strong><p>三日复测检查能否保留。</p></div></li></ol></section> : <section className="exam-today">
         <div className="exam-section-heading"><div><h2 tabIndex={-1}>今天，从这里开始</h2><p>接下来约 {queue.minutes} 分钟，今天已完成任务按 {queue.spent} 分钟预留。均为任务估算，非实际计时。</p></div><span className="exam-date">{data.today.slice(5).replace('-', ' / ')}</span></div>
         {plan.expired && <div className="exam-alert">考试日期已过。调整日期后可继续排期；已完成记录会保留。<button className="text-button" onClick={openEditor}>调整日期</button></div>}
         {plan.adjustment && <Adjustment plan={plan} today={data.today} busy={busy} onRepair={act}/>}
         {plan.overdue > 0 && !plan.expired && <p className="exam-soft-note">还有 {plan.overdue} 项过去的安排未完成，已优先纳入今日候选。调整计划可从今天重新排期。</p>}
-        {queue.due.map(task => <article className="exam-task exam-task-due" key={task.id}><div className="exam-task-icon"><RefreshCw size={20} /></div><div className="exam-task-copy"><span className="exam-task-kind">已到复测时间</span><h3>{task.title}</h3><p>距离独立练习已满三天，现在换一道题检查保留情况。</p></div><span className="exam-minutes">约 {task.minutes} 分钟</span><button className="button primary" disabled={busy} onClick={() => act(task.action)}>开始复测</button></article>)}
+        {retests(queue.due)}
         {queue.tasks.map(task => <TaskRow key={task.id} task={task} card={data.cards[task.concept_id ?? '']} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}
-        {!queue.tasks.length && !queue.due.length && <div className="exam-empty"><CheckCircle2 size={26} /><h3>{completed === plan.tasks.length ? '这份计划中的任务已完成' : plan.expired ? '调整日期后继续复习' : queue.remaining > 0 ? '剩余预算放不下下一项任务' : '今天的安排已完成，或下一项尚未到日期'}</h3><p>完成计划不代表全部掌握。还可以检查独立首答与复测记录，或到日程提前学习下一项。</p><button className="button secondary" onClick={() => setTab('schedule')}>查看完整日程</button></div>}
-        {queue.remaining > 0 && <p className="exam-soft-note">当天预算内还有 {queue.remaining} 项未放入此列表。可到日程查看，或调整每天的投入时间。</p>}
+        {!queue.tasks.length && !queue.due.length && <div className="exam-empty"><CheckCircle2 size={26} /><h3>{plan.expired ? '调整日期后继续复习' : queue.remaining > 0 ? '今日剩余时间不足以安排下一项' : completed === plan.tasks.length ? '这份计划中的任务已完成' : '今天的安排已完成，或下一项尚未到日期'}</h3><p>完成计划不代表全部掌握。还可以检查独立首答与复测记录，或到日程提前学习下一项。</p><button className="button secondary" onClick={() => setTab('schedule')}>查看完整日程</button></div>}
+        {waitingTasks > 0 && <p className="exam-soft-note">今天的时间还差一些，有 {waitingTasks} 项计划任务暂未排入。可到复习日程查看，或调整每天的投入时间。</p>}
+        {optionalRetests()}
         {plan.deferred > 0 && <div className="exam-alert">考前时间不足，{plan.deferred} 项尚未排入。建议缩小复习范围或增加每天的时间。<button className="text-button" onClick={openEditor}>调整安排</button></div>}
         {days !== null && days >= 0 && days < 3 && <p className="exam-soft-note">距离考试不足三天，今天新做的独立练习来不及在考前完成三日复测；可考后继续检验。</p>}
       </section>}
@@ -175,12 +214,15 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     {(tab === 'map' || tab === 'errors') && <InsightDesk
       key={JSON.stringify(insightLink)} data={data} initial={insightLink} busy={busy}
       onLearn={onLearn} onAction={onAction} onOpen={openInsight}
+      onRemember={link=>{rememberedInsight.current=link;}}
       onQuiz={id=>{setCheckScope([id]);setTab('check');setDestination('scope');}} />}
     {(tab === 'today' || tab === 'schedule') && plan?.prerequisite_gaps && plan.prerequisite_gaps.length > 0 && <details className="course-gap"><summary>所选范围有前置知识未纳入计划</summary><p>计划尊重你的考试范围；遇到这些卡点时，可以先回看下面的知识。</p>{plan.prerequisite_gaps.map(gap => <div key={gap.id}><strong>{data.cards[gap.id].title}</strong><span> 建议先理解：</span>{gap.needs.map(id => <button className="text-button" key={id} onClick={() => onLearn(id)}>{data.cards[id].title}</button>)}</div>)}</details>}
     {tab === 'schedule' && plan && <section className="exam-schedule"><div className="exam-section-heading"><div><h2>每天都有具体的一步</h2><p>完成情况自动核验；“补条件”和“主动回忆”为本人确认。重排保留已安排题目，练习与独立题按同题核验。</p></div><button className="text-button" onClick={openEditor}><RefreshCw size={15} />从今天重排</button></div>
       {plan.adjustment && <Adjustment plan={plan} today={data.today} busy={busy} onRepair={act}/>}
+      {retests(queue.due, '今日已安排的复测')}
+      {optionalRetests()}
       {Array.from(new Set(plan.tasks.map(t => t.date))).sort((a, b) => (a || '9999').localeCompare(b || '9999')).map(day => <section className="exam-day" key={day || 'deferred'}><div className="exam-day-label"><strong>{day ? day.slice(5).replace('-', ' / ') : '待安排'}</strong><span>{day === data.today ? '今天' : day && day < data.today ? '此前安排' : day ? '复习日' : '预算不足'}</span><small>约 {plan.tasks.filter(t => t.date === day).reduce((n, t) => n + t.minutes, 0)} 分钟</small></div><div className="exam-day-tasks">{plan.tasks.filter(t => t.date === day).map(task => <TaskRow key={task.id} task={task} card={data.cards[task.concept_id ?? '']} busy={busy} onAct={act} onAcknowledge={acknowledge} />)}</div></section>)}
-      <p className="exam-soft-note">到期的三日复测会在“今日复习”优先出现，占用当天预算。没有排满的日期可以休息，不会自动添加无关任务。</p>
+      <p className="exam-soft-note">考试范围内的到期复测优先安排。每日任务时长与复测时长分开列出，两者共用当天的复习时间。</p>
     </section>}
     {(tab === 'check' || data.draft) && <section className="exam-check" hidden={tab !== 'check'}>
       <div className="exam-section-heading"><div><h2 tabIndex={-1}>{data.draft ? `章节摸底 · ${data.draft.form} 卷 · ${data.draft.questions.length} 题` : '先选考试范围，再找复习起点'}</h2><p>每专题 2 题，预计每题 1 分钟。先独立作答，整套提交后显示解析。</p></div>{!data.draft && <button className="button primary" onClick={begin} disabled={busy || !checkScope.length}>{report ? '按所选范围再检测' : '开始章节摸底'}</button>}</div>
@@ -244,32 +286,71 @@ function Adjustment({plan, today, busy=false, onRepair, onToday}: {
   </aside>;
 }
 
-function PlanEditor({ data, busy, onSave, onClose, drafts }: { drafts: StudyDrafts; data: ExamDashboard; busy: boolean; onSave: (value: { exam_date: string; daily_minutes: number; scope: string[] }) => Promise<void>; onClose: () => void }) {
+function PlanEditor({ data, busy, onSave, onClose, drafts }: { drafts: StudyDrafts; data: ExamDashboard; busy: boolean; onSave: (value: PlanSubmission) => Promise<boolean>; onClose: () => void }) {
   const config = configKey(data.plan);
   const defaults = {exam_date:data.plan?.exam_date || dayOffset(data.today,14), daily_minutes:data.plan?.daily_minutes || 45, scope:data.plan?.scope || Object.keys(data.cards)};
-  const [restored] = useState(() => {
-    const old = drafts.read<{base:string; values:PlanInput}>('plan');
-    return resumePlan(config, data.cards, old);
+  const [{editor,restored}] = useState(() => {
+    const editor = new DraftEdit<{base:string;values:PlanInput}>(drafts,'plan');
+    return {editor, restored:resumePlan(config,data.cards,editor.open())};
   });
   const [fields,setFields] = useState(restored ?? defaults);
   const [status,setStatus] = useState(restored ? '已恢复本机草稿，确认后才会更新日程。' : '');
+  const [other,setOther] = useState(false);
   const {exam_date:examDate, daily_minutes:minutes, scope} = fields;
-  function edit(part: Partial<PlanInput>) {
+  useEffect(()=>{
+    const check=()=>setOther(editor.changed());
+    window.addEventListener('storage',check);
+    window.addEventListener('focus',check);
+    return ()=>{
+      window.removeEventListener('storage',check);
+      window.removeEventListener('focus',check);
+    };
+  },[editor]);
+  function edit(part: Partial<PlanInput>, replace=false) {
     const values = {...fields,...part};
     setFields(values);
-    setStatus(drafts.write('plan',{base:config,values}) ? '已自动保存到本机，确认后才会更新日程。' : '本机暂时无法保存草稿，请确认后再离开。');
+    const result=editor.save({base:config,values},replace);
+    setOther(result==='conflict');
+    setStatus(result==='saved' ? '已自动保存到本机，确认后才会更新日程。' : '本机暂时无法保存草稿，请确认后再离开。');
   }
-  const submit = (e: FormEvent) => { e.preventDefault(); if (e.currentTarget.querySelector('.sprint-preview[data-open="true"]')) return; if (scope.length) void onSave({ exam_date: examDate, daily_minutes: minutes, scope }); };
+  function restoreOther() {
+    const incoming=resumePlan(config,data.cards,editor.open());
+    setFields(incoming ?? defaults);
+    setStatus(incoming ? '已载入另一页的计划草稿。' : '另一页已清除或更新计划，请刷新进度核对日程。');
+    setOther(false);
+  }
+  function discard() {
+    const result=editor.save(undefined);
+    if (result==='conflict') {setOther(true);return;}
+    if (result==='unavailable') {setStatus('暂时无法清除本机草稿，请重试。');return;}
+    setFields(defaults);setStatus('');
+  }
+  async function apply(values:PlanSubmission) {
+    if (editor.changed()) {setOther(true);return;}
+    if (await onSave(values)) editor.save(undefined);
+  }
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (scope.length && !other && !e.currentTarget.querySelector('.sprint-preview[data-open="true"]'))
+      void apply({ exam_date:examDate,daily_minutes:minutes,scope });
+  };
   const available = Math.max(0, daysBetween(data.today, examDate) + 1) * minutes;
   const estimated = scopeMinutes(scope, data.topics);
   return <form className="exam-plan-editor" onSubmit={submit}><div className="exam-section-heading"><h2 tabIndex={-1}>{data.plan ? '调整你的复习安排' : '给复习留一段可完成的时间'}</h2>{data.plan && <button type="button" className="icon-button" aria-label="关闭计划设置" onClick={onClose}><X size={19} /></button>}</div>
     <fieldset disabled={busy}><div className="exam-plan-fields"><label>考试日期<input type="date" min={data.today} max={dayOffset(data.today, 30)} required value={examDate} onChange={e => edit({exam_date:e.target.value})} /></label><label>每天可用时间<select aria-label="每天可用时间" value={minutes} onChange={e => edit({daily_minutes:Number(e.target.value)})}>{[20,30,45,60].map(n => <option key={n} value={n}>{n} 分钟</option>)}</select></label></div>
-      <SprintPreview data={data} fields={fields} busy={busy} onApply={onSave}/>
+      {other && <div className="exam-alert plan-conflict" role="alert">
+        <span>另一页已改动计划草稿。本页设置仍在，尚未覆盖另一页。</span>
+        <div className="exam-actions">
+          <button type="button" className="button secondary" onClick={restoreOther}>载入另一页设置</button>
+          <button type="button" className="text-button" onClick={()=>edit({},true)}>用本页设置覆盖草稿</button>
+        </div>
+      </div>}
+      <SprintPreview data={data} fields={fields} busy={busy || other} onApply={apply}/>
       <CourseScope chapters={data.chapters} topics={data.topics} value={scope} onChange={scope=>edit({scope})} label="这轮重点复习哪些专题？"/>
       <p className="exam-soft-note">所选专题完整任务约 {estimated} 分钟，考前可用约 {Number.isFinite(available) ? available : 0} 分钟。含所选专题的检测（每专题 2 题），按章节安排；未包含未来才到期的复测。已完成任务会保留，实际剩余量以生成结果为准。</p>
-      {status && <div className="study-save"><span role="status">{status}</span><button type="button" className="text-button" onClick={()=>{drafts.remove('plan');setFields(defaults);setStatus('');}}>丢弃草稿</button></div>}
+      {status && !other && <div className="study-save"><span role="status">{status}</span><button type="button" className="text-button" onClick={discard}>丢弃草稿</button></div>}
       {!scope.length && <p role="alert">请至少选择一个专题。</p>}
-      <button className="button primary" type="submit" disabled={!scope.length || busy}>{busy ? '正在保存…' : data.plan ? '保存并从今天重排' : '生成我的复习计划'}<ArrowRight size={16} /></button>
+      <button className="button primary" type="submit" disabled={!scope.length || busy || other}>{busy ? '正在保存…' : data.plan ? '保存并从今天重排' : '生成我的复习计划'}<ArrowRight size={16} /></button>
     </fieldset>
   </form>;
 }

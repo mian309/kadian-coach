@@ -1,7 +1,7 @@
 import type { Session, Variant } from './api';
 import { completed } from './studyDrafts.ts';
 import { repairLabel, taskPrompt, todayQueue, type ExamAction, type ExamDashboard } from './exam.ts';
-import { latestAttempts } from './review.ts';
+import { latestAttempts, pendingPractice, revisionLocked } from './review.ts';
 
 export type AnswerResult = {
   first_choice: number; latest_choice: number; correct: number; is_correct: boolean;
@@ -27,7 +27,8 @@ export function recommended(questions: VisualQuestion[]) {
     questions.find(q => !q.result);
 }
 
-export type ExamLink = { tab: 'today' | 'check' | 'schedule' | 'cards' | 'repair' | 'map' | 'errors'; id?: string; scope?: string[]; trail?: string[]; archive?: string; fromWork?: ExamAction };
+export type ExamLink = { tab: 'today' | 'check' | 'schedule' | 'cards' | 'repair' | 'map' | 'errors'; id?: string; scope?: string[]; trail?: string[]; archive?: string;
+  filter?: import('./learningInsights').ErrorFilter; category?: string; limit?: number; fromWork?: ExamAction };
 export type TodayRow = {
   kind: 'due' | 'draft' | 'task' | 'resume' | 'variant' | 'check' | 'schedule' | 'library' | 'repair';
   title: string; detail: string; action?: ExamAction;
@@ -42,7 +43,7 @@ export function todayRows(exam: ExamDashboard, records: Session[], variants: Var
   if (draft) rows.push({ kind: 'draft', title: '继续章节摸底',
     detail: '已答 ' + Object.values(draft.answers).filter(completed).length + ' / ' + draft.questions.length + ' 题' });
   if (plan) {
-    const repair = !plan.expired && plan.repairs?.find(r=>!queue.due.some(d=>d.action.id===r.action.id));
+    const repair = !plan.expired && queue.repairs[0];
     if (repair) rows.push({kind:'repair', title:repairLabel(repair), detail:repair.title,
       action:{...repair.action,focusIssue:true}});
     for (const task of queue.tasks) {
@@ -54,11 +55,13 @@ export function todayRows(exam: ExamDashboard, records: Session[], variants: Var
       title: plan.expired ? '更新考试日期' : '查看复习日程',
       detail: plan.expired ? '上次计划已到期' : queue.remaining ? '今日剩余时间不足，查看后续任务' : '查看计划进度与后续任务' });
   } else {
-    const active = variants.find(v => !v.completed && !rows.some(r => r.action?.id === v.id));
+    const active = variants.find(v => pendingPractice(v) && !rows.some(r => r.action?.id === v.id));
     if (active) rows.push({ kind: 'variant', title: active.is_retest ? '继续复测' : '继续独立练习',
       detail: '上次还有一道题没做完', action: { kind: 'variant', id: active.id } });
     const previous = latestAttempts(records).find(r => r.diagnosis.status !== 'verified');
-    if (previous) rows.push({ kind: 'resume', title: '接着写上次的推导', detail: previous.title,
+    if (previous && revisionLocked(previous)) rows.push({ kind:'resume', title:'重练原题', detail:previous.title,
+      action:{kind:'exercise',id:previous.exercise_id} });
+    else if (previous) rows.push({ kind: 'resume', title: '接着写上次的推导', detail: previous.title,
       action: { kind: 'session', id: previous.id } });
     if (!draft) {
       const weak = exam.remediation?.items.length;

@@ -1,9 +1,13 @@
 """Derive today's order from learning evidence, without changing a saved assignment."""
 from collections import defaultdict
-from datetime import datetime
-
 from .course_catalog import TOPICS, ordered_topics
 from .curriculum import get_exercise
+from .practice_selection import can_answer_variant, can_revise_session, last_submission_at, utc_time
+
+
+def variant_activity(variant):
+    return (utc_time(variant.submissions[-1]['at']) if variant.submissions else variant.created_at,
+            variant.created_at, variant.id)
 
 
 def prioritize(tasks, scope, attempts, sessions, variants):
@@ -15,7 +19,7 @@ def prioritize(tasks, scope, attempts, sessions, variants):
 
     # Reading a hint updates updated_at but is not a new attempt.
     latest = {}
-    for s in sorted(sessions, key=lambda s:(s.created_at, s.id), reverse=True):
+    for s in sorted(sessions, key=lambda s:(last_submission_at(s), s.created_at, s.id), reverse=True):
         if s.input_mode != 'sample':
             latest.setdefault(s.exercise_id, s)
     repairs = []
@@ -33,28 +37,29 @@ def prioritize(tasks, scope, attempts, sessions, variants):
         kind = {'needs_revision': 'revision', 'uncertain': 'uncertain', 'in_progress': 'continue'}[status]
         repairs.append({'concept_id': key, 'exercise_id': s.exercise_id, 'title': exercise['title'],
                         'step': issue + 1 if issue is not None else None, 'kind': kind,
-                        'action': {'kind': 'session', 'id': s.id}})
+                        'action': ({'kind': 'session', 'id': s.id} if can_revise_session(s)
+                                   else {'kind': 'exercise', 'id': s.exercise_id})})
 
-    # A later success on a different exercise cannot resolve this exercise.
-    # A submission can also arrive long after the variant was generated.
-    def last_submission(v):
-        if not v.submissions:
-            return v.created_at
-        return datetime.fromisoformat(v.submissions[-1]['at'].replace('Z', '+00:00')).replace(tzinfo=None)
-
-    practice = {}
-    for v in sorted(variants, key=lambda v:(last_submission(v), v.created_at, v.id), reverse=True):
-        if v.attempts and v.payload['concept_id'] in scope:
-            practice.setdefault((v.payload['exercise_id'], v.is_retest), v)
+    # Each generated variant is a different problem. A newer success on the
+    # same source exercise must not hide an earlier, still answerable variant.
+    seen = set()
     mistakes, corrected = set(), set()
-    for (exercise_id, retest), v in practice.items():
+    for v in sorted(variants, key=variant_activity, reverse=True):
         key = v.payload['concept_id']
+        if not v.attempts or key not in scope:
+            continue
+        exercise_id, retest = v.payload['exercise_id'], v.is_retest
+        latest_attempt = (exercise_id, retest) not in seen
+        seen.add((exercise_id, retest))
         if not v.completed:
+            if not can_answer_variant(v) and not latest_attempt:
+                continue
             mistakes.add((key, retest))
             repairs.append({'concept_id': key, 'exercise_id': exercise_id, 'title': get_exercise(exercise_id)['title'],
                             'step': None, 'kind': 'retest' if retest else 'variant',
-                            'action': {'kind': 'variant', 'id': v.id}})
-        elif v.first_correct is False:
+                            'action': ({'kind': 'variant', 'id': v.id} if can_answer_variant(v)
+                                       else {'kind': 'exercise', 'id': exercise_id})})
+        elif latest_attempt and v.first_correct is False:
             corrected.add((key, retest))
 
     scores, reasons = {}, {}
@@ -99,7 +104,11 @@ def prioritize(tasks, scope, attempts, sessions, variants):
     # Optional links use the same evidence as the order, without replacing assigned tasks.
     priority = {'retest': 0, 'variant': 1, 'revision': 2, 'continue': 3, 'uncertain': 4}
     repairs.sort(key=lambda r: (r['kind'] == 'uncertain', positions[r['concept_id']], priority[r['kind']]))
-    return ranked, repairs
+    unique = {}
+    for item in repairs:
+        # Exhausted attempts can point to the same new exercise.
+        unique.setdefault((item['action']['kind'], item['action']['id']), item)
+    return ranked, list(unique.values())
 
 
 def summarize(original, scheduled, today, reserved):

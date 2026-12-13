@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { revisionLocked, variantLocked } from './review';
 import { ArrowRight, NotebookPen } from 'lucide-react';
 import type { Exercise, Session, Variant } from './api';
 import type { DraftSummary, StudyDrafts } from './studyDrafts';
@@ -30,12 +31,12 @@ export function DraftShelf({drafts, exercises, records, variants, onWork, onVari
     const time = stamp(d.updated);
     if (d.kind==='variant') {
       const item = variants.find(v=>v.id===d.id);
-      if (!item || item.completed) return;
+      if (!item || item.completed || variantLocked(item)) return;
       return {key:d.key, time, title:item.title, label:item.is_retest ? '继续复测' : '继续独立练习',
         detail:'答案待提交', open:()=>onVariant(item)};
     }
     const exercise = exercises.find(e=>e.id===d.exercise);
-    if (!exercise || (d.session && !records.some(s=>s.id===d.session && s.exercise_id===d.exercise &&
+    if (!exercise || (d.session && !records.some(s=>!revisionLocked(s) && s.id===d.session && s.exercise_id===d.exercise &&
       s.revision_count===d.revision && s.input_mode==='text' && !s.upload_id))) return;
     const progress = [d.lines && ('已写 '+d.lines+' 步'),d.fields && ('已填 '+d.fields+' 项')].filter(Boolean);
     return {key:d.key, time, title:exercise.title, label:'继续上次推导',

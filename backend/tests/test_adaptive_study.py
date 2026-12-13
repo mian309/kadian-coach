@@ -321,6 +321,134 @@ def test_due_retest_uses_the_same_budget_as_the_visible_schedule(study):
     assert moved['adjustment']['reserved']==0
 
 
+def test_revised_older_session_aligns_the_schedule_with_its_map(study):
+    client, _ = study
+    create(client)
+    older, newer = [client.post('/api/sessions', json={'exercise_id': 'det-01',
+                     'steps': ['det(A)=99']}).json() for _ in range(2)]
+    assert client.get('/api/exam').json()['plan']['repairs'][0]['action']['id'] == newer['id']
+    client.post('/api/sessions/'+older['id']+'/revise',
+                json={'expected_revision': 0, 'steps': ['det(A)=5']}).raise_for_status()
+    state = client.get('/api/exam').json()
+    assert state['insights']['topics']['determinant']['steps'] == 1
+    assert state['plan']['repairs'] == []
+    assert state['evidence']['determinant']['steps'] == 1
+    client.post('/api/sessions/'+newer['id']+'/hints', json={'level': 1}).raise_for_status()
+    assert client.get('/api/exam').json()['plan']['repairs'] == []
+
+
+def test_independent_variants_of_same_exercise_are_distinct_repairs(study):
+    client, _ = study
+    create(client)
+    def generate():
+        session = client.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+        return client.post('/api/sessions/'+session['id']+'/variant',json={}).json()['id']
+    missed = generate()
+    client.post('/api/variants/'+missed+'/answer', json={'answer':'999'}).raise_for_status()
+    fresh = generate()
+    with client.app.state.db() as db:
+        answer = db.get(Variant, fresh).payload['answer']
+    client.post('/api/variants/'+fresh+'/answer', json={'answer':str(answer)}).raise_for_status()
+    state = client.get('/api/exam').json()
+    assert state['insights']['open'] == 1
+    assert [r['action']['id'] for r in state['plan']['repairs']] == [missed]
+    task = next(t for t in state['plan']['tasks'] if t['kind'] == 'independent' and t['concept_id']=='determinant')
+    assert task['done'] and task['action']['id'] == fresh
+
+
+@pytest.mark.parametrize('retest', [True, False])
+def test_exhausted_variants_stop_blocking_the_daily_time_budget(study, retest):
+    client, _ = study
+    create(client)
+    work = client.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+    variant = client.post('/api/sessions/'+work['id']+'/variant',json={}).json()['id']
+    if retest:
+        with client.app.state.db() as db:
+            row = db.get(Variant, variant)
+            row.completed = True
+            row.first_correct = True
+            row.due_at = now() - timedelta(minutes=1)
+            db.commit()
+        variant = client.post('/api/variants/'+variant+'/retest',json={}).json()['id']
+    with client.app.state.db() as db:
+        row = db.get(Variant, variant)
+        row.attempts = 30
+        row.first_correct = False
+        row.submissions = [{'correct':False,'response':'999','at':now().isoformat()+'Z'}]*30
+        db.commit()
+    state = client.get('/api/exam').json()
+    assert state['due'] == []
+    assert state['plan']['adjustment']['reserved'] == 0
+    assert all(r['action']['id'] != variant for r in state['plan']['repairs'])
+    if not retest:
+        task = next(t for t in state['plan']['tasks'] if t['id']=='independent:determinant')
+        assert not task['done'] and task['action']=={'kind':'exercise','id':'det-01'}
+    assert state['insights']['open'] == 1
+
+
+@pytest.mark.parametrize('new_session', [False, True])
+def test_in_place_regression_retains_original_credit_and_needs_active_repair(study, new_session):
+    client, _ = study
+    create(client, ['determinant'], minutes=20)
+    work = client.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+    previous = client.get('/api/exam').json()
+    first = next(task for task in previous['plan']['tasks'] if task['kind'] == 'exercise')
+    assert first['done'] and previous['spent_today'] == 10
+    path = '/api/sessions/' + work['id'] + '/revise'
+    client.post(path, json={'expected_revision':0,'steps':['det(A)=99']}).raise_for_status()
+    broken = client.get('/api/exam').json()
+    tasks = {task['kind']:task for task in broken['plan']['tasks']}
+    assert broken['spent_today'] == 10 and tasks['exercise']['done']
+    assert tasks['exercise']['completed_at'] == first['completed_at']
+    assert '待订正' in tasks['exercise']['evidence']
+    assert not tasks['independent']['done']
+    assert tasks['independent']['action'] == {'kind':'session','id':work['id']}
+    assert broken['plan']['repairs'][0]['action'] == tasks['independent']['action']
+    assert broken['insights']['topics']['determinant']['status'] == 'needs_repair'
+    assert broken['evidence']['determinant']['steps'] == 0
+    if new_session:
+        work = client.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+    else:
+        client.post(path, json={'expected_revision':1,'steps':['det(A)=5']}).raise_for_status()
+    restored = client.get('/api/exam').json()
+    tasks = {task['kind']:task for task in restored['plan']['tasks']}
+    assert restored['spent_today'] == 10
+    assert tasks['exercise']['completed_at'] == first['completed_at']
+    assert '待订正' not in tasks['exercise']['evidence']
+    assert tasks['exercise']['action'] == {'kind':'session','id':work['id']}
+    assert tasks['independent']['action'] == {'kind':'generate','id':work['id']}
+    assert not restored['plan']['repairs']
+
+
+def test_last_failed_variant_has_priority_over_an_unopened_draft(study):
+    client, _ = study
+    create(client, ['determinant'])
+    def generate():
+        s = client.post('/api/sessions', json={'exercise_id':'det-01','steps':['det(A)=5']}).json()
+        return client.post('/api/sessions/'+s['id']+'/variant',json={}).json()['id']
+    first = generate()
+    client.post('/api/variants/'+first+'/answer', json={'answer':'999'}).raise_for_status()
+    assert generate() != first
+    state = client.get('/api/exam').json()
+    task = next(t for t in state['plan']['tasks'] if t['kind']=='independent')
+    assert task['action'] == {'kind':'variant', 'id':first}
+    assert task['action'] == state['plan']['repairs'][0]['action']
+
+
+def test_revisions_at_limit_allow_a_fresh_start(study):
+    client, _ = study
+    create(client, ['determinant'])
+    work = client.post('/api/sessions', json={'exercise_id':'det-01', 'steps':['det(A)=123']}).json()
+    with client.app.state.db() as db:
+        s = db.get(LearningSession, work['id'])
+        s.revisions = [{'diagnosis': s.diagnosis, 'steps': s.steps, 'at':s.created_at.isoformat()+'Z'}]*100
+        db.commit()
+    state = client.get('/api/exam').json()
+    task = next(t for t in state['plan']['tasks'] if t['kind']=='exercise')
+    assert not task['done'] and task['action']=={'kind':'exercise', 'id':'det-01'}
+    assert state['plan']['repairs'][0]['action']==task['action']
+
+
 def test_expired_plan_and_plans_of_other_learners_are_untouched(study):
     c, owner = study
     create(c)

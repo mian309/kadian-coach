@@ -76,6 +76,7 @@ import {
   type Citation,
   type OCRResult,
 } from "./api";
+import { revisionLocked, variantLocked } from "./review";
 import { DraftEdit } from "./draftEdit";
 import { MathBlock, Modal, Handwriting, CropImage, type Stroke } from "./components";
 
@@ -223,6 +224,7 @@ export default function App() {
   const navigationVersion = useRef(0);
   const photoInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
+  const atRevisionLimit = !!session && revisionLocked(session);
   const exercise = exercises.find((e) => e.id === selected);
   const scratch = useWorkDraft(drafts, selected, session, steps, dirty, inputMode !== "sample" && !uploadId);
   const [variantSaved, setVariantSaved] = useState("");
@@ -477,7 +479,9 @@ export default function App() {
     navigate("practice");
   };
   const homeAction = (action: ExamAction, planned: boolean) => {
+    returnToExam.current = undefined;
     if (planned) examAction(action);
+    else if (action.kind === "exercise") start(action.id);
     else if (action.kind === "session") loadSession(action.id);
     else {
       const variant = variants.find(v => v.id === action.id);
@@ -504,16 +508,17 @@ export default function App() {
     run("variant", async () => {
       if (session) {
         const version = workVersion.current;
+        const navigation = navigationVersion.current;
         const variant = await api<Variant>(`/sessions/${session.id}/variant`, "POST", {});
         if (version !== workVersion.current) return;
-        openVariant(variant);
+        if (navigation === navigationVersion.current) openVariant(variant);
         await refresh();
       }
     });
   const submitAnswer = (event: FormEvent) => {
     event.preventDefault();
     void run("answer", async () => {
-      if (!activeVariant) return;
+      if (!activeVariant || activeVariant.completed || variantLocked(activeVariant)) return;
       const version = workVersion.current;
       const result = await api<{
         correct: boolean;
@@ -550,7 +555,7 @@ export default function App() {
       resetWork(value.exercise_id);
       const loadedVersion = workVersion.current;
       setSession(value);
-      const saved = value.input_mode === "text" && !value.upload_id ? scratch.restore(value.exercise_id, value) : undefined;
+      const saved = !revisionLocked(value) && value.input_mode === "text" && !value.upload_id ? scratch.restore(value.exercise_id, value) : undefined;
       if (value.upload_id || value.input_mode !== "text") scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
       setSteps(saved?.steps ?? value.steps);
       setDirty(!!saved && JSON.stringify(saved.steps) !== JSON.stringify(value.steps));
@@ -922,7 +927,8 @@ export default function App() {
                   const selected = questions.find(q=>q.concept_id===id && !q.result?.is_correct) ?? questions.find(q=>q.concept_id===id);
                   if (selected) setVisualFocus({id:selected.id,filter:selected.chapter_id});
                 }}
-                onReturn={lessonReturn ? () => navigate(lessonReturn, lessonReturn==='exam' ? returnToExam.current : undefined) : undefined} returnLabel={!lessonReturn ? undefined : lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records} onStart={start}/>}
+                onReturn={lessonReturn ? () => navigate(lessonReturn, lessonReturn==='exam' ? returnToExam.current : undefined) : undefined} returnLabel={!lessonReturn ? undefined : lessonReturn === "workspace" ? "继续当前推导" : lessonReturn === "exam" ? "返回期末复习" : lessonReturn === "overview" ? "返回学习概览" : "返回复盘"} initialConcept={learnConcept} knowledge={knowledge} exercises={exercises} records={records}
+                onStart={id=>start(id, lessonReturn==="exam" && !!returnToExam.current)}/>}
               </LazyContent>
               {page === "overview" && stats && <DraftShelf drafts={drafts} exercises={exercises}
                 records={records} variants={variants} onWork={item=>{
@@ -998,7 +1004,7 @@ export default function App() {
                   <LazyContent>
                     <ProblemGuide draftStatus={scratch.started ? scratch.status : ''} form={scratch.form} setForm={scratch.setForm} ref={guideReady} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
                       exercise={exercise} steps={steps} diagnosis={session?.diagnosis ?? null}
-                      dirty={dirty} busy={!!busy} sample={inputMode === "sample"}
+                      dirty={dirty} busy={!!busy || atRevisionLimit} sample={inputMode === "sample"}
                       pendingPhoto={!!uploadId && !confirmed}
                       write={next => { setSteps(next); setDirty(true); }}/>
                   </LazyContent>
@@ -1243,9 +1249,9 @@ export default function App() {
                                       updateStep(index, e.target.value)
                                     }
                                     rows={2}
-                                    disabled={!!busy}
+                                    disabled={!!busy || atRevisionLimit}
                                   />
-                                  {steps.length > 1 && (
+                                  {steps.length > 1 && !atRevisionLimit && (
                                     <button
                                       className="remove-step"
                                       aria-label={`删除第 ${index + 1} 步`}
@@ -1283,7 +1289,7 @@ export default function App() {
                       </div>
                       <button
                         className="add-step"
-                        disabled={!!busy || steps.length >= 30}
+                        disabled={!!busy || atRevisionLimit || steps.length >= 30}
                         onClick={() => {
                           setSteps((old) => [...old, ""]);
                           setDirty(true);
@@ -1305,11 +1311,13 @@ export default function App() {
                       )}
                       <div className="steps-actions">
                         <span>
-                          {session
+                          {atRevisionLimit ? "已达 100 次修订上限，原推导保留在学习记录中。" : session
                             ? `已保存 · ${session.revision_count} 次修订${dirty ? " · 有未核验修改" : ""}`
                             : "每行一步，先保留你的完整思路"}
                         </span>
-                        <button
+                        {atRevisionLimit ? (
+                          <button className="button primary" disabled={!!busy} onClick={()=>start(selected,examReturn)}>重练原题</button>
+                        ) : <button
                           className="button primary"
                           disabled={
                             !!busy ||
@@ -1328,7 +1336,7 @@ export default function App() {
                             : session
                               ? "修改好了，再核验"
                               : "找到我的卡点"}
-                        </button>
+                        </button>}
                         {!dirty && session && session.diagnosis.status !== "verified" && (
                           <button className="solve-return" disabled={!!busy} onClick={() => showGuide.current?.()}>
                             {session.diagnosis.first_issue !== null
@@ -1564,14 +1572,18 @@ export default function App() {
                         </button>
                         <div className="practice-meta">
                           <span className="problem-tag">
-                            {activeVariant.is_retest ? "三日复测" : "独立变式"}
+                            {activeVariant.teaching_example && "教学示例 · "}{activeVariant.is_retest ? "三日复测" : "独立变式"}
                           </span>
                           <span>已尝试 {activeVariant.attempts} 次</span>
                         </div>
                         <h2>{activeVariant.title}</h2>
                         <p>{activeVariant.instruction}</p>
                         <MathBlock value={activeVariant.latex} />
-                        <form onSubmit={submitAnswer}>
+                        {variantLocked(activeVariant) ? <div role="status">
+                          <p>已达到 30 次作答上限。重练原题通过后，可以再生成一道独立练习。</p>
+                          <button className="button primary" disabled={!!busy}
+                            onClick={()=>start(activeVariant.exercise_id,examReturn)}>重练原题</button>
+                        </div> : <form onSubmit={submitAnswer}>
                           <label htmlFor="variant-answer">你的答案</label>
                           <input
                             id="variant-answer"
@@ -1609,8 +1621,8 @@ export default function App() {
                               ? "已完成本题"
                               : "提交我的答案"}
                           </button>
-                        </form>
-                        {answerResult && (
+                        </form>}
+                        {answerResult && !variantLocked(activeVariant) && (
                           <div
                             className={
                               "answer-result " +
@@ -1635,8 +1647,8 @@ export default function App() {
                         )}
                         {activeVariant.completed && (
                           <p className="subtle">
-                            {activeVariant.first_correct
-                              ? "本题计入「独立首答正确」。"
+                            {activeVariant.teaching_example ? "本题来自教学示例，保留记录，不计入学习进度。" : activeVariant.first_correct
+                              ? activeVariant.is_retest ? "本题计入「复测首答正确」。" : "本题计入「独立首答正确」。"
                               : "记录为多次尝试后答对，不计入首答正确。"}
                             {activeVariant.due_at &&
                               `复测开放：${fmt(activeVariant.due_at)}`}
@@ -1676,7 +1688,7 @@ export default function App() {
                         <section className="panel variant-card" key={item.id}>
                           <div>
                             <span className="problem-tag">
-                              {item.is_retest ? "三日复测" : "独立变式"}
+                              {item.teaching_example && "教学示例 · "}{item.is_retest ? "三日复测" : "独立变式"}
                             </span>
                             <span
                               className={
@@ -1686,7 +1698,7 @@ export default function App() {
                             >
                               {item.completed
                                 ? "已完成"
-                                : item.attempts
+                                : variantLocked(item) ? "次数已用完" : item.attempts
                                   ? "继续尝试"
                                   : "待作答"}
                             </span>
@@ -1698,13 +1710,13 @@ export default function App() {
                               ? "首次独立作答正确"
                               : item.completed
                                 ? "多次尝试后完成"
-                                : "先自己完成，再核验结果"}
+                                : variantLocked(item) ? "重练原题后可再生成独立练习" : "先自己完成，再核验结果"}
                           </p>
                           <button
                             className="button secondary full"
                             onClick={() => openVariant(item)}
                           >
-                            {item.completed ? "查看本题记录" : "开始独立练习"}
+                            {item.completed || variantLocked(item) ? "查看本题记录" : item.is_retest ? "继续复测" : "开始独立练习"}
                             <ArrowRight size={15} />
                           </button>
                           {item.due_at && !item.is_retest && (
@@ -1716,13 +1728,11 @@ export default function App() {
                               }
                               onClick={() =>
                                 void run("retest", async () => {
-                                  openVariant(
-                                    await api<Variant>(
-                                      `/variants/${item.id}/retest`,
-                                      "POST",
-                                      {},
-                                    ),
-                                  );
+                                  const version = workVersion.current;
+                                  const navigation = navigationVersion.current;
+                                  const retry = await api<Variant>(`/variants/${item.id}/retest`, "POST", {});
+                                  if (version !== workVersion.current) return;
+                                  if (navigation === navigationVersion.current) openVariant(retry);
                                   await refresh();
                                 })
                               }
@@ -1779,10 +1789,10 @@ export default function App() {
                       <div className="section-heading">
                         <div>
                           <h2>最近七天</h2>
-                          <p>每天留下的练习</p>
+                          <p>{stats?.excludes_samples ? "按创建日期统计自主练习，不含教学示例" : "按创建日期统计练习"}</p>
                         </div>
                         <span className="problem-tag">
-                          {stats?.sessions || 0} 份记录
+                          {stats?.week.reduce((total,day)=>total+day.count,0) || 0} 份记录
                         </span>
                       </div>
                       <div className="week-chart" aria-label="最近七天练习数量">

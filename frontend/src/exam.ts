@@ -20,6 +20,7 @@ export type Repair = {
   kind: 'revision' | 'uncertain' | 'continue' | 'variant' | 'retest'; action: ExamAction;
 };
 export function repairLabel(item: Repair) {
+  if (item.action.kind==='exercise') return '重练原题';
   if (item.kind==='retest') return '继续三日复测';
   if (item.kind==='variant') return '继续独立练习';
   if (item.kind==='continue') return '接着写推导';
@@ -65,19 +66,23 @@ export function daysBetween(from: string, to: string) {
 export function todayQueue(data: Pick<ExamDashboard, 'today' | 'due' | 'plan' | 'spent_today'>) {
   const plan = data.plan;
   const spent = data.spent_today || 0;
-  if (!plan) return { tasks: [] as ExamTask[], due: data.due, minutes: data.due.reduce((n, t) => n + t.minutes, 0), remaining: 0, spent };
   const due: DueReview[] = [], tasks: ExamTask[] = [];
+  const overBudget: DueReview[] = [], outsideScope: DueReview[] = [];
+  // A resumed retest points to the retry, while the due item's own id identifies the original.
+  const retries = new Set(data.due.map(t => t.action?.id));
+  const repairs = (plan?.repairs ?? []).filter(r => r.kind !== 'retest' || !retries.has(r.action.id));
   let minutes = 0, remaining = 0;
-  for (const task of data.due.filter(t => plan.scope.includes(t.concept_id))) {
-    if (spent + minutes + task.minutes <= plan.daily_minutes) { due.push(task); minutes += task.minutes; }
-    else remaining++;
+  for (const task of data.due) {
+    if (plan && !plan.scope.includes(task.concept_id)) outsideScope.push(task);
+    else if (plan && spent + minutes + task.minutes > plan.daily_minutes) overBudget.push(task);
+    else { due.push(task); minutes += task.minutes; }
   }
-  const candidates = plan.expired ? [] : plan.tasks.filter(t => !t.done && t.date && t.date <= data.today).sort((a, b) => a.date!.localeCompare(b.date!));
+  const candidates = !plan || plan.expired ? [] : plan.tasks.filter(t => !t.done && t.date && t.date <= data.today).sort((a, b) => a.date!.localeCompare(b.date!));
   // Keep dependency order: do not fit a later task into a gap before its predecessor.
   let full = false;
   for (const task of candidates) {
-    if (!full && spent + minutes + task.minutes <= plan.daily_minutes) { tasks.push(task); minutes += task.minutes; }
+    if (plan && !full && spent + minutes + task.minutes <= plan.daily_minutes) { tasks.push(task); minutes += task.minutes; }
     else { full = true; remaining++; }
   }
-  return { due, tasks, minutes, remaining, spent };
+  return { due, tasks, minutes, remaining: remaining + overBudget.length, spent, overBudget, outsideScope, repairs };
 }

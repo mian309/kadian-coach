@@ -1,10 +1,11 @@
 """Read-only learning evidence for one learner. Never export an answer or a raw submission."""
 from collections import defaultdict
-from datetime import datetime, timezone
 
 from .course_catalog import TOPICS
 from .curriculum import EXERCISES
-from .practice_selection import choose_practice
+from .engine import normalize
+from .practice_selection import (can_answer_variant, can_revise_session, choose_practice,
+                                 last_submission_at, utc_time)
 from .remediation import fingerprint, stamp
 from .storage import now
 
@@ -32,28 +33,22 @@ ADVICE = {
 _EXERCISES = {e['id']: e for e in EXERCISES}
 
 
-def _utc(value):
-    if isinstance(value, str):
-        value = datetime.fromisoformat(value.replace('Z', '+00:00'))
-    if value.tzinfo:
-        value = value.astimezone(timezone.utc).replace(tzinfo=None)
-    return value
-
-
 def _history(row):
     """Replay snapshots in revision order. Looking up hints also touches updated_at."""
     passed = iter(event['at'] for event in row.events if event['kind'] == 'verified')
-    at = _utc(row.created_at)
+    at = utc_time(row.created_at)
     snapshots = [*row.revisions, {'diagnosis': row.diagnosis, 'at': row.updated_at}]
     for index, snapshot in enumerate(snapshots):
         diagnosis = snapshot['diagnosis']
         verified = diagnosis['status'] == 'verified'
         event = next(passed, None) if verified else None
-        if index:
+        if index == len(row.revisions):
+            at = max(at, last_submission_at(row))
+        elif index:
             # A revision stores the prior version, with the submission time of its
             # replacement. Older snapshots only have the prior last-update time.
             revised_at = row.revisions[index - 1].get('revised_at')
-            at = max(at, _utc(revised_at or event or snapshot['at']))
+            at = max(at, utc_time(revised_at or event or snapshot['at']))
         yield stamp(at), diagnosis
 
 
@@ -86,8 +81,21 @@ def _correct(item, at):
         item['action'].pop('focusIssue', None)
 
 
+def _notation(step):
+    return ''.join(normalize(step['text']).split())
+
+
+def _equation_target(step):
+    # A deleted line, an unrelated true equation or a tautology does not
+    # demonstrate that the calculation originally attempted was corrected.
+    left, sep, right = _notation(step).partition('=')
+    if sep and left and right and left not in right:
+        return left
+    return None
+
+
 def _written(rows, archive, stats):
-    events, keys = [], defaultdict(set)
+    events, pending = [], defaultdict(dict)
     for row in rows:
         previous = None
         for index, (at, diagnosis) in enumerate(_history(row)):
@@ -95,69 +103,113 @@ def _written(rows, archive, stats):
             step = diagnosis['first_issue']
             issue = diagnosis['steps'][step] if status == 'needs_revision' and step is not None else None
             # Editing later lines without changing the first failed line is still one mistake.
-            identity = (step, issue['text'].strip(), issue['reason']) if issue else None
-            if identity and identity == previous:
-                continue
+            identity = (step, _notation(issue), issue['reason']) if issue else None
+            repeated = identity is not None and identity == previous
             previous = identity
-            events.append((at, row.created_at, row.id, index, row, diagnosis, issue))
+            events.append((at, row.created_at, row.id, index, row, diagnosis, issue, repeated))
     latest = {}
-    for at, _, _, _, row, diagnosis, issue in sorted(events):
+    for at, _, _, _, row, diagnosis, issue, repeated in sorted(events):
         exercise = _EXERCISES[row.exercise_id]
         topic = exercise['concept_id']
         stats[topic]['times'].append(at)
         latest[row.exercise_id] = (at, row)
-        if diagnosis['status'] == 'verified':
-            for key in keys.pop(row.exercise_id, ()):
+        unanswered = pending[row.exercise_id]
+        prefix = diagnosis['first_issue']
+        if prefix is None:
+            prefix = len(diagnosis['steps'])
+        for key, (session_id, index, target) in list(unanswered.items()):
+            # A complete solution settles earlier attempts on the same exercise.
+            # For partial revisions require the very same session, line and target
+            # plus a fully verified prefix, never a check after an uncertain line.
+            repaired = (session_id == row.id and target and index < prefix
+                        and diagnosis['steps'][index]['status'] == 'verified'
+                        and _equation_target(diagnosis['steps'][index]) == target)
+            if diagnosis['status'] == 'verified' or repaired:
                 _correct(archive[key], at)
-        elif issue and issue['status'] == 'incorrect':
+                archive[key]['action'] = {'kind': 'session', 'id': row.id}
+                del unanswered[key]
+        if issue and issue['status'] == 'incorrect':
             step = diagnosis['first_issue'] + 1
             category = _category(exercise, issue)
             key = f'session:{row.exercise_id}:{step}:{category}'
-            keys[row.exercise_id].add(key)
-            action = {'kind': 'session', 'id': row.id, 'focusIssue': True}
+            if repeated and key in unanswered:
+                continue
+            unanswered[key] = (row.id, step - 1, _equation_target(issue))
+            action = {'kind': 'session', 'id': row.id}
+            current = row.diagnosis
+            if not can_revise_session(row):
+                action = {'kind': 'exercise', 'id': row.exercise_id}
+            elif (current['status'] == 'needs_revision' and current['first_issue'] == step - 1
+                  and _category(exercise, current['steps'][step - 1]) == category):
+                action['focusIssue'] = True
             _record(archive, key, topic, 'session', category, exercise['title'], issue['reason'], at, action, step)
     for at, row in latest.values():
         concept = _EXERCISES[row.exercise_id]['concept_id']
         stats[concept][row.diagnosis['status']].append((at, row.id))
+        if not can_revise_session(row):
+            stats[concept]['locked'].append(row.id)
 
 
 def _variants(rows, archive, stats):
     generated = {row.session_id: row for row in rows if not row.is_retest}
     retests = {row.session_id: row for row in rows if row.is_retest}
+    exhausted, passed = [], defaultdict(list)
     instant = now()
     for row in rows:
         topic = row.payload['concept_id']
         target = stats[topic]
         source = 'retest' if row.is_retest else 'variant'
+        group = (row.owner_id, row.payload['exercise_id'], source)
         key = f'{source}:{row.id}'
         action = {'kind': 'variant', 'id': row.id}
-        if not row.completed and row.attempts >= 30:
+        if not row.completed and not can_answer_variant(row):
             action = {'kind': 'exercise', 'id': row.payload['exercise_id']}
+        if row.completed and row.first_correct and not row.submissions:
+            # Some early records only have the first-answer flag. Count it,
+            # but do not fabricate a submission time that could hide a later miss.
+            target['undated_' + ('retest' if row.is_retest else 'independent')].append(row.id)
         for index, submission in enumerate(row.submissions):
-            at = stamp(_utc(submission['at']))
+            # Older variants stored whole seconds, even when a wrong step,
+            # its correction and the independent answer all occurred in one second.
+            at = stamp(max(utc_time(submission['at']), utc_time(row.created_at)))
             target['times'].append(at)
             if submission['correct']:
                 _correct(archive.get(key), at)
+                if row.completed:
+                    passed[group].append((stamp(utc_time(row.created_at)), at))
                 if index == 0 and row.first_correct:
                     target['retest' if row.is_retest else 'independent'].append(at)
             else:
                 category = '复测未通过' if row.is_retest else '独立作答未通过'
                 exercise = _EXERCISES[row.payload['exercise_id']]
-                _record(archive, key, topic, source, category, exercise['title'],
-                        '提交的结果与题目要求不符。只有最终答案，暂时无法定位具体步骤。', at, action)
+                reason = ('这道题已达到尝试上限，请重练原题后再做新变式。' if action['kind'] == 'exercise'
+                          else '提交的结果与题目要求不符。只有最终答案，暂时无法定位具体步骤。')
+                _record(archive, key, topic, source, category, exercise['title'], reason, at, action)
+        if action['kind'] == 'exercise' and key in archive:
+            exhausted.append((group, key, row.id))
         if not row.is_retest and row.completed and row.due_at and row.due_at <= instant:
             followup = retests.get(row.session_id)
-            if not followup or not followup.completed:
-                if followup and followup.attempts >= 30:
-                    continue
+            if not followup or can_answer_variant(followup):
                 next_action = {'kind': 'variant', 'id': followup.id} if followup else {'kind': 'retest', 'id': row.id}
                 target['due'].append((row.due_at, row.id, next_action))
+
+    # A locked exercise cannot be answered again. Only a fresh question created
+    # after its last miss can repair it. Keep the earliest actual pass regardless
+    # of query order and leave the original first-answer evidence untouched.
+    for group, key, original in exhausted:
+        item = archive[key]
+        recovered = min((at for created, at in passed[group] if created > item['at']), default=None)
+        if recovered:
+            _correct(item, recovered)
+            item['recovered_by_retry'] = True
+            item['reason'] = '原题已达到尝试上限，后续已换题补练并答对。原有错误次数保留。'
+            item['action'] = {'kind': 'variant', 'id': original}
     return generated
 
 
 def _exams(rows, archive, stats, exercises):
     for row in sorted((r for r in rows if r.report), key=lambda r: (r.updated_at, r.created_at, r.id)):
-        at = stamp(_utc(row.updated_at))
+        at = stamp(utc_time(row.updated_at))
         for question in row.report['items']:
             concept = question['concept_id']
             key = 'exam:' + fingerprint(question)
@@ -165,6 +217,8 @@ def _exams(rows, archive, stats, exercises):
             stats[concept]['quiz'].append(at)
             if question['choice'] == question['correct']:
                 stats[concept]['correct'].append(at)
+                if question['confidence'] != 'sure':
+                    stats[concept]['fragile'].append(at)
                 _correct(archive.get(key), at)
                 continue
             sure = question['confidence'] == 'sure'
@@ -178,10 +232,10 @@ def _topic(stat, items, generated, exercise):
     last_miss = max((item['at'] for item in items), default='')
     last_retest = max(stat['retest'], default='')
     last_independent = max(stat['independent'], default='')
-    partial = sorted(stat['uncertain'] + stat['in_progress'], reverse=True)
-    if last_retest > last_miss:
+    partial = stat['uncertain'] + stat['in_progress']
+    if last_retest > last_miss or (not last_miss and stat['undated_retest']):
         status, reason = 'retained', '最近一次明确失误之后，三日复测首答正确。' if last_miss else '三日复测首答正确。'
-    elif last_independent > last_miss:
+    elif last_independent > last_miss or (not last_miss and stat['undated_independent']):
         status = 'independent'
         reason = '独立练习首答正确。' + ('已到三日复测时间。' if stat['due'] else '三日后再换题检验。')
     elif unresolved:
@@ -190,33 +244,49 @@ def _topic(stat, items, generated, exercise):
         status, reason = 'verified', '推导已核验，可能用过提示。下一步尝试独立完成新题。'
     elif stat['times']:
         status = 'in_progress'
-        reason = ('有步骤暂时不能核验，请对照原稿或拆开重写。' if stat['uncertain'] else
-                  '已有部分推导，请继续写出题目要求的结果。' if partial else
-                  '已参加章节检测。再写一次完整推导，检验解题过程。')
+        if partial:
+            reason = '已有未完成的推导，可以继续练习。'
+        elif stat['fragile'] and stat['fragile'][-1] == stat['quiz'][-1]:
+            reason = '最近一次摸底有题答对但把握不足。试着独立写出推导，再核对依据。'
+        else:
+            reason = '已参加章节检测。再写一次完整推导，检验解题过程。'
     else:
         status, reason = 'unpracticed', '还没有作答记录。先试一道分步练习。'
     if unresolved and status in ('independent', 'retained'):
         reason += '另有旧题待订正。'
 
     action = exercise
-    if unresolved:
+    if unresolved and not (stat['due'] and status in ('independent', 'retained')):
         action = unresolved[0]['action']
     elif stat['due']:
         action = min(stat['due'])[2]
-    elif partial:
-        action = {'kind': 'session', 'id': partial[0][1], 'focusIssue': True}
     else:
-        for _, session_id in sorted(stat['verified'], reverse=True):
+        # Prefer the most recent actionable work. In particular, an old photo
+        # awaiting verification must not hide a freshly unlocked independent test.
+        for record in sorted(stat['verified'] + partial, reverse=True):
+            _, session_id = record
+            if record in partial:
+                if session_id in stat['locked']:
+                    continue
+                action = {'kind': 'session', 'id': session_id, 'focusIssue': True}
+                prefix = '本专题已有通过核验的推导。' if status == 'verified' else ''
+                if status in ('independent', 'retained'):
+                    prefix = reason
+                reason = prefix + ('有步骤暂时不能核验，请对照原稿或拆开重写。' if record in stat['uncertain']
+                                   else '另有推导还未完成，请继续写出题目要求的结果。')
+                break
             variant = generated.get(session_id)
             if not variant:
                 action = {'kind': 'generate', 'id': session_id}
                 break
-            if not variant.completed:
+            if can_answer_variant(variant):
                 action = {'kind': 'variant', 'id': variant.id}
                 break
     return {
         'status': status, 'reason': reason, 'action': action, 'last_at': max(stat['times'], default=None),
-        'steps': len(stat['verified']), 'independent': len(stat['independent']), 'retest': len(stat['retest']),
+        'steps': len(stat['verified']),
+        'independent': len(stat['independent']) + len(stat['undated_independent']),
+        'retest': len(stat['retest']) + len(stat['undated_retest']),
         'uncertain': len(stat['uncertain']), 'exam_total': len(stat['quiz']), 'exam_correct': len(stat['correct']),
         'mistakes': len(items), 'open': len(unresolved),
     }

@@ -41,6 +41,10 @@
 .mastery-current dd { margin:4px 0 0; font-size:21px; font-weight:650; font-variant-numeric:tabular-nums }
 .mastery-actions { gap:16px; margin-top:12px }
 .mastery-prereqs { padding:18px 20px }
+.mastery-route { margin:14px 0; border-left:3px solid #c67b38; padding:4px 0 2px 14px; font-size:14px }
+.mastery-route strong { color:#894016 }
+.mastery-route p { margin:4px 0; line-height:1.65; text-wrap:pretty }
+.mastery-route p:first-of-type { color:var(--muted); font-size:13px }
 .mastery-prereqs h4 { display:flex; gap:6px; align-items:center; font-size:16px }
 .mastery-bridge { border-top:1px solid var(--line); padding-top:13px; margin-top:12px }
 .mastery-bridge>div { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px }

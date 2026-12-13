@@ -44,6 +44,14 @@
 .exam-task:last-of-type { border-bottom: 1px solid #dfe7f0; border-radius: 0 0 12px 12px; }
 .exam-task:only-of-type { border-radius: 12px; }
 .exam-task-due { background: #f4f7ff; }
+.exam-unplanned-retests { margin-bottom: 24px; }
+.exam-optional-retests { margin: 18px 0; padding: 18px; border: 1px solid #dfe7f0; border-radius: 12px; background: white; }
+.exam-optional-retests > h3 { margin: 0; font-size: 15px; }
+.exam-optional-retests > p { margin: 6px 0 12px; color: #536780; font-size: 13px; line-height: 1.7; }
+.exam-due-group { margin-top: 8px; min-width: 0; }
+.exam-due-group > summary { padding: 13px 15px; background: #edf2ff; border-radius: 8px; color: #2448b1; cursor: pointer; font-size: 13px; font-weight: 600; }
+.exam-due-group[open] > summary { margin-bottom: 8px; }
+.exam-optional-retests .exam-task-due { background: white; }
 .exam-task-icon { width: 39px; height: 39px; border-radius: 10px; background: #edf2ff; color: #2855d9; flex-shrink: 0; display: grid; place-items: center; }
 .exam-task-copy { flex: 1; min-width: 0; }
 .exam-task-kind { font-size: 11px; color: #5b708f; }

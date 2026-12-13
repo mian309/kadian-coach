@@ -14,7 +14,7 @@ export type TopicProgress = {
 export type Mistake = {
   id: string; concept_id: string; source: 'session' | 'variant' | 'retest' | 'exam';
   category: string; title: string; step: number | null; reason: string; advice: string;
-  at: string; corrected_at: string | null; count: number; action: ExamAction;
+  at: string; corrected_at: string | null; recovered_by_retry?: boolean; count: number; action: ExamAction;
 };
 export type LearningInsights = {
   topics: Record<string, TopicProgress>; mistakes: Mistake[]; total: number; open: number;
@@ -55,6 +55,28 @@ export function prerequisiteOptions(
   return [...new Set(topics[id]?.prerequisites ?? [])]
     .filter(p => topics[p] && progress[p] && p !== id && !visited.includes(p))
     .sort((a,b) => priority[progress[a].status] - priority[progress[b].status] || progress[b].open - progress[a].open);
+}
+
+// A missing record alone is never a reason to send someone back to a prior chapter.
+export function repairPath(
+  id:string, topics:Record<string,CourseTopic>, progress:LearningInsights['topics'], visited:string[],
+):string[] {
+  const seen=new Set([...visited,id]);
+  let paths=[[id]];
+  while (paths.length) {
+    const next:string[][]=[];
+    for (const path of paths) {
+      for (const prior of prerequisiteOptions(path.at(-1)!,topics,progress,[])) {
+        if (seen.has(prior)) continue;
+        seen.add(prior);
+        next.push([...path,prior]);
+      }
+    }
+    const weak=next.filter(path=>progress[path.at(-1)!].status==='needs_repair');
+    if (weak.length) return weak.sort((a,b)=>progress[b.at(-1)!].open-progress[a.at(-1)!].open)[0];
+    paths=next;
+  }
+  return [];
 }
 
 export function chooseTopic(insights: LearningInsights) {

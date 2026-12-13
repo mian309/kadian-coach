@@ -55,3 +55,13 @@ test('no plan offers meaningful next steps, excluding sample and superseded atte
   assert.equal(todayRows(fresh,[{...ongoing,created_at:'2026-02-01'},verified],[])[0].kind,'check');
   assert.equal(todayRows(fresh,[],[{id:'v',completed:false}])[0].action.id,'v');
 });
+
+test('the overview excludes examples and replaces blocked retries with a fresh exercise', () => {
+  const fresh={...exam,draft:null,due:[],plan:null};
+  const locked={...ongoing,revision_count:100};
+  const variants=[{id:'lesson',completed:false,teaching_example:true},{id:'ended',completed:false,attempts:30}];
+  assert.deepEqual(todayRows(fresh,[locked],variants)[0].action,{kind:'exercise',id:locked.exercise_id});
+  const retry={kind:'retest',action:due[1].action};
+  const rows=todayRows({...exam,draft:null,spent_today:20,plan:{...plan,repairs:[retry]}},[],[]);
+  assert.ok(rows.every(r=>r.kind!=='repair'&&r.kind!=='due'));
+});

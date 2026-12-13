@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import {
   ArrowRight, ArrowUp, BookOpen, Check, ChevronRight, Circle, CircleCheck,
   Clock3, CornerUpLeft, Flag, GitBranch, PencilLine, RotateCcw,
@@ -6,13 +6,14 @@ import {
 import type { ExamAction, ExamDashboard } from './exam';
 import type { ExamLink } from './study';
 import {
-  bridges, chooseTopic, filterMistakes, prerequisiteOptions, stageLabel,
+  bridges, chooseTopic, filterMistakes, prerequisiteOptions, repairPath, stageLabel,
   type ErrorFilter, type LearningInsights, type Mistake, type Stage,
 } from './learningInsights';
 import './insights.css';
 
 type Props = {
   data: ExamDashboard; initial: ExamLink; busy: boolean;
+  onRemember: (link: ExamLink) => void;
   onOpen: (link: ExamLink) => void;
   onLearn: (id: string, origin: ExamLink) => void;
   onAction: (action: ExamAction, origin: ExamLink) => void;
@@ -48,7 +49,7 @@ export function InsightDesk(props:Props) {
     : <MasteryMap {...props} insights={insights} />;
 }
 
-function MasteryMap({ data, initial, insights, busy, onOpen, onLearn, onAction }:Loaded) {
+function MasteryMap({ data, initial, insights, busy, onRemember, onOpen, onLearn, onAction }:Loaded) {
   const progress=insights.topics;
   const [path,setPath]=useState<string[]>(()=>{
     const root=initial.id && progress[initial.id] ? initial.id : chooseTopic(insights);
@@ -64,6 +65,9 @@ function MasteryMap({ data, initial, insights, busy, onOpen, onLearn, onAction }
   const id=path.at(-1)!;
   const current=progress[id], topic=data.topics[id], card=data.cards[id];
   const origin:ExamLink={...initial,tab:'map',id:path[0],trail:path.slice(1)};
+  useLayoutEffect(()=>onRemember(origin));
+  const route=repairPath(id,data.topics,progress,path);
+  const target=route.at(-1);
   const all=Object.values(progress);
   const count=(stage:Stage)=>all.filter(item=>item.status===stage).length;
   const options=prerequisiteOptions(id,data.topics,progress,path);
@@ -124,11 +128,19 @@ function MasteryMap({ data, initial, insights, busy, onOpen, onLearn, onAction }
             <button className="button primary" disabled={busy} onClick={()=>onAction(current.action,origin)}>{nextLabel(current.action)} <ArrowRight size={16}/></button>
             <button className="text-button" disabled={busy} onClick={()=>onLearn(id,origin)}><BookOpen size={16}/>看讲义</button>
           </div>
-          {!!current.mistakes && <button className="text-button" onClick={()=>onOpen({tab:'errors',archive:id,fromWork:initial.fromWork})}>
+          {!!current.mistakes && <button className="text-button" onClick={()=>onOpen({...origin,tab:'errors',archive:id,filter:'all',category:'',limit:8})}>
             查看本专题错因（{current.open} 条待订正）<ChevronRight size={15}/></button>}
         </div>
         <section className="mastery-prereqs" key={id}>
           <h4><GitBranch size={17}/>前置知识追溯</h4>
+          {target && <div className="mastery-route">
+            <strong>建议先补{data.topics[target].title}</strong>
+            <p>{progress[target].open ? '还有 '+progress[target].open+' 条待订正。' : '这个前置专题还需要巩固。'}建议按以下顺序练习</p>
+            <p>{[...route].reverse().map(key=>data.topics[key].title).join(' → ')}</p>
+            <button className="text-button" onClick={()=>select([...path,...route.slice(1)])}>
+              先补{data.topics[target].title}<ArrowRight size={15}/>
+            </button>
+          </div>}
           {options.length ? <p>先看排在前面的薄弱或未练专题。展开自查，再决定从哪里补起。</p>
             : <p>这是起点专题。先核对这个条件，再试一道题。</p>}
           {options.map(p=>{
@@ -154,18 +166,25 @@ function MasteryMap({ data, initial, insights, busy, onOpen, onLearn, onAction }
 
 const sourceLabel={session:'分步推导',variant:'独立作答',retest:'三日复测',exam:'章节摸底'};
 const filters: [ErrorFilter,string][]=[['all','全部'],['open','待订正'],['repeat','反复出错'],['corrected','已订正']];
-function Archive({data,initial,insights,busy,onOpen,onAction,onQuiz}:Loaded) {
-  const [topic,setTopic]=useState(initial.archive || '');
-  const [filter,setFilter]=useState<ErrorFilter>('all');
-  const [category,setCategory]=useState('');
-  const [limit,setLimit]=useState(8);
+function Archive({data,initial,insights,busy,onRemember,onOpen,onAction,onQuiz}:Loaded) {
+  const [selected,setTopic]=useState(initial.archive || '');
+  const topic=insights.topics[selected]?.mistakes ? selected : '';
+  const [filter,setFilter]=useState<ErrorFilter>(initial.filter??'all');
+  const [preferred,setCategory]=useState(initial.category??'');
+  const [limit,setLimit]=useState(initial.limit??8);
   const { mistakes,open,total }=insights;
-  const matches=filterMistakes(mistakes,filter,topic,category);
-  const categories=[...new Set(mistakes.map(item=>item.category))];
-  const mostCommon=categories.map(label=>({label,count:mistakes.filter(m=>m.category===label&&!m.corrected_at).length}))
+  const scoped=filterMistakes(mistakes,'all',topic);
+  const categories=[...new Set(scoped.map(item=>item.category))];
+  const category=categories.includes(preferred) ? preferred : '';
+  const matches=filterMistakes(scoped,filter,'',category);
+  const mostCommon=categories.map(label=>({label,count:scoped.filter(m=>m.category===label&&!m.corrected_at).length}))
     .sort((a,b)=>b.count-a.count)[0];
-  const origin={...initial,archive:topic};
-  const map=(id?:string)=>onOpen({tab:'map',id,fromWork:initial.fromWork});
+  const origin={...initial,archive:topic,filter,category,limit};
+  useLayoutEffect(()=>onRemember(origin));
+  function map(id?:string) {
+    const keep=!id || id===(origin.trail?.at(-1)??origin.id);
+    onOpen(keep ? {...origin,tab:'map'} : {...origin,tab:'map',id,trail:[]});
+  }
   function revisit(item:Mistake) {
     if (item.source==='exam' && !data.draft) onQuiz(item.concept_id);
     else onAction(item.action,origin);
@@ -181,13 +200,13 @@ function Archive({data,initial,insights,busy,onOpen,onAction,onQuiz}:Loaded) {
       <CircleCheck size={24}/><div><h3>暂时没有可确认的错题</h3><p>在地图里选一个专题，试试不看提示独立做题。</p></div>
     </div> : <>
       {mostCommon?.count>0 && <div className="archive-focus"><Flag size={18}/>
-        <span>待订正记录中，「{mostCommon.label}」有 {mostCommon.count} 条。</span>
-        <button className="text-button" onClick={()=>{setFilter('open');setTopic('');setCategory(mostCommon.label);setLimit(8);}}>只看这类</button>
+        <span>{topic?data.topics[topic].title+'的':''}待订正记录中，「{mostCommon.label}」有 {mostCommon.count} 条。</span>
+        <button className="text-button" onClick={()=>{setFilter('open');setCategory(mostCommon.label);setLimit(8);}}>只看这类</button>
       </div>}
       <div className="archive-tools">
         <div>{filters.map(([key,label])=><button key={key} aria-pressed={key===filter} onClick={()=>{setFilter(key);setLimit(8);}}>
           {label} <span>{filterMistakes(mistakes,key,topic,category).length}</span></button>)}</div>
-        <select aria-label="按专题筛选" value={topic} onChange={e=>{setTopic(e.target.value);setLimit(8);}}>
+        <select aria-label="按专题筛选" value={topic} onChange={e=>{setTopic(e.target.value);setCategory('');setLimit(8);}}>
           <option value="">全部专题</option>
           {Object.entries(insights.topics).filter(([,v])=>v.mistakes).map(([id])=><option key={id} value={id}>{data.topics[id].title}</option>)}
         </select>
@@ -196,14 +215,14 @@ function Archive({data,initial,insights,busy,onOpen,onAction,onQuiz}:Loaded) {
           {categories.map(c=><option key={c}>{c}</option>)}
         </select>
       </div>
-      {!matches.length && <p>没有符合条件的记录。 <button className="text-button" onClick={()=>{setFilter('all');setTopic('');setCategory('');setLimit(8);}}>清除筛选</button></p>}
+      {!matches.length && <p>{filter==='open' && filterMistakes(mistakes,'corrected',topic,category).length ? '所选范围内已全部订正。' : '没有符合条件的记录。'} <button className="text-button" onClick={()=>{setFilter('all');setTopic('');setCategory('');setLimit(8);}}>清除筛选</button></p>}
       {matches.slice(0,limit).map(item=><article key={item.id} className="archive-entry" data-corrected={!!item.corrected_at}>
         <div>
           <div className="archive-meta">
             <strong>{item.category}</strong><span>{data.topics[item.concept_id].title} · {sourceLabel[item.source]}</span>
             {item.step && <span>第 {item.step} 步</span>}
             {item.count>1 && <b>出现 {item.count} 次</b>}
-            <span>{day(item.at)}记录{item.corrected_at?'，'+day(item.corrected_at)+'已订正':'，待订正'}</span>
+            <span>{day(item.at)}记录{item.corrected_at?'，'+day(item.corrected_at)+(item.recovered_by_retry?'换题补练通过':'已订正'):'，待订正'}</span>
           </div>
           <h3>{item.title}</h3><p>{item.reason}</p>
           <p className="archive-advice"><strong>自查方法</strong> {item.advice}</p>

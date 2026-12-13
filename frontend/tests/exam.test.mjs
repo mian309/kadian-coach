@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { dayOffset, daysBetween, todayQueue } from '../src/exam.ts';
+import { dayOffset, daysBetween, repairLabel, todayQueue } from '../src/exam.ts';
 
 test('date-only arithmetic handles year boundaries and leap dates', () => {
   assert.equal(dayOffset('2026-12-31', 1), '2027-01-01');
@@ -45,4 +45,50 @@ test('expired plans still restrict due retests to their scope and remaining budg
   assert.equal(result.minutes, 8);
   assert.equal(result.due.length, 1);
   assert.equal(result.remaining, 1);
+  assert.equal(result.overBudget.length, 1);
+  assert.equal(result.outsideScope.length, 1);
+});
+
+const retest = (id, concept_id = 'rank') => ({
+  id, concept_id, minutes: 8, action: { kind: 'variant', id: 'retry-' + id },
+});
+
+test('without a plan every due retest remains available, including those beyond the home preview', () => {
+  const due = ['a', 'b', 'c', 'd'].map(id => retest(id));
+  const queue = todayQueue({ today: '2026-12-03', plan: null, due });
+  assert.deepEqual(queue.due, due);
+  assert.equal(queue.minutes, 32);
+  assert.deepEqual(queue.overBudget, []);
+  assert.deepEqual(queue.outsideScope, []);
+  assert.deepEqual(queue.repairs, []);
+});
+
+test('all retests are reachable once and optional reviews do not use today’s budget', () => {
+  const due = [retest('a'), retest('b', 'determinant'), retest('c'), retest('d')];
+  const plan = { scope: ['rank'], daily_minutes: 20, tasks: [
+    { id: 'recall', date: '2026-12-03', minutes: 4, done: false },
+  ] };
+  const queue = todayQueue({ today: '2026-12-03', plan, spent_today: 8, due });
+  assert.deepEqual(queue.due, [due[0]]);
+  assert.deepEqual(queue.overBudget, due.slice(2));
+  assert.deepEqual(queue.outsideScope, [due[1]]);
+  assert.equal(queue.remaining, 2);
+  assert.equal(queue.spent + queue.minutes, 20);
+  assert.deepEqual(queue.tasks, plan.tasks);
+});
+
+test('resumable retests never reappear as repairs, even outside the budget', () => {
+  const due = [retest('a'), retest('b'), retest('c', 'determinant')];
+  const other = { kind: 'variant', action: { kind: 'variant', id: 'independent' } };
+  const repairs = [...due.map(task => ({ kind: 'retest', action: { ...task.action } })), other];
+  const plan = { scope: ['rank'], daily_minutes: 20, tasks: [], repairs };
+  const queue = todayQueue({ today: '2026-12-03', plan, spent_today: 8, due });
+  assert.deepEqual(queue.repairs, [other]);
+  assert.equal(plan.repairs.length, 4);
+});
+
+test('a repair which opens the original exercise is not labelled as continuing the exhausted attempt', () => {
+  for (const kind of ['revision', 'variant', 'retest']) {
+    assert.equal(repairLabel({ kind, action: { kind: 'exercise', id: 'rank-01' } }), '重练原题');
+  }
 });

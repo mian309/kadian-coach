@@ -54,6 +54,7 @@ def test_retest_is_scheduled_and_counted_separately(client):
         db.commit()
     retry = client.post(f'/api/variants/{v["id"]}/retest', headers=h, json={}).json()
     assert retry['id'] != v['id'] and retry['is_retest']
+    assert client.get('/api/progress', headers=h).json()['due_count'] == 1
     assert client.post(f'/api/variants/{v["id"]}/retest', headers=h, json={}).json()['id'] == retry['id']
     with client.app.state.db() as db:
         answer = db.get(Variant, retry['id']).payload['answer']
@@ -142,3 +143,52 @@ def test_concurrent_submissions_cannot_undo_completion(client, monkeypatch):
     assert final['completed'] is True
     assert final['first_correct'] is True
     assert final['attempts'] == sum(r.status_code == 200 for r in responses)
+
+def test_sample_work_is_visible_in_history_but_excluded_from_learning_progress(client):
+    headers = identity(client)
+    result = client.post('/api/sessions', headers=headers, json={
+        'exercise_id': 'det-01', 'input_mode': 'sample', 'steps': ['det(A)=5']}).json()
+    assert result['diagnosis']['status'] == 'verified'
+    example = client.post(f'/api/sessions/{result["id"]}/variant', headers=headers, json={}).json()
+    assert example['teaching_example']
+    assert client.get('/api/variants', headers=headers).json()[0]['teaching_example']
+    with client.app.state.db() as db:
+        v = db.get(Variant, example['id'])
+        v.completed, v.first_correct, v.due_at = True, True, now() - timedelta(days=1)
+        db.commit()
+    stats = client.get('/api/progress', headers=headers).json()
+    assert stats['excludes_samples']
+    assert stats['sessions'] == stats['independent_correct'] == stats['due_count'] == 0
+    assert len(client.get('/api/sessions', headers=headers).json()) == 1
+
+
+def test_last_submission_moved_by_revision_but_not_hint(client):
+    headers = identity(client)
+    first = diagnose_session(client, headers)
+    second = diagnose_session(client, headers)
+    url = '/api/sessions/' + first['id']
+    assert client.post(url + '/hints', headers=headers, json={'level': 1}).status_code == 200
+    seen = client.get(url, headers=headers).json()
+    assert seen['last_submitted_at'] == first['last_submitted_at'] < second['last_submitted_at']
+    fixed = client.post(url + '/revise', headers=headers, json={
+        'steps': ['det(A)=5'], 'expected_revision': 0}).json()
+    assert fixed['last_submitted_at'] > second['last_submitted_at']
+    assert fixed['last_submitted_at'] == fixed['revisions'][-1]['revised_at']
+
+
+@pytest.mark.parametrize('attempts, expected', [(1, 1), (29, 1), (30, 0)])
+def test_due_marker_matches_dashboard_on_retest_retry(client, attempts, expected):
+    h = identity(client)
+    s = diagnose_session(client, h, ['det(A)=5'])
+    original = client.post(f'/api/sessions/{s["id"]}/variant', headers=h, json={}).json()
+    with client.app.state.db() as db:
+        v = db.get(Variant, original['id'])
+        v.completed, v.due_at = True, now() - timedelta(minutes=1)
+        db.commit()
+    retry = client.post(f'/api/variants/{original["id"]}/retest', headers=h, json={}).json()
+    with client.app.state.db() as db:
+        v = db.get(Variant, retry['id'])
+        v.first_correct, v.attempts = False, attempts
+        db.commit()
+    assert client.get('/api/progress', headers=h).json()['due_count'] == expected
+    assert len(client.get('/api/exam', headers=h).json()['due']) == expected

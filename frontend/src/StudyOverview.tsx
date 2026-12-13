@@ -93,7 +93,7 @@ function Activity({stats, onPage}: Pick<Props, 'stats' | 'onPage'>) {
   const max = Math.max(1,...stats.week.map(w=>w.count));
   return <section className="activity-box" aria-label="学习记录摘要">
     <header><h2>近七天</h2><button className="text-button" onClick={()=>onPage('history')}>学习记录 <ChevronRight size={14}/></button></header>
-    <p><strong>{total}</strong> 次推导 <small>含教学示例 · 北京时间</small></p>
+    <p><strong>{total}</strong> 次推导 <small>{stats.excludes_samples ? '自主练习' : '含教学示例'} · 北京时间</small></p>
     <div className="activity-bars">
       {!total && <small className="activity-empty">写下第一次推导后，这里会出现每天的练习次数。</small>}
       {stats.week.map((d,i)=><div key={d.date} aria-label={d.date+'，'+d.count+' 次推导'} title={d.date+' · '+d.count+' 次'}>

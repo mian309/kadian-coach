@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { ChartNoAxesCombined, Check, ChevronLeft, ChevronRight } from 'lucide-react';
 import { api, APIError } from './api';
 import { daysBetween, type ExamDashboard } from './exam';
-import { sprintWeek, strategies, validPreview, type SprintDay, type SprintOption, type SprintResult } from './sprint';
+import { sprintSubmission, type PlanSubmission, sprintWeek, strategies, validPreview, type SprintDay, type SprintOption, type SprintResult } from './sprint';
 import type { PlanInput } from './studyDrafts';
 import './sprint.css';
 
@@ -10,7 +10,7 @@ type Props = {
   data: ExamDashboard;
   fields: PlanInput;
   busy: boolean;
-  onApply: (values: PlanInput) => Promise<void>;
+  onApply: (values: PlanSubmission) => Promise<void>;
 };
 
 export function SprintPreview(props: Props) {
@@ -45,7 +45,7 @@ function Comparison({ data, fields, busy, onApply }: Props) {
     try {
       const preview = await api<SprintResult>('/exam/sprint', 'POST', { ...fields, expected_version: version });
       if (turn !== request.current) return;
-      if (!validPreview(preview, fields, data.today, version)) {
+      if (!validPreview(preview, fields, data.today, version, Object.keys(data.topics))) {
         setError('预览与当前日期或复习范围不一致。请刷新进度后重新对比。');
         return;
       }
@@ -100,14 +100,14 @@ function Comparison({ data, fields, busy, onApply }: Props) {
           </button>)}
         </div>
         <p className="sprint-caption">覆盖和检测含已完成的任务。待学时间只统计已排入的剩余任务和今天预留的复测。</p>
-        <Choice key={active.id} option={active} fields={fields} busy={busy} data={data} onApply={onApply} />
+        <Choice key={active.id} previewKey={result.preview_key} option={active} fields={fields} busy={busy} data={data} onApply={onApply} />
         <button type="button" className="text-button sprint-close" onClick={close}>收起对比，继续手动制定计划</button>
       </>}
     </div>
   </section>;
 }
 
-function Choice({ option, data, fields, busy, onApply }: Props & { option: SprintOption }) {
+function Choice({ option, data, fields, busy, onApply, previewKey }: Props & { option: SprintOption; previewKey?:string }) {
   const [confirm, setConfirm] = useState(false);
   const action = useRef<HTMLButtonElement>(null);
   const label = strategies[option.id];
@@ -150,7 +150,7 @@ function Choice({ option, data, fields, busy, onApply }: Props & { option: Sprin
       <div className="sprint-action">
         <button ref={action} type="button" className="text-button" onClick={toggleConfirm}>返回对比</button>
         <button type="button" className="button primary" disabled={busy}
-          onClick={() => void onApply({ ...fields, scope: option.scope })}>{busy ? '正在保存…' : '确认并保存计划'}</button>
+          onClick={() => void onApply(sprintSubmission(fields, option, previewKey))}>{busy ? '正在保存…' : '确认并保存计划'}</button>
       </div>
     </div>}
   </div>;

@@ -11,6 +11,7 @@ from coach.course_exercises import SAMPLE_PREFIX
 from coach.curriculum import EXERCISES
 from coach.engine import diagnose
 from coach.learning_insights import ADVICE, build_insights
+from coach.practice_selection import choose_practice
 from coach.storage import ExamPaper, LearningSession, Variant, now
 
 
@@ -284,3 +285,264 @@ def test_legacy_revisions_with_only_second_precision_keep_revision_order(client)
     assert data['open'] == 0 and item['count'] == 2 and item['corrected_at'] >= item['at']
     assert data['topics']['determinant']['status'] == 'verified'
     assert view(client) == data
+
+
+def test_corrected_line_closes_only_its_own_item_even_when_next_line_is_wrong(client):
+    session = work(client, '1 + 1 = 8', 'det(A)=99')
+    revise(client, session, 0, '1+1=2', 'det(A)=99')
+    data = view(client)
+    assert data['total'] == 2 and data['open'] == 1
+    active, resolved = data['mistakes']
+    assert resolved['step'] == 1 and resolved['corrected_at'] == active['at']
+    assert 'focusIssue' not in resolved['action']
+    assert active['step'] == 2 and active['action']['focusIssue']
+    revise(client, session, 1, '1+1=7', 'det(A)=99')
+    reopened = view(client)
+    assert reopened['open'] == 2 and reopened['mistakes'][0]['count'] == 2
+    assert reopened['mistakes'][0]['step'] == 1
+    assert 'focusIssue' not in reopened['mistakes'][1]['action']
+    revise(client, session, 2, '1+1=2', 'det(A)=5')
+    assert view(client)['open'] == 0
+
+
+@pytest.mark.parametrize('replacement', ['1+1=2', '此处看不清', 'det(A)=det(A)'])
+def test_unrelated_or_unverified_replacement_does_not_close_or_focus_old_step(client, replacement):
+    session = work(client, 'det(A)=9')
+    revise(client, session, 0, replacement)
+    item, = view(client)['mistakes']
+    assert not item['corrected_at']
+    assert item['action'] == {'kind': 'session', 'id': session}
+
+
+def test_other_session_correction_opens_the_actual_passed_solution(client):
+    old = work(client, 'det(A)=99')
+    correct = work(client, 'det(A)=5')
+    data = view(client)
+    item, = data['mistakes']
+    assert item['corrected_at']
+    assert item['action'] == {'kind':'session', 'id':correct}
+    revise(client, old, 0, 'det(A)=7')
+    data = view(client)
+    reopened, = data['mistakes']
+    assert reopened['count'] == 2 and not reopened['corrected_at']
+    assert reopened['action'] == {'kind':'session', 'id':old, 'focusIssue':True}
+    assert data['topics']['determinant']['steps'] == 0
+
+
+def test_guidance_cannot_offer_more_revisions_once_session_is_full(client):
+    session = work(client, 'det(A)=3')
+    with client.app.state.db() as db:
+        row = db.get(LearningSession, session)
+        row.revisions = [{'at':row.created_at.isoformat()+'Z', 'diagnosis':row.diagnosis}] * 100
+        db.commit()
+    data = view(client)
+    action = {'kind':'exercise', 'id':'det-01'}
+    assert data['topics']['determinant']['action'] == action
+    assert data['mistakes'][0]['action'] == action
+
+
+def test_first_correct_without_old_submission_detail_counts_but_does_not_override_recent_error(client):
+    variant = generate(client, work(client, 'det(A)=5'))
+    with client.app.state.db() as db:
+        row = db.get(Variant, variant)
+        row.first_correct = row.completed = True
+        db.commit()
+    assert view(client)['topics']['determinant']['independent'] == 1
+    work(client, 'det(A)=99')
+    assert view(client)['topics']['determinant']['status'] == 'needs_repair'
+
+
+def test_practice_order_follows_submissions_even_with_newer_attempt_or_later_hint(client):
+    original = work(client, 'det(A)=0')
+    work(client, 'det(A)=5')
+    revise(client, original, 0, 'det(A)=6')
+    def selected():
+        with client.app.state.db() as db:
+            return choose_practice('determinant', db.query(LearningSession).all())['exercise_id']
+    assert selected() == 'det-01'
+    work(client, 'det(A)=0', exercise='det-02')
+    assert selected() == 'det-02'
+    client.post('/api/sessions/' + original + '/hints', json={'level':1}).raise_for_status()
+    assert selected() == 'det-02'
+
+
+def test_old_second_precision_revisions_do_not_reopen_on_hint(client):
+    first = work(client, '1+1=2')
+    revise(client, first, 0, 'det(A)=99')
+    with client.app.state.db() as db:
+        row = db.get(LearningSession, first)
+        row.revisions = [{k:v for k,v in r.items() if k!='revised_at'} for r in row.revisions]
+        db.commit()
+    work(client, 'det(A)=5')
+    assert view(client)['open'] == 0
+    client.post('/api/sessions/' + first + '/hints', json={'level':1}).raise_for_status()
+    assert view(client)['open'] == 0
+
+
+def test_equivalent_spacing_and_latex_do_not_create_a_second_mistake(client):
+    session = work(client, 'det(A)=9')
+    revise(client, session, 0, r'\det(A) ＝ 9')
+    revise(client, session, 1, '|A| = 9')
+    row, = view(client)['mistakes']
+    assert row['count'] == 1 and not row['corrected_at']
+    revise(client, session, 2, 'det(A)=det(A)+0')
+    assert view(client)['open'] == 1
+    revise(client, session, 3, 'det(A)=5')
+    assert view(client)['open'] == 0
+
+
+def test_clearing_one_error_requires_a_verified_prefix(client):
+    session = work(client, '1+1=2', '2+2=8')
+    revise(client, session, 0, '前一行识别不清', '2+2=4')
+    assert view(client)['open'] == 1
+    revise(client, session, 1, '1+1=2', '2+2=4')
+    data = view(client)
+    assert data['open'] == 0
+    assert data['topics']['determinant']['status'] == 'in_progress'
+
+
+def test_newer_independent_success_can_start_due_retest_despite_older_variant_error(client):
+    stale = generate(client, work(client, 'det(A)=5'))
+    answer(client, stale, False)
+    fresh = generate(client, work(client, 'det(A)=5'))
+    answer(client, fresh)
+    unlock(client, fresh)
+    data = view(client)
+    assert data['open'] == 1 and data['mistakes'][0]['action']['id'] == stale
+    topic = data['topics']['determinant']
+    assert topic['status'] == 'independent'
+    assert topic['action'] == {'kind':'retest','id':fresh}
+
+
+def test_correct_guesses_are_not_mistakes_or_proof_of_mastery(client):
+    paper = client.post('/api/exam/attempts', json={'scope':['determinant']}).json()
+    with client.app.state.db() as db:
+        questions = db.get(ExamPaper, paper['id']).questions
+    answers = {q['id']:{'choice':q['correct'], 'confidence':'guess'} for q in questions}
+    client.put('/api/exam/attempts/' + paper['id'], json={
+        'answers':answers, 'expected_version':1, 'submit':True}).raise_for_status()
+    data = view(client)
+    assert data['total'] == 0
+    topic = data['topics']['determinant']
+    assert topic['status'] == 'in_progress' and topic['exam_correct'] == 2
+    assert '把握' in topic['reason'] and topic['independent'] == 0
+
+
+def exhaust(client, variant):
+    answer(client, variant, False)
+    with client.app.state.db() as db:
+        row = db.get(Variant, variant)
+        row.attempts = 30
+        row.submissions = row.submissions * 30
+        db.commit()
+
+
+def test_ended_variant_is_not_offered_for_another_attempt(client):
+    variant = generate(client, work(client, 'det(A)=5'))
+    exhaust(client, variant)
+    data = view(client)
+    error, = data['mistakes']
+    assert error['count'] == 30 and '上限' in error['reason']
+    assert data['topics']['determinant']['action'] == {'kind':'exercise', 'id':'det-01'}
+    assert error['action'] == data['topics']['determinant']['action']
+
+
+def make_retest(client, variant):
+    answer(client, variant)
+    unlock(client, variant)
+    response = client.post('/api/variants/' + variant + '/retest', json={})
+    response.raise_for_status()
+    return response.json()['id']
+
+
+@pytest.mark.parametrize('retest', [False, True])
+def test_genuine_retry_resolves_only_exhausted_variant_preserving_count_and_first_result(client, retest):
+    original = generate(client, work(client, 'det(A)=5'))
+    if retest:
+        original = make_retest(client, original)
+    exhaust(client, original)
+    before, = view(client)['mistakes']
+    replacement = generate(client, work(client, 'det(A)=5'))
+    if retest:
+        replacement = make_retest(client, replacement)
+    answer(client, replacement, False)
+    assert view(client)['open'] == 2
+    answer(client, replacement)
+    data = view(client)
+    assert data['open'] == 0 and data['total'] == 2
+    repaired, old = data['mistakes']
+    assert old['id'] == before['id'] and old['at'] == before['at'] and old['count'] == 30
+    assert old['corrected_at'] == repaired['corrected_at'] == data['topics']['determinant']['last_at']
+    assert old['recovered_by_retry'] is True and '补练' in old['reason']
+    assert old['action'] == {'kind':'variant', 'id':original}
+    assert not repaired.get('recovered_by_retry')
+    topic = data['topics']['determinant']
+    assert topic['open'] == 0 and topic['action'] != before['action']
+    assert topic['retest'] == 0 and topic['independent'] == (2 if retest else 0)
+    later = generate(client, work(client, 'det(A)=5'))
+    if retest:
+        later = make_retest(client, later)
+    answer(client, later)
+    assert view(client)['mistakes'] == data['mistakes']
+
+
+def test_old_success_other_exercise_sample_and_preexisting_parallel_variant_cannot_repair_exhaustion(client):
+    prior = generate(client, work(client, 'det(A)=5'))
+    answer(client, prior)
+    parallel = generate(client, work(client, 'det(A)=5'))
+    exhausted = generate(client, work(client, 'det(A)=5'))
+    exhaust(client, exhausted)
+    answer(client, parallel)
+    unlock(client, prior)
+    retest = client.post('/api/variants/' + prior + '/retest', json={}).json()['id']
+    answer(client, retest)
+    answer(client, generate(client, work(client, 'det(A)=11', exercise='det-02')))
+    answer(client, generate(client, work(client, 'det(A)=5', mode='sample')))
+    item, = view(client)['mistakes']
+    assert item['corrected_at'] is None and not item.get('recovered_by_retry')
+    assert item['action'] == {'kind':'exercise', 'id':'det-01'}
+
+
+def test_exhausted_and_answerable_variants_on_same_exercise_have_distinct_recovery_paths(client):
+    exhausted = generate(client, work(client, 'det(A)=5'))
+    exhaust(client, exhausted)
+    active = generate(client, work(client, 'det(A)=5'))
+    answer(client, active, False)
+    answer(client, generate(client, work(client, 'det(A)=5')))
+    data = view(client)
+    assert data['open'] == 1
+    current, old = data['mistakes']
+    assert current['action'] == {'kind':'variant', 'id':active} and not current['corrected_at']
+    assert old['recovered_by_retry'] and data['topics']['determinant']['independent'] == 1
+
+
+def test_old_second_precision_first_answer_cannot_predate_variant_creation(client):
+    session = work(client, 'det(A)=99')
+    revise(client, session, 0, 'det(A)=5')
+    variant = generate(client, session)
+    answer(client, variant)
+    with client.app.state.db() as db:
+        started = now().replace(microsecond=0) - timedelta(minutes=1)
+        source = db.get(LearningSession, session)
+        source.created_at = started + timedelta(microseconds=200)
+        source.updated_at = started + timedelta(microseconds=400)
+        source.revisions = [dict(source.revisions[0], revised_at=source.updated_at.isoformat() + 'Z')]
+        row = db.get(Variant, variant)
+        row.created_at = started + timedelta(microseconds=600)
+        row.submissions = [dict(row.submissions[0], at=started.isoformat() + 'Z')]
+        earliest = row.created_at.isoformat() + 'Z'
+        db.commit()
+    topic = view(client)['topics']['determinant']
+    assert topic['status'] == 'independent' and topic['last_at'] >= earliest
+
+
+def test_recent_uncertain_input_does_not_turn_a_historical_pass_into_an_action_on_another_question(client):
+    first = work(client, '未能识别', mode='photo')
+    done = work(client, 'det(A)=11', exercise='det-02')
+    topic = view(client)['topics']['determinant']
+    assert topic['steps'] == 1 and topic['uncertain'] == 1
+    assert topic['action'] == {'kind':'generate', 'id':done}
+    revise(client, first, 0, '手写难以核验')
+    topic = view(client)['topics']['determinant']
+    assert topic['action'] == {'kind':'session', 'id':first, 'focusIssue':True}
+    assert '不能核验' in topic['reason'] and '原稿' in topic['reason']

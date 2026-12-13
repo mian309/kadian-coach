@@ -143,7 +143,13 @@ def compare_sprints(scope, today, deadline, attempts, due, project):
     breadth = sorted(ordered_topics(scope), key=lambda key: (-weights[key], key not in pending))
     balanced = fit(breadth, projected, one_per_chapter=True)
     focus, focus_reasons = focus_order(scope, weights, reasons)
-    focused = fit(focus, projected)
+    # Do not let the fit test replace an urgent topic with an unrelated one
+    # just because the latter has no retest consuming part of today's time.
+    first = focus[0]
+    if weights[first] and projected([first])['deferred']:
+        focused = [first]
+    else:
+        focused = fit(focus, projected)
     balanced_reasons = {key: reasons.get(key, '选作本章的代表专题，留时间做章节检测。') for key in balanced}
     options = [
         ('balanced', '每章最多选一个专题，优先照顾错题，尽量为每章留出检测时间。', balanced_reasons, balanced),

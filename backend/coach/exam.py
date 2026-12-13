@@ -1,5 +1,7 @@
 """Explainable, bounded exam planning; self-reported reading never becomes mastery."""
 from copy import deepcopy
+from hashlib import sha256
+import json
 from datetime import date, datetime, timedelta, timezone
 from typing import Literal
 
@@ -15,9 +17,9 @@ from .course_exam import BeginCommand, AnswerCommand, CancelCommand, begin_attem
 
 CARDS = {**LEGACY_CARDS, **COURSE_CARDS}
 from .storage import ExamAttempt, StudyPlan, LearningSession, Variant, now
-from .practice_selection import choose_practice, task_exercise
+from .practice_selection import can_answer_variant, can_revise_session, choose_practice, last_submission_at, task_exercise
 from .remediation import build_remediation
-from .adaptive_study import prioritize, summarize
+from .adaptive_study import prioritize, summarize, variant_activity
 from .sprint import compare_sprints
 
 
@@ -31,11 +33,8 @@ def iso(value):
     return value.isoformat(timespec='seconds') + 'Z' if value else None
 
 
-class PlanCommand(BaseModel):
+class TopicScope(BaseModel):
     model_config = ConfigDict(extra='forbid')
-    expected_version: int = Field(ge=0)
-    exam_date: date
-    daily_minutes: Literal[20, 30, 45, 60]
     scope: list[str] = Field(min_length=1, max_length=17)
 
     @field_validator('scope')
@@ -44,6 +43,18 @@ class PlanCommand(BaseModel):
         if len(set(value)) != len(value) or any(key not in CARDS for key in value):
             raise ValueError('请选择有效且不重复的专题。')
         return value
+
+
+class SprintConfirmation(TopicScope):
+    strategy: Literal['balanced', 'focus', 'full']
+    key: str = Field(pattern=r'^[a-f0-9]{64}$')
+
+
+class PlanCommand(TopicScope):
+    expected_version: int = Field(ge=0)
+    exam_date: date
+    daily_minutes: Literal[20, 30, 45, 60]
+    preview: SprintConfirmation | None = None
 
 
 class Acknowledge(BaseModel):
@@ -108,7 +119,11 @@ def first_credit(records, since, passed, event_times):
 
 
 def decorate(tasks, plan, sessions, variants):
-    written = first_credit(sessions, plan.created_at, lambda s: s.diagnosis['status'] == 'verified',
+    # A later edit can reopen a mistake but must not refund the time already
+    # spent or move a first pass to the next day. Only current passes unlock
+    # a new independent variant.
+    written = first_credit(sessions, plan.created_at,
+                           lambda s: s.diagnosis['status'] == 'verified' or any(e['kind'] == 'verified' for e in s.events),
                            lambda s: (e['at'] for e in s.events if e['kind'] == 'verified'))
     independent = first_credit(variants, plan.created_at, lambda v: not v.is_retest and v.completed,
                                lambda v: (a['at'] for a in v.submissions if a['correct']))
@@ -127,45 +142,61 @@ def decorate(tasks, plan, sessions, variants):
             exercise = task_exercise(task)
             # A repeat attempt must not move a completion to a later day.
             matching = [s for s in sessions if s.exercise_id == exercise]
-            session = min((s for s in matching if s.id in written),
-                          key=lambda s: (written[s.id][0], s.created_at, s.id), default=None)
-            if session is None:
-                session = next((s for s in matching if s.created_at >= plan.created_at), None)
+            credited = min((s for s in matching if s.id in written),
+                           key=lambda s: (written[s.id][0], s.created_at, s.id), default=None)
+            latest = max(matching, key=lambda s: (last_submission_at(s), s.created_at, s.id), default=None)
+            # Preserve the original proof while it is valid. If that session
+            # was edited, a later correction can live in a different session.
+            session = credited
+            if not credited or credited.diagnosis['status'] != 'verified':
+                session = latest
+                if latest and (last_submission_at(latest) < plan.created_at or
+                               (latest.diagnosis['status'] != 'verified' and not can_revise_session(latest))):
+                    session = None
             task['action'] = {'kind': 'session', 'id': session.id} if session else {'kind': 'exercise', 'id': exercise}
             if kind == 'exercise':
-                task['done'] = bool(session and session.id in written)
-                if task['done']:
-                    task['completed_at'] = written[session.id][1]
+                task['done'] = credited is not None
+                if credited:
+                    task['completed_at'] = written[credited.id][1]
                 task['evidence'] = '推导已核验，可含提示帮助'
+                if credited and latest.diagnosis['status'] != 'verified':
+                    task['evidence'] = ('此前已通过，最新作答待订正' if latest.diagnosis['status'] == 'needs_revision'
+                                        else '此前已通过，最新作答尚未核验通过')
             elif kind == 'independent':
                 candidates = [v for v in variants if not v.is_retest and v.payload['exercise_id'] == exercise]
                 variant = min((v for v in candidates if v.id in independent),
                               key=lambda v: (independent[v.id][0], v.created_at, v.id), default=None)
                 if variant is None:
-                    variant = next((v for v in candidates if v.created_at >= plan.created_at), None)
+                    variant = max((v for v in candidates if can_answer_variant(v)
+                                   and variant_activity(v)[0] >= plan.created_at),
+                                  key=lambda v: (bool(v.attempts), variant_activity(v)), default=None)
                 task['done'] = bool(variant and variant.id in independent)
                 if task['done']:
                     task['completed_at'] = independent[variant.id][1]
                     task['evidence'] = '独立首答正确' if variant.first_correct else '独立练习已改对，首答未对'
                 if variant: task['action'] = {'kind': 'variant', 'id': variant.id}
-                elif session and session.id in written:
+                elif credited:
                     # A session can only generate one independent variant. A
                     # completed pre-plan variant cannot be submitted again.
-                    used = {v.session_id for v in candidates if v.completed}
-                    available = next((s for s in matching if s.id in written and s.id not in used), None)
-                    task['action'] = ({'kind':'generate', 'id':available.id} if available
-                                      else {'kind':'exercise', 'id':exercise})
+                    used = {v.session_id for v in candidates if not can_answer_variant(v)}
+                    available = next((s for s in matching if s.id in written and s.id not in used
+                                      and s.diagnosis['status'] == 'verified'), None)
+                    if available:
+                        task['action'] = {'kind':'generate', 'id':available.id}
+                    elif session and session.diagnosis['status'] == 'verified':
+                        task['action'] = {'kind':'exercise', 'id':exercise}
         output.append(task)
     return output
 
 
 def due_tasks(variants):
     result = []
+    instant = now()
     retests = {v.session_id: v for v in variants if v.is_retest}
     for row in variants:
-        if row.is_retest or not row.completed or not row.due_at or row.due_at > now(): continue
+        if row.is_retest or not row.completed or not row.due_at or row.due_at > instant: continue
         retest = retests.get(row.session_id)
-        if retest and retest.completed: continue
+        if retest and not can_answer_variant(retest): continue
         result.append({'id': row.id, 'concept_id': row.payload['concept_id'], 'title': CARDS[row.payload['concept_id']]['title'] + ' · 三日复测',
                        'minutes': 8, 'due_at': iso(row.due_at), 'action': {'kind': 'variant' if retest else 'retest', 'id': retest.id if retest else row.id}})
     return sorted(result, key=lambda task: task['due_at'])
@@ -255,22 +286,18 @@ def dashboard(db, owner):
     attempts = list(db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner).order_by(ExamAttempt.created_at.desc())))
     plan = db.get(StudyPlan, owner)
     latest_report = next((a for a in attempts if a.report), None)
-    latest_per_exercise = {}
-    for session in sessions: latest_per_exercise.setdefault(session.exercise_id, session)
-    evidence = {key: {'steps': 0, 'independent': 0, 'retest': 0} for key in CARDS}
-    from .curriculum import get_exercise
-    for session in latest_per_exercise.values():
-        if session.diagnosis['status'] == 'verified': evidence[get_exercise(session.exercise_id)['concept_id']]['steps'] += 1
-    for variant in variants:
-        if variant.first_correct: evidence[variant.payload['concept_id']]['retest' if variant.is_retest else 'independent'] += 1
-    public_plan = plan_json(plan, sessions, variants, attempts)
-    spent = public_plan['spent_today'] if public_plan else retest_minutes(variants, CARDS)
-    return {'today': local_day().isoformat(), 'cards': deepcopy(CARDS), 'plan': public_plan, 'spent_today': spent, 'chapters': CHAPTERS, 'topics': TOPICS,
-            'insights': build_insights(sessions, variants, attempts),
+    insights = build_insights(sessions, variants, attempts)
+    evidence = {key: {metric: insights['topics'][key][metric] for metric in ('steps', 'independent', 'retest')}
+                for key in CARDS}
+    today, due = local_day(), due_tasks(variants)
+    public_plan = plan_json(plan, sessions, variants, attempts, day=today, due_today=due)
+    spent = public_plan['spent_today'] if public_plan else retest_minutes(variants, CARDS, today.isoformat())
+    return {'today': today.isoformat(), 'cards': deepcopy(CARDS), 'plan': public_plan, 'spent_today': spent, 'chapters': CHAPTERS, 'topics': TOPICS,
+            'insights': insights,
             'draft': attempt_json(next(a for a in attempts if a.active_key), db) if any(a.active_key for a in attempts) else None,
             'latest': attempt_json(latest_report, db) if latest_report else None,
             'history': [{'id': a.id, 'form': a.form, 'correct': a.report['correct'], 'total': a.report['total'], 'updated_at': iso(a.updated_at)} for a in attempts if a.report][:6],
-            'evidence': evidence, 'due': due_tasks(variants), 'remediation': build_remediation(attempts, sessions, variants)}
+            'evidence': evidence, 'due': due, 'remediation': build_remediation(attempts, sessions, variants)}
 
 
 def planning_context(db, owner, body):
@@ -338,7 +365,10 @@ def plan_instructions(scope, practices):
 
 
 def preview_sprint(db, owner, body):
-    today, candidate, sessions, variants, attempts = planning_context(db, owner, body)
+    return _comparison(body, *planning_context(db, owner, body))
+
+
+def _comparison(body, today, candidate, sessions, variants, attempts):
     # Use one clock boundary for all alternatives, including a retest coming
     # due or a local midnight during comparison.
     due = due_tasks(variants)
@@ -349,11 +379,29 @@ def preview_sprint(db, owner, body):
         return plan_json(candidate(scope), sessions, variants, attempts, day=today, due_today=due)
 
     options = compare_sprints(body.scope, today, body.exam_date, attempts, due, project)
-    return {'today': today.isoformat(), 'version': body.expected_version, 'options': options}
+    # The plan version alone does not change on new answers or when a retest becomes due.
+    # Bind confirmation to all alternatives so newly urgent topics outside the
+    # narrow selection are considered before replacing a saved plan.
+    assignments = [(t['concept_id'], t['exercise_id']) for t in candidate(body.scope).tasks
+                   if t['kind'] == 'exercise']
+    reviews = sorted((t['action']['kind'], t['action']['id']) for t in due if t['concept_id'] in body.scope)
+    snapshot = [today.isoformat(), body.exam_date.isoformat(), body.daily_minutes,
+                body.expected_version, body.scope, assignments, reviews, options]
+    key = sha256(json.dumps(snapshot, sort_keys=True, separators=(',', ':')).encode()).hexdigest()
+    return {'today': today.isoformat(), 'version': body.expected_version, 'options': options,
+            'preview_key': key}
 
 
 def save_plan(db, owner, body):
-    today, candidate, sessions, variants, attempts = planning_context(db, owner, body)
+    # Manual plans and pre-1.15.1 clients keep their existing contract.
+    preview = body.preview
+    request = body.model_copy(update={'scope': preview.scope}) if preview else body
+    today, candidate, sessions, variants, attempts = planning_context(db, owner, request)
+    if preview:
+        current = _comparison(request, today, candidate, sessions, variants, attempts)
+        choice = next(option for option in current['options'] if option['id'] == preview.strategy)
+        if current['preview_key'] != preview.key or choice['scope'] != body.scope:
+            raise HTTPException(409, '学习进度、日期或选题已变化，原日程未修改。请刷新进度并重新对比冲刺方案。')
     proposal = candidate(body.scope)
     decorated = completed_tasks(proposal, sessions, variants, attempts)
     for task in decorated:
@@ -385,10 +433,11 @@ def save_plan(db, owner, body):
 def acknowledge(db, owner, body):
     row = db.get(StudyPlan, owner)
     if row is None: raise HTTPException(404, '请先创建复习计划。')
+    if row.version != body.expected_version: conflict()
     task = next((t for t in row.tasks if t['id'] == body.task_id), None)
     if not task or task['kind'] not in ('read', 'recall'): raise HTTPException(422, '只有阅读和主动回忆可以手动确认，练习由实际作答核验。')
     values = dict(row.acknowledgements)
-    if body.done: values[body.task_id] = iso(now())
+    if body.done: values.setdefault(body.task_id, iso(now()))
     else: values.pop(body.task_id, None)
     changed = db.execute(update(StudyPlan).where(StudyPlan.owner_id == owner, StudyPlan.version == body.expected_version)
                          .values(acknowledgements=values, version=body.expected_version + 1, updated_at=now()).execution_options(synchronize_session=False))

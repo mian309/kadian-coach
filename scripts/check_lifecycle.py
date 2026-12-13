@@ -16,9 +16,15 @@ parser = argparse.ArgumentParser()
 parser.add_argument('--project', required=True)
 target = Path(parser.parse_args().project).resolve()
 root = Path(__file__).resolve().parents[1]
-assert target.is_relative_to(root / 'output') and target != root / 'output'
-assert not (target / '.env').exists(), 'Use an isolated checkout without .env'
-env = {k: v for k, v in os.environ.items() if k not in {'PYTHONPATH', 'DATABASE_URL', 'REDIS_URL', 'DATA_DIR'}}
+if not __debug__:
+    parser.error('Lifecycle checks require Python assertions. Run without -O.')
+if not target.is_relative_to(root / 'output') or target == root / 'output' or (target / '.env').exists():
+    parser.error('Use an isolated checkout under output/ without a .env file.')
+# The backend falls back to POSTGRES_HOST even with DATABASE_URL unset. Local
+# lifecycle fixtures must never create accounts in an inherited external DB.
+env = {k: v for k, v in os.environ.items()
+       if k.upper() not in {'PYTHONPATH', 'DATABASE_URL', 'REDIS_URL', 'DATA_DIR'}
+       and not k.upper().startswith('POSTGRES_')}
 env.update(SEMANTIC_ENABLED='0', DATA_DIR=str(target / 'output/lifecycle-data'))
 state_path = target / 'output/processes.json'
 
@@ -65,6 +71,8 @@ try:
     run('stop.ps1')
     run('start.ps1', '-NoBrowser', '-Port', port)
     original = state()
+    health = request(port, 'health')
+    assert health['storage'] == 'sqlite' and health['queue'] == 'local', 'Expected isolated SQLite and local queue'
     auth = request(port, 'auth/guest', body={})
     run('start.ps1', '-NoBrowser', '-Port', port)
     assert state()['server'] == original['server'], 'Repeated start replaced the managed process'

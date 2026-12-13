@@ -71,11 +71,13 @@ export type Session = {
   hints: Hint[];
   created_at: string;
   updated_at: string;
+  last_submitted_at?: string;
   revision_count: number;
   revisions: { steps: string[]; diagnosis: Diagnosis; at: string }[];
   appeals: { reason: string; at: string; status: string }[];
 };
 export type Variant = {
+  teaching_example?: boolean;
   id: string;
   session_id: string;
   title: string;
@@ -90,6 +92,7 @@ export type Variant = {
   is_retest: boolean;
 };
 export type Progress = {
+  excludes_samples?: boolean;
   sessions: number;
   corrected: number;
   independent_correct: number;
