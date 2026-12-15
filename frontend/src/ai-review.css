@@ -1,0 +1,10 @@
+.ai-review {margin:14px 0 2px; border:1px solid #d4ddf4; border-radius:12px; background:#f6f8ff; color:#273c63;}
+.ai-toggle {display:flex; align-items:center; gap:9px; width:100%; padding:13px; border:0; background:transparent; color:#324c8e; text-align:left; font-size:15px; font-weight:650;}
+.ai-toggle small {margin-left:auto; font-size:13px; font-weight:500;}
+.ai-message {padding:0 15px 14px; line-height:1.7; font-size:14px; overflow-wrap:anywhere;}
+.ai-message p {font-size:14px; color:#3c506a; margin:7px 0;}
+.ai-consent {display:flex; gap:8px; margin-top:10px; flex-wrap:wrap;}
+.ai-consent .button {font-size:14px; min-height:44px; padding:9px 13px; flex:auto;}
+.ai-message dl {margin:10px 0 0;}
+.ai-message dt {font-weight:bold; margin-top:9px; color:#344c87;}
+.ai-message dd {margin:0; white-space:pre-wrap; color:#172f49;}

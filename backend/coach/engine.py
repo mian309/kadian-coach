@@ -137,8 +137,12 @@ _CLAIM_WORDS = (
     '成立', '不成立', '可逆', '不可逆', '逆', '相等', '等于', '对称', '反对称',
     '线性相关', '线性无关', '秩', '特征值', '特征向量', '正定', '半正定', '负定',
     '合同', '相似', '对角化', '唯一解', '无穷多解', '无解', '有解', '是', '为',
+    '奇异', '成比例', '垂直', '平行', '正交', '满秩', '等价', '大于', '小于',
+    '等同', '相同', '不同', '互异', '必然', '一定', '为零', '非零', '存在', '等长',
 )
-_MATH_CHARS = re.compile(r'[0-9=<>+\-*/^\[\]{}_|]')
+# Accept only plain Chinese narration (possibly naming a matrix). Mathematical
+# Unicode, fullwidth operators, superscripts and digits must still be checked.
+_PROSE = re.compile(r'[\u3400-\u9fffA-Z，。！？、：；,.!?:;]+')
 
 
 def is_narration(text: str) -> bool:
@@ -148,7 +152,7 @@ def is_narration(text: str) -> bool:
         return False
     if not compact.startswith(_NARRATION_PREFIXES):
         return False
-    if _MATH_CHARS.search(compact):
+    if not _PROSE.fullmatch(compact):
         return False
     return not any(word in compact for word in _CLAIM_WORDS)
 
@@ -226,7 +230,6 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
                         wanted = initial.copy()
                         wanted[1, :] = initial[1, :] + exercise['factor'] * initial[0, :]
                         reached_goal = row_changed and equal(context['A'], wanted)
-            if item['status'] == 'incorrect': failed = True
         except (ValueError, SyntaxError, IndexError, AttributeError):
             pass
         if item['status'] == 'uncertain' and not failed and is_narration(raw):
@@ -244,7 +247,7 @@ def summarize(steps: list[dict], reached_goal: bool, semantic: dict) -> dict:
                else '已有步骤已核验，可以独立检验了。' if reached_goal
                else '目前的步骤已核验，请继续写出题目要求的结果。' if has_verified
                else '过程说明已记录，请继续写出第一步等式或结果。')
-    return {'steps': steps, 'first_issue': first['index'] if first else None, 'status': status, 'concept_id': first['concept_id'] if first else steps[0]['concept_id'], 'confidence': first['confidence'] if first else 0.99, 'goal_reached': reached_goal and first is None, 'semantic': semantic, 'confidence_note': '规则支持度用于解释核验依据，不是经真实作业校准的准确率。', 'summary': summary}
+    return {'steps': steps, 'first_issue': first['index'] if first else None, 'status': status, 'concept_id': first['concept_id'] if first else steps[0]['concept_id'], 'confidence': first['confidence'] if first else (0.99 if has_verified else 0), 'goal_reached': reached_goal and first is None, 'semantic': semantic, 'confidence_note': '规则支持度用于解释核验依据，不是经真实作业校准的准确率。', 'summary': summary}
 
 
 def merge_semantic(diagnosis: dict, semantic: dict) -> dict:

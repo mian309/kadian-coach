@@ -95,7 +95,7 @@ public class MainActivity extends Activity {
                 gallery.addCategory(Intent.CATEGORY_OPENABLE);
                 gallery.setType(mime);
                 Intent chooser = Intent.createChooser(gallery, "选择学习原稿");
-                if ("image/*".equals(mime)) {
+                if ("image/*".equals(mime) && params.isCaptureEnabled()) {
                     Intent camera = new Intent(MediaStore.ACTION_IMAGE_CAPTURE);
                     if (camera.resolveActivity(getPackageManager()) != null) {
                         String name = "camera_" + System.currentTimeMillis() + ".jpg";
@@ -103,8 +103,14 @@ public class MainActivity extends Activity {
                         camera.putExtra(MediaStore.EXTRA_OUTPUT, cameraUri);
                         camera.setClipData(ClipData.newRawUri("camera", cameraUri));
                         camera.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
-                        chooser.putExtra(Intent.EXTRA_INITIAL_INTENTS, new Intent[]{camera});
+                        try {
+                            startActivityForResult(camera, PICK_FILE);
+                            return true;
+                        } catch (android.content.ActivityNotFoundException | SecurityException unavailable) {
+                            cameraUri = null;
+                        }
                     }
+                    Toast.makeText(MainActivity.this, "相机不可用，请从相册选择图片", Toast.LENGTH_SHORT).show();
                 }
                 try { startActivityForResult(chooser, PICK_FILE); }
                 catch (Exception exception) {

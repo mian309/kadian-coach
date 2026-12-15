@@ -138,6 +138,34 @@ class WorkshopProgress(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
 
 
+class ReviewQuota(Base):
+    """Daily counters only. Never persist prompts or model answers."""
+    __tablename__ = 'review_quotas'
+    bucket: Mapped[str] = mapped_column(String(50), primary_key=True)
+    owner_id: Mapped[str | None] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), nullable=True)
+    used: Mapped[int] = mapped_column(Integer)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+
+
+class AssessmentAttempt(Base):
+    """Standalone free-response papers and drills. An active slot survives reconnects."""
+    __tablename__ = 'assessment_attempts'
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)
+    owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), index=True)
+    active_key: Mapped[str | None] = mapped_column(String(110), unique=True, nullable=True)
+    pack_id: Mapped[str] = mapped_column(String(48))
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    snapshot: Mapped[dict] = mapped_column(JSON)
+    summary: Mapped[dict] = mapped_column(JSON)
+    answers: Mapped[dict] = mapped_column(JSON, default=dict)
+    position: Mapped[int] = mapped_column(Integer, default=0)
+    flags: Mapped[list] = mapped_column(JSON, default=list)
+    report: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    self_checks: Mapped[list | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now, index=True)
+
+
 class ExamAttempt(Base):
     __tablename__ = 'exam_attempts'
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)

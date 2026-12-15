@@ -10,7 +10,10 @@ New-Item -ItemType Directory -Path $outputDir -Force | Out-Null
 $guard = [IO.File]::Open((Join-Path $outputDir 'lifecycle.lock'), 'OpenOrCreate', 'ReadWrite', 'None')
 $newServer = $null
 $newOllama = $null
+$existingUniportKey = $env:UNIPORT_API_KEY
 try {
+    # Only pass the cloud credential to the API, never to the builder or local model.
+    [Environment]::SetEnvironmentVariable('UNIPORT_API_KEY', $null, 'Process')
     $statePath = Join-Path $outputDir 'processes.json'
     $previous = Read-ProjectState $statePath $projectRoot
     $url = "http://127.0.0.1:$Port"
@@ -55,7 +58,7 @@ try {
     $env:PYTHONIOENCODING = 'utf-8'
     if (-not $env:OLLAMA_URL) { $env:OLLAMA_URL = 'http://127.0.0.1:11435' }
     if (-not $env:OLLAMA_MODEL) { $env:OLLAMA_MODEL = 'qwen2.5:3b' }
-    if (-not $env:SEMANTIC_ENABLED) { $env:SEMANTIC_ENABLED = '1' }
+    if (-not $env:SEMANTIC_ENABLED) { $env:SEMANTIC_ENABLED = '0' }
     $ollamaExe = Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'
     if ($env:SEMANTIC_ENABLED -eq '1' -and $env:OLLAMA_URL -eq 'http://127.0.0.1:11435' -and (Test-Path -LiteralPath $ollamaExe)) {
         $ready = $false
@@ -66,8 +69,17 @@ try {
             $newOllama = Get-ProcessIdentity $process.Id
         }
     }
+    [Environment]::SetEnvironmentVariable('UNIPORT_API_KEY', $existingUniportKey, 'Process')
+    if (Test-Path -LiteralPath $envPath) {
+        foreach ($line in Get-Content -LiteralPath $envPath -Encoding UTF8) {
+            if ($line -match '^(UNIPORT_API_KEY|KADIAN_CLOUD_REVIEW|KADIAN_REVIEW_MODEL|KADIAN_REVIEW_DAILY_LIMIT)=(.*)$') {
+                [Environment]::SetEnvironmentVariable($Matches[1], $Matches[2].Trim().Trim('"').Trim("'"), 'Process')
+            }
+        }
+    }
     $listenHost = if ($Lan) { '0.0.0.0' } else { '127.0.0.1' }
     $process = Start-Process -FilePath $pythonExe -ArgumentList '-m','uvicorn','coach.main:app','--host',$listenHost,'--port',"$Port" -WorkingDirectory (Join-Path $projectRoot 'backend') -WindowStyle Hidden -RedirectStandardOutput (Join-Path $outputDir 'server.out.log') -RedirectStandardError (Join-Path $outputDir 'server.err.log') -PassThru
+    [Environment]::SetEnvironmentVariable('UNIPORT_API_KEY', $null, 'Process')
     $newServer = Get-ProcessIdentity $process.Id
     if (-not $newServer) { throw 'Server exited immediately. Check output\server.err.log.' }
     $ready = $false
@@ -87,6 +99,7 @@ try {
     }
     if (-not $NoBrowser) { Start-Process $url }
 } finally {
+    [Environment]::SetEnvironmentVariable('UNIPORT_API_KEY', $existingUniportKey, 'Process')
     Stop-OwnedProcess $newServer
     Stop-OwnedProcess $newOllama
     $guard.Dispose()

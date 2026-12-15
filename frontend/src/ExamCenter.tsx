@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { ArrowRight, BookOpen, CalendarDays, Check, CheckCircle2, FileCheck2, RefreshCw, Target, X } from 'lucide-react';
 import { api, APIError } from './api';
 import { configKey, completed, quizReview, resumePlan, savedSelection, type StudyDrafts, type Selections, type PlanInput } from './studyDrafts';
@@ -15,8 +15,9 @@ import { RemediationDesk } from './RemediationDesk';
 import { MathBlock } from './components';
 import { dayOffset, daysBetween, repairLabel, taskPrompt, todayQueue, type ExamAction, type ExamPlan, type ExamAttempt, type ExamDashboard, type ExamTask, type Repair, type ReviewCard } from './exam';
 
+const AssessmentShelf=lazy(()=>import('./AssessmentShelf'));
 type Tab = ExamLink['tab'];
-const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习' }, { id: 'schedule', title: '复习日程' }, { id: 'check', title: '章节摸底' }, { id: 'cards', title: '考前速记' }, { id: 'repair', title: '补弱清单' }, { id: 'map', title: '掌握度地图' }, { id: 'errors', title: '错因档案' }];
+const TABS: { id: Tab; title: string }[] = [{ id: 'today', title: '今日复习' }, { id: 'schedule', title: '复习日程' }, { id: 'check', title: '章节摸底' }, { id: 'mock', title: '期末模拟' }, { id: 'cards', title: '考前速记' }, { id: 'repair', title: '补弱清单' }, { id: 'map', title: '掌握度地图' }, { id: 'errors', title: '错因档案' }];
 const KIND = { read: '补条件', exercise: '写推导', independent: '独立做', recall: '主动回忆', check: '混合检测' };
 const SIGNAL: Record<string, string> = { confident_error: '有把握却答错', needs_review: '需要补习', fragile_correct: '答对但把握不足', secure_correct: '答对且有把握' };
 
@@ -27,6 +28,7 @@ function reveal(element: HTMLElement | null) {
 }
 
 export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { drafts: StudyDrafts; guest: boolean; initial: ExamLink; onAction: (action: ExamAction, origin?: ExamLink) => void; onLearn: (id: string, origin?: ExamLink) => void }) {
+  const resumeReport=useRef(initial.tab==='mock'?initial.id:undefined);
   const [data, setData] = useState<ExamDashboard | null>(null);
   const [tab, setTab] = useState<Tab>(initial.tab);
   const [insightLink, setInsightLink] = useState<ExamLink>(initial);
@@ -172,8 +174,8 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
   const days = plan ? daysBetween(data.today, plan.exam_date) : null;
   const report = data.latest?.report;
   const openEditor = () => { setEditing(true); setTab('schedule'); setDestination('editor'); };
-  return <div ref={panel} className="exam-center page-enter">
-    <header className="exam-heading"><div><p className="eyebrow">线性代数六章 · 从条件理解到考前复测</p><h1>把复习，安排到每一步。</h1><p>用智能冲刺安排考前时间，跟着掌握度地图补齐薄弱专题。</p></div><div className="exam-heading-actions"><button className="text-button" onClick={reload} disabled={busy}><RefreshCw size={15} />刷新进度</button><button className="button secondary" onClick={openEditor} disabled={busy}><CalendarDays size={17} />{plan ? '调整复习计划' : '制定复习计划'}</button></div></header>
+  return <div ref={panel} className={'exam-center page-enter'+(tab==='mock'?' mock-page':'')}>
+    <header className="exam-heading"><div><p className="eyebrow">线性代数六章 · 从条件理解到考前复测</p><h1>{tab==='mock'?'期末复习':'把复习，安排到每一步。'}</h1><p>按考试日期排计划，用章节摸底找薄弱点，再做一套完整模拟卷。</p></div><div className="exam-heading-actions"><button className="text-button" onClick={reload} disabled={busy}><RefreshCw size={15} />刷新进度</button><button className="button secondary" onClick={openEditor} disabled={busy}><CalendarDays size={17} />{plan ? '调整复习计划' : '制定复习计划'}</button></div></header>
     <section className="exam-summary" aria-label="复习计划概况">
       <div className="exam-countdown"><CalendarDays size={24} /><div>{days === null ? <strong>定下你的考试日期</strong> : <strong>{days < 0 ? '本轮考试日期已过' : days === 0 ? '今天考试' : `距考试 ${days} 天`}</strong>}<span>{plan ? `${plan.exam_date} · 北京时间` : '未来 30 天内，自选复习节奏'}</span></div></div>
       <div className="exam-summary-stat"><strong>{plan ? `${plan.daily_minutes} 分钟` : '20–60 分钟'}</strong><span>每天计划投入</span></div>
@@ -189,7 +191,15 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     {(editing || !plan) && <div hidden={tab !== 'schedule'}>
       <PlanEditor drafts={drafts} key={configKey(plan)} data={data} busy={busy} onSave={savePlan} onClose={() => setEditing(false)} />
     </div>}
+    {tab === 'mock' && <AssessmentShelf mode="mock" drafts={drafts}
+      topicNames={Object.fromEntries(Object.entries(data.topics).map(([id,t])=>[id,t.title]))}
+      onFocusTopics={data.draft?undefined:scope=>{setCheckScope(scope);setTab('check');setDestination('scope');}}
+      initialReport={resumeReport.current} onReturn={id=>{resumeReport.current=id;}}
+      onLearn={topic=>onLearn(topic,{tab:'mock',id:resumeReport.current})}/>}
     {tab === 'today' && <>
+      <button type="button" className="mock-launch" disabled={busy} onClick={()=>setTab('mock')}>
+        <FileCheck2 size={23}/><span><b>期末模拟卷</b><small>3 套原创卷 · 选择、填空、计算和证明</small></span><ArrowRight size={18}/>
+      </button>
       {!plan && queue.due.length > 0 && <section className="exam-unplanned-retests" aria-label="到期复测">
         <div className="exam-section-heading"><div><h2>到期复测 · {queue.due.length} 道</h2>
           <p>预计共 {queue.minutes} 分钟。可以直接复测，随时再制定学习计划。</p></div></div>

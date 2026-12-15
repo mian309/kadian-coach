@@ -1,3 +1,15 @@
+x-service-environment: &environment
+  POSTGRES_HOST: db
+  POSTGRES_USER: coach
+  POSTGRES_DB: coach
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
+  REDIS_URL: redis://redis:6379/0
+  DATA_DIR: /app/data
+  SEMANTIC_ENABLED: ${SEMANTIC_ENABLED:-0}
+  OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
+  OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
+  CORS_ORIGINS: ${CORS_ORIGINS:-}
+
 services:
   db:
     image: postgres:17
@@ -26,17 +38,12 @@ services:
     build: .
     ports:
       - "8765:8765"
-    environment: &environment
-      POSTGRES_HOST: db
-      POSTGRES_USER: coach
-      POSTGRES_DB: coach
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Copy .env.example to .env and set POSTGRES_PASSWORD}
-      REDIS_URL: redis://redis:6379/0
-      DATA_DIR: /app/data
-      SEMANTIC_ENABLED: ${SEMANTIC_ENABLED:-0}
-      OLLAMA_URL: ${DOCKER_OLLAMA_URL:-http://host.docker.internal:11434}
-      OLLAMA_MODEL: ${OLLAMA_MODEL:-qwen2.5:3b}
-      CORS_ORIGINS: ${CORS_ORIGINS:-}
+    environment:
+      <<: *environment
+      KADIAN_CLOUD_REVIEW: ${KADIAN_CLOUD_REVIEW:-0}
+      KADIAN_REVIEW_MODEL: ${KADIAN_REVIEW_MODEL:-deepseek-v4-flash}
+      KADIAN_REVIEW_DAILY_LIMIT: ${KADIAN_REVIEW_DAILY_LIMIT:-50}
+      UNIPORT_API_KEY: ${UNIPORT_API_KEY:-}
     volumes: &shared_volumes
       - private:/app/data
       - text_models:/usr/local/lib/python3.12/site-packages/rapidocr/models

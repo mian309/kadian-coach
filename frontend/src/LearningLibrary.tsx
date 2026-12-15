@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { lazy, useEffect, useState } from 'react';
 import { Search, ArrowRight, BookOpen, CheckCircle2, Clock3, SlidersHorizontal, RotateCcw, Lightbulb } from 'lucide-react';
 import type { Exercise, Knowledge, Session } from './api';
 import { MathBlock } from './components';
@@ -10,10 +10,12 @@ import { filterKnowledge } from './knowledge';
 import { LearningWorkshop, WorkshopNav } from './LearningWorkshop';
 import type { WorkshopMode } from './LearningWorkshop';
 import { ChapterPicker, CourseMap, CourseLesson } from './CourseLesson';
-import { chapterOf } from './course';
+import { CHAPTERS,chapterOf } from './course';
 import { MisconceptionCard } from './MisconceptionCard';
 import { SynthesisStudio } from './SynthesisStudio';
 
+import type {StudyDrafts} from './studyDrafts';
+const AssessmentShelf=lazy(()=>import('./AssessmentShelf'));
 const lessons: Record<string, {intro:string; points:string[]; mistake:string; question:string; options:string[]; correct:number; explanation:string}> = {
   determinant: {intro:'把一个方阵变成一个数，先从最小的二阶情形开始。',points:['先找主对角线：左上角与右下角相乘。再找副对角线：右上角与左下角相乘。','两个乘积之间做减法。副对角线乘积如果为负数，减去它就相当于加上其绝对值。','对方阵，行列式为零意味着不可逆。二阶公式不能直接套在三阶矩阵上。'],mistake:'把 ad − bc 写成 ad + bc，或把对角线相乘写成相加。',question:'二阶方阵两行完全相同，它的行列式是多少？',options:['一定为 0','一定为 1','等于第一行元素之和'],correct:0,explanation:'两行相同时，ad 和 bc 两个乘积相等，相减后为 0。'},
   'matrix-product': {intro:'矩阵乘法是在做“行与列的配对”，不是对应位置直接相乘。',points:['先检查维数：左矩阵的列数必须等于右矩阵的行数，才能相乘。','若 A 是 m×n、B 是 n×p，结果 AB 是 m×p。结果的形状由外侧两个维数决定。','第 i 行、第 j 列的结果，来自 A 第 i 行与 B 第 j 列逐项相乘后求和。AB 与 BA 通常不同。'],mistake:'按相同位置相乘，或看到 AB 就直接交换成 BA。',question:'一个 2×3 矩阵乘以 3×4 矩阵，结果是什么形状？',options:['2×4','3×3','不能相乘'],correct:0,explanation:'内侧维数 3 与 3 相等，可以相乘；结果保留外侧的 2 与 4。'},
@@ -22,7 +24,11 @@ const lessons: Record<string, {intro:string; points:string[]; mistake:string; qu
   rank: {intro:'秩描述独立信息的数量。看上去有两行，可能只提供了一份信息。',points:['如果一行是另一行的倍数，它们之间就有线性关系。非零行的数量未必等于秩。','可以用初等行变换化成阶梯形，再数非零行；初等行变换不改变秩。','零矩阵的秩是 0。m×n 矩阵的秩不会超过 min(m,n)。'],mistake:'原矩阵有两行非零，就直接写 rank(A) = 2。',question:'非零的第二行恰好是第一行的 2 倍，且矩阵只有这两行，秩是多少？',options:['0','1','2'],correct:1,explanation:'第二行减去第一行的 2 倍后得到零行，只剩一行独立信息，因此秩为 1。'},
 };
 
-export function ExerciseLibrary({exercises, knowledge, records, onStart}:{exercises:Exercise[];knowledge:Knowledge[];records:Session[];onStart:(id:string)=>void}) {
+export function ExerciseLibrary({exercises, knowledge, records, onStart, drafts, onLearn, onMock, report, remember}:{
+  exercises:Exercise[]; knowledge:Knowledge[]; records:Session[]; onStart:(id:string)=>void;
+  drafts:StudyDrafts; onLearn:(id:string)=>void; onMock:()=>void; report?:string; remember:(id?:string)=>void;
+}) {
+  const [advanced,setAdvanced]=useState(!!report);
   const [query,setQuery]=useState('');
   const [topic,setTopic]=useState('all');
   const [level,setLevel]=useState('all');
@@ -31,13 +37,33 @@ export function ExerciseLibrary({exercises, knowledge, records, onStart}:{exerci
   const inChapter=exercises.filter(e=>chapter==='all'||chapterOf(e.concept_id,e.chapter_id)===chapter);
   const filtered=inChapter.filter(e=>(topic==='all'||e.concept_id===topic)&&(level==='all'||e.difficulty===level)&&(`${e.title} ${e.topic} ${e.prompt}`).includes(query.trim()));
   return <div className="learning-library">
-    <div className="page-heading"><div><span className="eyebrow">线性代数 · 六章核心内容</span><h1>挑一个问题，把它想明白。</h1><p>从方程组到特征值、二次型，把每章的概念练成自己会做的题。</p></div><div className="library-count"><strong>{exercises.length}</strong><span>道分步练习</span></div></div>
+    <div className="page-heading"><div><span className="eyebrow">线性代数 · 六章核心内容</span><h1>分层练习</h1><p>从单步核验到综合计算，再挑战参数讨论和证明。</p></div><div className="library-count"><strong>{advanced?36:exercises.length}</strong><span>{advanced?'道提高题':'道分步练习'}</span></div></div>
+    <nav className="practice-switch" aria-label="选择练习方式">
+      <button type="button" aria-pressed={!advanced} onClick={()=>setAdvanced(false)}><b>分步练习</b><span>基础 · 进阶</span></button>
+      <button type="button" aria-pressed={advanced} onClick={()=>setAdvanced(true)}><b>综合提高</b><span>期末 · 考研 · 压轴</span></button>
+      <button type="button" onClick={onMock}><b>模拟卷 <ArrowRight size={14}/></b><span>3 套 · 每卷 100 分</span></button>
+    </nav>
+    <div className="library-phone-choices">
+      <select aria-label="按章选题" value={chapter} onChange={e=>{setChapter(e.target.value);setTopic('all');}}>
+        <option value="all">全部章节</option>
+        {CHAPTERS.map(c=><option key={c.id} value={c.id}>{c.number}. {c.title}</option>)}
+      </select>
+      {!advanced && <select aria-label="按专题选题" value={topic} onChange={e=>setTopic(e.target.value)}>
+        <option value="all">全部专题</option>
+        {knowledge.filter(k=>chapter==='all'||chapterOf(k.id,k.chapter_id)===chapter).map(k=>
+          <option key={k.id} value={k.id}>{exercises.find(e=>e.concept_id===k.id)?.topic}</option>)}
+      </select>}
+    </div>
     <ChapterPicker value={chapter} onChange={id=>{setChapter(id);setTopic('all');}} label="筛选练习章节"/>
-    <div className="library-toolbar"><label className="search-field"><Search size={19}/><input aria-label="搜索练习" placeholder="搜索题目、知识点或关键词" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="level-field"><SlidersHorizontal size={17}/><select aria-label="筛选难度" value={level} onChange={e=>setLevel(e.target.value)}><option value="all">全部难度</option>{[...new Set(exercises.map(e=>e.difficulty))].map(l=><option key={l}>{l}</option>)}</select></label></div>
+    {advanced?<AssessmentShelf mode="drill" drafts={drafts} chapter={chapter} initialReport={report}
+      onReturn={remember} onLearn={onLearn}
+      topicNames={Object.fromEntries(exercises.map(e=>[e.concept_id,e.topic]))}/>:<>
+    <div className="library-toolbar"><label className="search-field"><Search size={19}/><input aria-label="搜索练习" placeholder="搜索题目或专题" value={query} onChange={e=>setQuery(e.target.value)}/></label><label className="level-field"><SlidersHorizontal size={17}/><select aria-label="筛选难度" value={level} onChange={e=>setLevel(e.target.value)}><option value="all">全部难度</option>{[...new Set(exercises.map(e=>e.difficulty))].map(l=><option key={l}>{l}</option>)}</select></label></div>
     <div className="topic-filters" aria-label="按知识点筛选"><button aria-pressed={topic==='all'} onClick={()=>setTopic('all')}>本范围全部 <span>{inChapter.length}</span></button>{knowledge.filter(k=>chapter==='all'||chapterOf(k.id,k.chapter_id)===chapter).map(k=><button key={k.id} aria-pressed={topic===k.id} onClick={()=>setTopic(k.id)}>{exercises.find(e=>e.concept_id===k.id)?.topic}<span>{exercises.filter(e=>e.concept_id===k.id).length}</span></button>)}</div>
     <div className="library-results" role="status">找到 {filtered.length} 道练习<span>已完成核验 {completed.size} / {exercises.length} · 不等同于独立掌握</span></div>
     <div className="exercise-catalog">{filtered.map(e=><article className="exercise-tile" key={e.id}><div className="exercise-meta"><span>{e.topic}</span><span className={'level-tag '+e.difficulty}>{e.difficulty}</span></div><h2>{e.title}</h2><div className="exercise-equation"><MathBlock value={e.latex}/></div><p>{e.prompt}</p><footer><span><Clock3 size={15}/>{e.minutes} 分钟{completed.has(e.id)&&<CheckCircle2 size={17} aria-label="已完成核验"/>}</span><button className="text-button" onClick={()=>onStart(e.id)}>开始推导 <ArrowRight size={16}/></button></footer></article>)}</div>
     {!filtered.length&&<div className="library-empty"><Search size={30}/><h2>没有找到匹配的练习</h2><p>试试“负数”“矩阵乘法”，或清除当前筛选。</p><button className="button secondary" onClick={()=>{setQuery('');setTopic('all');setLevel('all');setChapter('all')}}>清除筛选</button></div>}
+    </>}
   </div>;
 }
 

@@ -31,7 +31,8 @@ from .knowledge_guides import GUIDES
 from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
-from . import exam
+from . import assessments, cloud_review, exam
+from .storage import AssessmentAttempt, ReviewQuota
 from .practice_selection import can_answer_variant, can_revise_session, last_submission_at
 from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
 from .course_catalog import CHAPTERS, TOPICS
@@ -165,6 +166,8 @@ def create_app(data_dir=None, testing=False):
             db.execute(delete(WorkshopProgress).where(WorkshopProgress.updated_at < cutoff))
             db.execute(delete(StudyPlan).where(StudyPlan.updated_at < cutoff))
             db.execute(delete(ExamAttempt).where(ExamAttempt.updated_at < cutoff))
+            db.execute(delete(AssessmentAttempt).where(AssessmentAttempt.updated_at < cutoff))
+            db.execute(delete(ReviewQuota).where(ReviewQuota.created_at < now()-timedelta(days=2)))
             db.execute(delete(Token).where(Token.expires_at < now()))
             db.commit()
 
@@ -315,23 +318,30 @@ def create_app(data_dir=None, testing=False):
         avatar_dir = files_dir / 'avatars'
         avatar_dir.mkdir(parents=True, exist_ok=True)
         path = avatar_dir / f'{user.id}.jpg'
+        temporary = avatar_dir / f'{uid()}.tmp'
         db.commit()
         with image_work_lock:
             image = None
             square = None
             try:
                 with Image.open(file.file) as original:
-                    if original.width * original.height > 16_000_000 or min(original.size) < 30:
+                    if (original.format not in {'JPEG','PNG','WEBP'} or
+                            original.width * original.height > 16_000_000 or min(original.size) < 30):
                         raise ValueError('size')
                     image = opaque_image(original)
                     side = min(image.size)
                     left = (image.width - side) // 2
                     top = (image.height - side) // 2
-                    square = image.crop((left, top, left + side, top + side)).resize((256, 256), Image.Resampling.LANCZOS)
-                square.save(path, 'JPEG', quality=88, optimize=True)
+                    # Resize directly from the square region, without allocating another full-size crop.
+                    square = image.resize((256, 256), Image.Resampling.LANCZOS,
+                                          box=(left,top,left+side,top+side))
+                square.info.clear()
+                square.save(temporary, 'JPEG', quality=88, optimize=True)
+                temporary.replace(path)
             except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
-                raise HTTPException(422, '请上传有效的 PNG、JPEG 或 WebP 图片，最多 1600 万像素。')
+                raise HTTPException(422, '请上传有效的 PNG、JPEG 或 WebP 图片，短边至少 30 像素，最多 1600 万像素。')
             finally:
+                temporary.unlink(missing_ok=True)
                 if square is not None:
                     square.close()
                 if image is not None:
@@ -391,6 +401,9 @@ def create_app(data_dir=None, testing=False):
     @app.post('/api/visual-study/{question_id}')
     def visual_answer(question_id: str, body: visual_study.Answer, user=Depends(current_user), db=Depends(db_session)):
         return visual_study.submit(db, user.id, question_id, body)
+
+    assessments.install(app, current_user, db_session)
+    cloud_review.install(app, current_user, db_session)
 
     @app.get('/api/exam')
     def exam_dashboard(user=Depends(current_user), db=Depends(db_session)):
@@ -725,7 +738,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/export')
     def export(user=Depends(current_user), db=Depends(db_session)):
-        return {'user': user_json(user, db), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'visual_study': [visual_study.export(r) for r in visual_study.records(db, user.id).values()], 'exam_review': exam.export_exam(db, user.id)}
+        return {'user': user_json(user, db), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'visual_study': [visual_study.export(r) for r in visual_study.records(db, user.id).values()], 'exam_review': exam.export_exam(db, user.id), 'assessments': assessments.export(db, user.id)}
 
     @app.delete('/api/account')
     def delete_account(body: DeleteAccountBody, user=Depends(current_user), db=Depends(db_session)):

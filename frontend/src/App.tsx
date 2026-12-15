@@ -71,7 +71,6 @@ import {
   type Knowledge,
   type Document,
   type Health,
-  type Job,
   type Hint,
   type Citation,
   type OCRResult,
@@ -89,11 +88,15 @@ import type { VisualQuestion, ExamLink } from "./study";
 import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { inputCue } from "./guideSteps";
+import { choosePhoto, writingCue } from "./writing";
+import { recognizeSteps } from "./recognition";
+import { MathKeys } from "./MathKeys";
 
 import { StudyDrafts, workKey } from "./studyDrafts";
 import { useWorkDraft } from "./useWorkDraft";
 import "./study-saving.css";
 import "./connection.css";
+const AiReview = lazy(() => import("./AiReview"));
 const ProblemGuide = lazy(() => import("./ProblemGuide"));
 const loadLibrary = () => import("./LearningLibrary");
 const ExerciseLibrary = lazy(() => loadLibrary().then(m => ({default:m.ExerciseLibrary})));
@@ -129,8 +132,6 @@ const fmt = (value: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
-const delay = (ms: number) =>
-  new Promise((resolve) => window.setTimeout(resolve, ms));
 const Avatar = ({ name, url }: { name?: string; url?: string }) => (
   <span className="avatar">
     {url ? <img src={url} alt="" /> : name?.charAt(0) || "同"}
@@ -168,6 +169,7 @@ export default function App() {
   const [health, setHealth] = useState<Health | null>(null);
   const [exercises, setExercises] = useState<Exercise[]>([]);
   const [visualFocus, setVisualFocus] = useState<VisualFocus | null>(null);
+  const drillReport = useRef<string | undefined>(undefined);
   const returnToExam = useRef<ExamLink | undefined>(undefined);
   const [examLink, setExamLink] = useState<ExamLink>({tab:"today"});
   const [records, setRecords] = useState<Session[]>([]);
@@ -218,10 +220,19 @@ export default function App() {
   } | null>(null);
   const init = useRef(false);
   const workVersion = useRef(0);
-  const showGuide = useRef<() => void>(null);
+  type GuideOpener = (which?: 'method' | 'result') => void;
+  const showGuide = useRef<GuideOpener>(null);
+  const stepFields = useRef<(HTMLTextAreaElement | null)[]>([]);
+  const activeStep = useRef(0);
+  const writingIndex = () => Math.min(activeStep.current, steps.length - 1);
+  const focusStep = (index: number) => requestAnimationFrame(() => {
+    const box = stepFields.current[index];
+    box?.focus({preventScroll: true});
+    box?.scrollIntoView({block: 'nearest'});
+  });
   const pendingGuide = useRef<number | null>(null);
   // The guide is a lazy chunk. A frame after navigation can still be too early on a cold load.
-  const guideReady = useCallback((open: (() => void) | null) => {
+  const guideReady = useCallback((open: GuideOpener | null) => {
     showGuide.current = open;
     if (open && pendingGuide.current === workVersion.current) {
       pendingGuide.current = null;
@@ -383,6 +394,7 @@ export default function App() {
   };
   const navigate = (next: Page, link: ExamLink = {tab:"today"}) => {
     if (next !== "workspace") pendingGuide.current = null;
+    if (next !== "learn" && !(page === "learn" && next === "library")) drillReport.current = undefined;
     if (next === "exam") {
       setExamLink(link);
       returnToExam.current = undefined;
@@ -409,6 +421,7 @@ export default function App() {
     setSession(null);
     const saved = restore ? scratch.restore(id) : undefined;
     if (!restore) scratch.clear();
+    activeStep.current = 0;
     setSteps(saved?.steps ?? ["", ""]);
     setDirty(!!saved?.steps.some(s=>s.trim()));
     setUploadId(null);
@@ -437,6 +450,12 @@ export default function App() {
   const updateStep = (index: number, text: string) => {
     setSteps((old) => old.map((s, i) => (i === index ? text : s)));
     setDirty(true);
+  };
+  const appendStep = () => {
+    if (busy || atRevisionLimit || steps.length >= 30) return;
+    setSteps(old => [...old, ""]);
+    setDirty(true);
+    focusStep(steps.length);
   };
   const diagnose = (textOnlyConfirmed = false): Promise<void> =>
     run("diagnose", async () => {
@@ -477,6 +496,16 @@ export default function App() {
       setSession(result);
       setSteps(result.steps);
       setDirty(false);
+      const firstIssue = result.diagnosis.first_issue;
+      requestAnimationFrame(() => {
+        if (version !== workVersion.current || firstIssue === null) return;
+        const verdict = document.querySelectorAll<HTMLElement>(".answer-sheet .step-verdict")[firstIssue];
+        if (!verdict) return;
+        const bounds = verdict.getBoundingClientRect();
+        if (bounds.top < 75 || bounds.bottom > window.innerHeight - 84) {
+          verdict.scrollIntoView({block:"center", behavior:"instant"});
+        }
+      });
       await refresh();
     });
   const readHint = (level: number) =>
@@ -610,36 +639,38 @@ export default function App() {
     region: number[] | null = crop,
     version = workVersion.current,
   ) => {
-    const job = await api<Job>(`/uploads/${id}/recognize`, "POST", {
-      mode,
-      crop: region,
-    });
-    for (let i = 0; i < 120; i++) {
-      if (version !== workVersion.current) return;
-      await delay(1500);
-      const result = await api<Job>("/jobs/" + job.id);
-      if (version !== workVersion.current) return;
-      if (result.status === "failed")
-        throw new Error(result.error || "识别失败，请手动录入。");
-      if (result.status === "done" && result.result) {
-        setOCR(result.result);
-        setConfirmed(false);
-        if (result.result.steps.length) {
-          setSteps(result.result.steps.slice(0, 30));
-          setDirty(true);
-        } else
-          setNotice(
-            "图片中没有读到清晰的公式。请框选完整公式、矩阵或方程组重试，或对照原稿手动录入。",
-          );
-        return;
-      }
+    const result = await recognizeSteps(id, mode, region, () => version === workVersion.current);
+    if (!result || version !== workVersion.current) return;
+    setOCR(result);
+    setConfirmed(false);
+    if (result.steps.length) {
+      setSteps(result.steps.slice(0, 30));
+      setDirty(true);
+    } else {
+      setNotice("图片中没有读到清晰的公式。请框选完整公式、矩阵或方程组重试，或对照原稿手动录入。");
     }
-    throw new Error("识别时间较长，请稍后重试，或先手动填写步骤。");
   };
-  const uploadPhoto = (file: File, mode: "photo" | "handwriting") =>
+  const hasOwnSteps = steps.some(s => s.trim()) &&
+    (!uploadId || JSON.stringify(steps) !== JSON.stringify(ocr?.steps.slice(0,30)));
+  const reread = () => {
+    const read = () => run("ocr", async () => {
+      if (uploadId) await recognize(uploadId);
+    });
+    if (hasOwnSteps) {
+      setConfirm({ title: "替换手动修改的步骤？", localSwitch:true,
+        text:"重新识别会用识别结果替换下方步骤。取消后可继续修改现有步骤。", action:read });
+    } else void read();
+  };
+  const uploadPhoto = (file: File, mode: "photo" | "handwriting", replace = false):Promise<void> =>
     run("ocr", async () => {
       const version = workVersion.current;
       if (file.size > 10 * 1024 * 1024) throw new Error("图片不能超过 10 MB。");
+      if (!replace && (hasOwnSteps || scratch.started || (mode === "photo" && ink.current.length))) {
+        setConfirm({title:"用图片识别结果替换当前内容？", localSwitch:true,
+          text:"上传成功后会清空编辑区的文字和未识别笔迹，再填入新图片的识别结果。取消可继续原来的推导。",
+          action:() => uploadPhoto(file,mode,true)});
+        return;
+      }
       const form = new FormData();
       form.append("file", file);
       const uploaded = await api<{ id: string }>("/uploads", "POST", form);
@@ -973,7 +1004,9 @@ export default function App() {
                 }}
                 onLearn={(id, origin) => { returnToExam.current = origin; openLesson(id); }} />}
               {page === "review" && <ReviewDesk onLearn={openLesson} records={records} exercises={exercises} onSession={id=>void loadSession(id)} onStart={start} onInspect={id=>void run("inspect", async()=>setInspect(await api<Session>("/sessions/"+id)))}/>}
-              {page === "library" && course.data && <ExerciseLibrary exercises={exercises} knowledge={knowledge} records={records} onStart={start}/>}
+              {page === "library" && course.data && <ExerciseLibrary key={user?.id} exercises={exercises} knowledge={knowledge} records={records} onStart={start}
+                drafts={drafts} report={drillReport.current} remember={id=>{drillReport.current=id;}}
+                onLearn={openLesson} onMock={()=>navigate("exam",{tab:"mock"})}/>}
               {page === "learn" && course.data && <KnowledgeStudio key={learnConcept+lessonVisit}
                 visualTopics={questions.map(q => q.concept_id)}
                 onVisual={id => {
@@ -1009,10 +1042,7 @@ export default function App() {
                 <div className="workspace page-enter">
                   <div className="page-heading compact-heading">
                     <div>
-                      <span className="eyebrow">
-                        先定位，再提示，最后自己做
-                      </span>
-                      <h1>把卡住的一步，找出来。</h1>
+                      <h1>分步练习</h1>
                     </div>
                     <button
                       className="button secondary"
@@ -1054,23 +1084,16 @@ export default function App() {
                       localSwitch:true, action:async()=>scratch.replace(),
                     })}>保留本页草稿</button>
                   </div>}
-                  <LazyContent>
-                    <ProblemGuide draftStatus={scratch.started ? scratch.status : ''} form={scratch.form} setForm={scratch.setForm} ref={guideReady} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
-                      exercise={exercise} steps={steps} diagnosis={session?.diagnosis ?? null}
-                      dirty={dirty} busy={!!busy || atRevisionLimit} sample={inputMode === "sample"}
-                      pendingPhoto={!!uploadId && !confirmed}
-                      write={next => { setSteps(next); setDirty(true); }}/>
-                  </LazyContent>
                   <div className="workspace-grid">
-                    <section className="panel original-panel">
+                    <section className="panel original-panel steps-panel answer-sheet" aria-label="作答区">
                       <div className="section-heading">
-                        <h2>
-                          <FileText size={17} />
-                          你的原稿
-                        </h2>
-                        <span className="muted-label">始终保留</span>
+                        <h2>你的作答</h2>
+                        <span className="writing-state" role="status">
+                          {inputMode === "sample" ? "教学示例" : uploadId ? "已上传原稿" :
+                            scratch.started ? scratch.status : session ? "已提交" : "每行写一步"}
+                        </span>
                       </div>
-                      <div className="segmented">
+                      <div className="segmented" role="group" aria-label="作答方式">
                         {[
                           { id: "text", icon: Keyboard, label: "文字" },
                           { id: "photo", icon: Camera, label: "拍照" },
@@ -1078,6 +1101,8 @@ export default function App() {
                         ].map((tab) => (
                           <button
                             key={tab.id}
+                            type="button"
+                            aria-pressed={inputMode === tab.id || (inputMode === "sample" && tab.id === "text")}
                             className={
                               inputMode === tab.id ||
                               (inputMode === "sample" && tab.id === "text")
@@ -1141,20 +1166,16 @@ export default function App() {
                           <button
                             className="button secondary full"
                             disabled={!!busy || !!session}
-                            onClick={() =>
-                              void run("ocr", async () => {
-                                if (uploadId) await recognize(uploadId);
-                              })
-                            }
+                            onClick={reread}
                           >
                             <ScanLine size={16} />
-                            {busy === "ocr" ? "本地识别中…" : "重新识别选区"}
+                            {busy === "ocr" ? "正在识别…" : "重新识别选区"}
                           </button>
                           {!session && (
                             <button
                               className="text-button full"
                               disabled={!!busy}
-                              onClick={() => photoInput.current?.click()}
+                              onClick={() => choosePhoto(photoInput.current, false)}
                             >
                               更换原稿
                             </button>
@@ -1168,86 +1189,38 @@ export default function App() {
                           }
                         />
                       ) : inputMode === "photo" ? (
-                        <button
-                          className="upload-zone"
-                          disabled={!!busy}
-                          onClick={() => photoInput.current?.click()}
-                        >
-                          <span>
-                            <Camera size={29} />
-                          </span>
-                          <strong>拍照或上传原稿</strong>
-                          <small>
-                            PNG / JPEG / WebP
-                            <br />
-                            10 MB 以内，尽量清晰、平整
-                          </small>
-                        </button>
-                      ) : (
-                        <div className="text-input-guide">
-                          <div className="guide-graphic">
-                            <PenLine size={30} />
-                            <span />
-                            <span />
-                            <span />
+                        <div className="picture-prompt">
+                          <strong>拍下纸上的解题步骤</strong>
+                          <p>每行一步，拍清负号、分数线和矩阵边界。</p>
+                          <div className="picture-actions">
+                            <button className="button primary" disabled={!!busy}
+                              onClick={() => choosePhoto(photoInput.current, true)}>
+                              <Camera size={18} /> 打开相机
+                            </button>
+                            <button className="button secondary" disabled={!!busy}
+                              onClick={() => choosePhoto(photoInput.current, false)}>
+                              <Upload size={17} /> 从相册选
+                            </button>
                           </div>
-                          <h3>每行写一步</h3>
-                          <p>可以先核验中间步骤，<br />再补上最后的答案。</p>
-                          <div className="syntax-box">
-                            <span>本题可识别的写法</span>
-                            <code>{inputCue(exercise.kind, exercise.goal)}</code>
-                          </div>
-                          <button
-                            className="text-button"
-                            disabled={!!busy || !!session}
-                            onClick={() => {
-                              const showSample = async () => {
-                                setGuideVisit(n => n + 1);
-                                scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
-                                setSteps(exercise.sample_steps);
-                                setInputMode("sample");
-                                setDirty(true);
-                              };
-                              if (steps.some(s => s.trim()) || scratch.started) {
-                                setConfirm({title:"用错例替换当前推导？", localSwitch:true,
-                                  text:"示例会替换编辑区的推导和填格。已保存的文字草稿仍可从首页恢复。", action:showSample});
-                              } else void showSample();
-                            }}
-                          >
-                            先体验一个教学示例 <ArrowRight size={14} />
-                          </button>
-                          {inputMode === "sample" && (
-                            <p className="sample-label">
-                              这是含有错误的教学示例，请找出并修正。
-                            </p>
-                          )}
+                          <small>PNG、JPEG 或 WebP，10 MB 以内。识别后请核对文字。</small>
                         </div>
-                      )}
+                      ) : null}
                       <input
                         ref={photoInput}
                         type="file"
                         className="sr-only"
                         accept="image/png,image/jpeg,image/webp"
-                        capture="environment"
                         onChange={(e) => {
                           if (e.target.files?.[0])
                             void uploadPhoto(e.target.files[0], "photo");
                           e.target.value = "";
                         }}
                       />
-                      <div className="original-foot">
-                        <ShieldCheck size={15} />
-                        <span>原稿私有保存，30 天后自动清理</span>
-                      </div>
-                    </section>
-                    <section className="panel steps-panel">
-                      <div className="section-heading">
-                        <h2>
-                          <PenLine size={17} />
-                          推导步骤
-                        </h2>
-                        <span className="muted-label">{steps.length} 步</span>
-                      </div>
+                      {(inputMode === "photo" || inputMode === "handwriting") && (
+                        <div className="original-foot"><ShieldCheck size={15} />
+                          <span>原稿由当前学习服务器识别，仅自己可见，30 天后清理</span>
+                        </div>
+                      )}
                       {ocr && (
                         <div className="ocr-note">
                           <ScanLine size={16} />
@@ -1277,6 +1250,17 @@ export default function App() {
                           </div>
                         </div>
                       )}
+                      <div className="writing-hint">
+                        <label htmlFor="work-step-0">
+                          {image ? "核对并修改识别步骤" : inputMode === "sample" ? "找出错例中的问题" :
+                            inputMode !== "text" ? "也可以直接输入文字" : "写下你的算式或答案"}
+                        </label>
+                        {!atRevisionLimit && inputMode !== "sample" &&
+                          (dirty || !session || session.diagnosis.status === "in_progress") &&
+                          <button type="button" disabled={!!busy} onClick={() => showGuide.current?.("result")}>
+                            {exercise.kind === "assumption" ? "整理判断" : "填格作答"} <ChevronRight size={15} />
+                          </button>}
+                      </div>
                       <div className="step-list">
                         {steps.map((step, index) => {
                           const result = session?.diagnosis.steps[index];
@@ -1293,15 +1277,25 @@ export default function App() {
                                     aria-label={`第 ${index + 1} 步`}
                                     value={step}
                                     maxLength={800}
-                                    placeholder={
-                                      index === 0
-                                        ? inputCue(exercise.kind, exercise.goal)
-                                        : exercise.kind === "assumption" ? "写下你的判断" : "继续推导，或写 " + (exercise.goal || "结果") + " = …"
-                                    }
+                                    ref={box => { stepFields.current[index] = box; }}
+                                    id={"work-step-" + index}
+                                    spellCheck={false}
+                                    autoCapitalize="off"
+                                    autoComplete="off"
+                                    enterKeyHint="next"
+                                    onFocus={() => { activeStep.current = index; }}
+                                    onKeyDown={event => {
+                                      if (event.key !== "Enter" || event.shiftKey || event.nativeEvent.isComposing
+                                          || event.keyCode === 229) return;
+                                      event.preventDefault();
+                                      if (index + 1 < steps.length) focusStep(index + 1);
+                                      else if (steps.length < 30) appendStep();
+                                    }}
+                                    placeholder={writingCue(exercise.kind, exercise.goal, index)}
                                     onChange={(e) =>
                                       updateStep(index, e.target.value)
                                     }
-                                    rows={2}
+                                    rows={index === 0 || step.length > 25 ? 2 : 1}
                                     disabled={!!busy || atRevisionLimit}
                                   />
                                   {steps.length > 1 && !atRevisionLimit && (
@@ -1321,7 +1315,7 @@ export default function App() {
                                   )}
                                 </div>
                                 {valid && (
-                                  <div className={"step-verdict " + state}>
+                                  <div className={"step-verdict " + state} role="status">
                                     {state === "verified" ? (
                                       <CheckCircle2 size={15} />
                                     ) : state === "dependent" ? (
@@ -1340,17 +1334,20 @@ export default function App() {
                           );
                         })}
                       </div>
-                      <button
-                        className="add-step"
-                        disabled={!!busy || atRevisionLimit || steps.length >= 30}
-                        onClick={() => {
-                          setSteps((old) => [...old, ""]);
-                          setDirty(true);
-                        }}
-                      >
-                        <Plus size={16} />
-                        再写一步
-                      </button>
+                      {!atRevisionLimit && <MathKeys
+                        field={() => stepFields.current[writingIndex()]}
+                        onEdit={text => updateStep(writingIndex(), text)}
+                        prefix={exercise.kind === "assumption" ? undefined : exercise.goal}
+                        disabled={!!busy} />}
+                      <div className="writing-more">
+                        <button className="add-step" disabled={!!busy || atRevisionLimit || steps.length >= 30}
+                          onClick={appendStep}>
+                          <Plus size={16} /> 再写一步
+                        </button>
+                        <button className="text-button" disabled={!!busy} onClick={() => showGuide.current?.()}>
+                          <Lightbulb size={16} /> 不会起步
+                        </button>
+                      </div>
                       {uploadId && (
                         <label className="check-label">
                           <input
@@ -1363,11 +1360,11 @@ export default function App() {
                         </label>
                       )}
                       <div className="steps-actions">
-                        <span>
+                        {(session || atRevisionLimit) && <span>
                           {atRevisionLimit ? "已达 100 次修订上限，原推导保留在学习记录中。" : session
                             ? `已保存 · ${session.revision_count} 次修订${dirty ? " · 有未核验修改" : ""}`
-                            : "每行一步，先保留你的完整思路"}
-                        </span>
+                            : ""}
+                        </span>}
                         {atRevisionLimit ? (
                           <button className="button primary" disabled={!!busy} onClick={()=>start(selected,examReturn)}>重练原题</button>
                         ) : <button
@@ -1417,7 +1414,48 @@ export default function App() {
                           </button>
                         </div>
                       )}
+                      {session && !dirty && inputMode !== "sample" && (
+                        <LazyContent><AiReview source="session" key={session.id + ':' + session.revision_count}
+                          id={session.id} version={session.revision_count}/></LazyContent>
+                      )}
+                      {!session && (inputMode === "text" || inputMode === "sample") && (
+                        <div className="writing-example">
+                          <p>{inputCue(exercise.kind, exercise.goal)}</p>
+                          <button
+                            className="text-button"
+                            disabled={!!busy || !!session}
+                            onClick={() => {
+                              const showSample = async () => {
+                                setGuideVisit(n => n + 1);
+                                scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
+                                setSteps(exercise.sample_steps);
+                                setInputMode("sample");
+                                setDirty(true);
+                              };
+                              if (steps.some(s => s.trim()) || scratch.started) {
+                                setConfirm({title:"用错例替换当前推导？", localSwitch:true,
+                                  text:"示例会替换编辑区的推导和填格。已保存的文字草稿仍可从首页恢复。", action:showSample});
+                              } else void showSample();
+                            }}
+                          >
+                            先体验一个教学示例 <ArrowRight size={14} />
+                          </button>
+                          {inputMode === "sample" && (
+                            <p className="sample-label">
+                              这是含有错误的教学示例，请找出并修正。
+                            </p>
+                          )}
+                        </div>
+                      )}
                     </section>
+                    <div className="work-support">
+                      <LazyContent>
+                        <ProblemGuide draftStatus={scratch.started ? scratch.status : ''} form={scratch.form} setForm={scratch.setForm} ref={guideReady} key={guideVisit + "-" + exercise.id + "-" + (uploadId ?? "text")}
+                          exercise={exercise} steps={steps} diagnosis={session?.diagnosis ?? null}
+                          dirty={dirty} busy={!!busy || atRevisionLimit} sample={inputMode === "sample"}
+                          pendingPhoto={!!uploadId && !confirmed}
+                          write={next => { setSteps(next); setDirty(true); }}/>
+                      </LazyContent>
                     <aside className="coach-panel">
                       <div className="coach-heading">
                         <span className="coach-icon">
@@ -1594,6 +1632,7 @@ export default function App() {
                         </>
                       )}
                     </aside>
+                    </div>
                   </div>
                 </div>
               )}
@@ -2147,7 +2186,7 @@ export default function App() {
         <div className="activity-pill" role="status">
           <LoaderCircle size={15} className="spin" />
           {busy === "ocr"
-            ? "本地识别中，请稍候…"
+            ? "正在识别，请稍候…"
             : busy === "diagnose"
               ? "正在核对步骤…"
               : "正在处理…"}
@@ -2163,7 +2202,7 @@ export default function App() {
                 <Avatar name={user.name} url={avatarUrl} />
                 <div className="avatar-editor-copy">
                   <strong>头像</strong>
-                  <small>支持本地图片，自动裁成圆形，最大 5 MB。</small>
+                  <small>上传到本账号，居中裁切。PNG、JPEG 或 WebP，最大 5 MB。</small>
                 </div>
                 <div className="button-row">
                   <button
@@ -2348,15 +2387,18 @@ export default function App() {
               </span>
             </div>
             <p className="subtle">
-              已安装不代表模型已加载。首次识别可能需要下载模型；默认配置使用本地模型服务。
+              图片识别由当前学习服务器处理。数学规则可独立核验，云端 AI 讲解需单独确认。
             </p>
           </div>
           {user && (
             <div className="settings-section">
               <h3>你的数据，你做主</h3>
               <p className="subtle">
-                原稿、学习记录与课程资料自动保留 30
-                天，不用于训练。导出文件包含文字记录；原图可在原稿区保存。
+                本站保留最近 30 天的原稿、答卷和学习记录。导出包含文字记录，原图可在原稿区保存。
+              </p>
+              <p className="subtle">
+                只有点「确认发送本题」才会把本题文字交给 UniPortAI 的 DeepSeek 讲解。请先删除姓名、学号等信息。
+                本站不保存 AI 回复，第三方会按其服务条款处理所收到的文字。
               </p>
               <div className="button-row">
                 <button

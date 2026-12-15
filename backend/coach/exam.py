@@ -281,6 +281,7 @@ def plan_json(row, sessions, variants, attempts, *, day=None, due_today=None):
 
 
 def dashboard(db, owner):
+    from .assessments import home_mock
     from .learning_insights import build_insights
     sessions, variants = records_for(db, owner)
     attempts = list(db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner).order_by(ExamAttempt.created_at.desc())))
@@ -293,7 +294,7 @@ def dashboard(db, owner):
     public_plan = plan_json(plan, sessions, variants, attempts, day=today, due_today=due)
     spent = public_plan['spent_today'] if public_plan else retest_minutes(variants, CARDS, today.isoformat())
     return {'today': today.isoformat(), 'cards': deepcopy(CARDS), 'plan': public_plan, 'spent_today': spent, 'chapters': CHAPTERS, 'topics': TOPICS,
-            'insights': insights,
+            'insights': insights, 'mock': home_mock(db,owner),
             'draft': attempt_json(next(a for a in attempts if a.active_key), db) if any(a.active_key for a in attempts) else None,
             'latest': attempt_json(latest_report, db) if latest_report else None,
             'history': [{'id': a.id, 'form': a.form, 'correct': a.report['correct'], 'total': a.report['total'], 'updated_at': iso(a.updated_at)} for a in attempts if a.report][:6],

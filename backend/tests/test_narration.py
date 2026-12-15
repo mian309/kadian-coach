@@ -66,3 +66,12 @@ def test_course_narration_is_skipped():
     assert result['status'] == 'verified'
     assert result['first_issue'] is None
     assert result['steps'][0]['status'] == 'narration'
+
+
+def test_unicode_and_natural_language_conclusions_are_not_skipped():
+    for text in ('先看 A≠B', '先看 x²−y²', '先看 α≤β', '这里矩阵奇异', '这里三行成比例', '先看Ａ＝Ｂ', '然后向量垂直'):
+        result = diagnose(get_exercise('det-01'), [text, 'det(A)=5'])
+        assert result['status'] == 'uncertain' and result['first_issue']==0, text
+    assert is_narration('先按第一行展开。')
+    notes = diagnose(get_exercise('det-01'), ['先按第一行展开。'])
+    assert notes['confidence']==0 and not notes['goal_reached']

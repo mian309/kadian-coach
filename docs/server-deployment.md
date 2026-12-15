@@ -12,7 +12,25 @@
 - RapidOCR 文字识别模型已经部署，无需运行时下载。公式 OCR、Ollama 未启用；不代表完整双模型版本上线。
 - GitHub 不包含 SSH 私钥、令牌、环境文件、学习数据库、模型或工具缓存。现有用户作业没有上传。
 
-## 验证
+## v1.16.0 升级与可选 AI 配置
+
+本次必须同步更新后端、前端构建和 Android 客户端。服务启动时创建 `assessment_attempts`、`review_quotas` 与 `user_avatars`，保留原来的学习记录。部署前先在私有临时目录用独立数据库验收。确认 OCR 没有排队或运行中的作业，停止本应用，备份应用和完整数据目录，再切换版本。保留旧版带内容哈希的资源，供未刷新的浏览器完成当前操作。
+
+云端讲解与 OCR 分开部署。密钥由服务器管理员单独写入 `/etc/kadian/uniport.conf`，仅 root 可读，格式为单行 `UNIPORT_API_KEY` 环境变量赋值，文件权限 0600，目录权限 0700。不要把实际值写入 Git、构建包、前端、命令行或运维日志。启用时为 `kadian.service` 添加独立的 `50-uniport.conf` 覆盖文件。
+
+```ini
+[Service]
+EnvironmentFile=/etc/kadian/uniport.conf
+Environment=KADIAN_CLOUD_REVIEW=1
+Environment=KADIAN_REVIEW_MODEL=deepseek-v4-flash
+Environment=KADIAN_REVIEW_DAILY_LIMIT=50
+```
+
+确认密钥文件已就位再加载覆盖文件，执行 `systemctl daemon-reload` 后仅重启 `kadian.service`。无需更改反向代理、同机服务或 OCR 模型。使用一次性访客查看 `GET /api/ai-review`，不会产生推理费用。只有主动确认发送才触发供应商请求，验证时使用自编的无个人信息样例。[查看作答数据范围、配额和故障处理](release-v1.16.0.md#可选的云端讲解)。
+
+禁用时移出这一份覆盖文件并重新加载 systemd、重启本服务。回退应用时同步恢复旧版的两个版本标记与前端资源，保留当前数据，避免覆盖上线后的真实答卷。旧版不会显示新增表中的内容。确认健康检查、根路径、`/kadian/`、其他服务状态与回退前一致。
+
+## 初次发布的验证记录
 
 本机和服务器分别通过 183 项后端测试；19 项前端测试涵盖身份切换、路径前缀、复盘与推荐。实际 HTTPS 验证访客账号、首错定位、提示、修订、变式和图片 OCR，测试账号随后删除。印刷测试图识别为 `det(A) = 2 * 4 - 3 * 1`，不代表手写准确率。原映序入口同时返回 HTTP 200。
 

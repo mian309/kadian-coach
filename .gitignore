@@ -10,6 +10,8 @@ node_modules/
 frontend/dist/
 data/
 .env
+.env.*
+!.env.example
 __pycache__/
 .pytest_cache/
 *.pyc

@@ -101,3 +101,15 @@ def test_avatar_survives_registration_and_is_deleted_with_account(tmp_path):
         deleted = client.request('DELETE', '/api/account', headers=headers, json={'account_id': user_id})
         assert deleted.status_code == 200
         assert not (tmp_path / 'private' / 'avatars' / f'{user_id}.jpg').exists()
+
+
+def test_avatar_disallows_unlisted_raster_and_preserves_previous_on_error(client):
+    headers=identity(client)
+    url='/api/me/avatar'
+    assert client.post(url,headers=headers,files={'file':('a.png',png_bytes(),'image/png')}).is_success
+    before=client.get(url,headers=headers).content
+    bmp=io.BytesIO()
+    Image.new('RGB',(45,45),'blue').save(bmp,'BMP')
+    rejected=client.post(url,headers=headers,files={'file':('photo.jpg',bmp.getvalue(),'image/jpeg')})
+    assert rejected.status_code==422
+    assert client.get(url,headers=headers).content==before

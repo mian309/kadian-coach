@@ -11,7 +11,7 @@ import './problem-guide.css';
 
 type Panel = 'method' | 'example' | 'result';
 type Props = {
-  ref: Ref<() => void>;
+  ref: Ref<(target?: 'method' | 'result') => void>;
   exercise: Exercise;
   form: GuideInput;
   draftStatus?: string;
@@ -48,7 +48,7 @@ export default function ProblemGuide({ref, form, setForm, draftStatus, exercise,
       wrapper.current?.scrollIntoView({block:'start'});
     });
   }
-  useImperativeHandle(ref, () => () => showPanel('method'));
+  useImperativeHandle(ref, () => (target: 'method' | 'result' = 'method') => showPanel(target));
   const guide = guides[exercise.id];
   const example = examples[exampleKey(exercise.id, exercise.concept_id)];
   if (!guide || !example) return null;

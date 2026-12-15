@@ -84,6 +84,14 @@ function Today({ records, variants, onAction, onExam, onPage }: Pick<Props, 'rec
       <button onClick={()=>onExam({tab:'map'})}><Layers3 size={15}/>掌握度地图</button>
       <button onClick={()=>onExam({tab:'errors'})}><Focus size={15}/>错因档案{data.insights.open>0 && <b>{data.insights.open}</b>}</button>
     </div>}
+    <button className="home-mock" onClick={()=>onExam({tab:'mock',id:data?.mock?.id})}>
+      <ClipboardCheck size={18}/><span>
+        {data?.mock ? (data.mock.earned===null?'继续 ':'复盘 ')+data.mock.title : '期末模拟卷'}
+        <small>{data?.mock ? data.mock.earned===null ? '已动笔 '+data.mock.answered+' / '+data.mock.count+' 题'
+          : data.mock.redo_count ? '还有 '+data.mock.redo_count+' 题待补' : '查看逐题解析'
+          : '3 套卷 · 选择、填空、计算、证明'}</small>
+      </span><ChevronRight size={16}/>
+    </button>
     <button className="exam-door" onClick={()=>onExam({tab:'today'})}>进入期末复习 <ArrowRight size={16}/></button>
   </section>;
 }

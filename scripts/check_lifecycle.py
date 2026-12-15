@@ -23,7 +23,8 @@ if not target.is_relative_to(root / 'output') or target == root / 'output' or (t
 # The backend falls back to POSTGRES_HOST even with DATABASE_URL unset. Local
 # lifecycle fixtures must never create accounts in an inherited external DB.
 env = {k: v for k, v in os.environ.items()
-       if k.upper() not in {'PYTHONPATH', 'DATABASE_URL', 'REDIS_URL', 'DATA_DIR'}
+       if k.upper() not in {'PYTHONPATH', 'DATABASE_URL', 'REDIS_URL', 'DATA_DIR', 'UNIPORT_API_KEY', 'KADIAN_CLOUD_REVIEW',
+                            'KADIAN_REVIEW_MODEL', 'KADIAN_REVIEW_DAILY_LIMIT'}
        and not k.upper().startswith('POSTGRES_')}
 env.update(SEMANTIC_ENABLED='0', DATA_DIR=str(target / 'output/lifecycle-data'))
 state_path = target / 'output/processes.json'
@@ -74,6 +75,9 @@ try:
     health = request(port, 'health')
     assert health['storage'] == 'sqlite' and health['queue'] == 'local', 'Expected isolated SQLite and local queue'
     auth = request(port, 'auth/guest', body={})
+    assert request(port, 'ai-review', auth['token'])=={'available':False}
+    paper = request(port, 'assessments', auth['token'], {'pack_id':'mock-b'})
+    assert len(paper['questions'])==18 and 'expected' not in str(paper)
     run('start.ps1', '-NoBrowser', '-Port', port)
     assert state()['server'] == original['server'], 'Repeated start replaced the managed process'
     run('start.ps1', '-NoBrowser', '-Port', other.server_port, ok=False)
@@ -81,6 +85,7 @@ try:
     run('start.ps1', '-NoBrowser', '-Port', next_port)
     assert closed(port), 'Changing port orphaned the old listener'
     assert request(next_port, 'sessions', auth['token']) == []
+    assert request(next_port, 'assessments', auth['token'])['active'][0]['id']==paper['id']
     before_lan = state()['server']
     run('start.ps1', '-NoBrowser', '-Port', next_port, '-Lan')
     assert state()['lan'] and state()['server'] != before_lan
@@ -107,6 +112,19 @@ try:
     current=state()['server']
     run('start.ps1', '-NoBrowser', '-Port', next_port, ok=False, extra={'DATA_DIR':legacy_name})
     assert state()['server']==current and request(port, 'health')['ok'], 'Ambiguous DATA_DIR stopped the existing service'
+    run('stop.ps1')
+    # A dummy configured service only exercises GET /ai-review. Never submit a cloud request.
+    fixture = target/'.env'
+    with fixture.open('x',encoding='utf-8') as out:
+        out.write('KADIAN_CLOUD_REVIEW=1\nUNIPORT_API_KEY=fixture-only\nKADIAN_REVIEW_MODEL=deepseek-v4-pro\n')
+    try:
+        run('start.ps1','-NoBrowser','-Port',port)
+        info=request(port,'ai-review',auth['token'])
+        assert info['available'] and info['model']=='deepseek-v4-pro' and info['remaining']==1
+        assert 'fixture-only' not in str(info)
+    finally:
+        fixture.unlink()
+    print('PASS: local grading and mock persistence, opt-in AI configuration (no external request)')
     print('PASS: repeat start, foreign port, port/LAN switch, stale PID, repeated stop, failed startup cleanup, persisted identity')
 finally:
     run('stop.ps1')

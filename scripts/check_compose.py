@@ -52,6 +52,17 @@ try:
     assert session['diagnosis']['status']=='verified'
     assert client.get('sessions/'+session['id'],headers={'Authorization':'Bearer '+other['token']}).status_code==404
     evidence['account_isolation']=True
+    # Cloud feedback is opt-in and the OCR worker has no reason to receive the credential.
+    assert call('GET','ai-review') == {'available':False}
+    compose('exec','-T','worker','python','-c',"import os; assert 'UNIPORT_API_KEY' not in os.environ")
+    paper=call('POST','assessments',json={'pack_id':'mock-a'})
+    paper_path='assessments/'+paper['id']
+    assert 'solution' not in str(paper) and 'expected' not in str(paper)
+    assert client.get(paper_path,headers={'Authorization':'Bearer '+other['token']}).status_code==404
+    draft={'version':paper['version'],'answers':{'0':{'cells':[['D']]},'6':{'cells':[['3+8']]},
+           '17':{'work':'从定义出发，核对第一个条件。'}},'position':17,'flags':[6]}
+    saved=call('PUT',paper_path,json=draft)
+    assert saved['version']==2 and client.put(paper_path,json=draft).status_code==409
     first=call('POST','visual-study/swap',json={'choice':0,'expected_attempts':0})
     assert not first['is_correct'] and first['first_choice']==0
     assert client.get('visual-study',headers={'Authorization':'Bearer '+other['token']}).json()[0]['result'] is None
@@ -85,6 +96,15 @@ try:
     assert (call('GET','export')['sessions'][0]['id'])==session['id']
     assert call('GET','visual-study')[0]['result']==retry
     evidence['visual_progress_private_and_persistent']=True
+    resumed=call('POST','assessments',json={'pack_id':'mock-a'})
+    assert resumed['id']==paper['id'] and resumed['answers']==saved['answers'] and resumed['flags']==[6]
+    graded=call('PUT',paper_path,json={**draft,'version':2,'submit':True})
+    report=graded['report']
+    assert report['earned']==6 and report['manual']==12 and report['total']==100
+    checked=call('PUT',paper_path+'/self-check',json={'version':graded['version'],'checks':[0]})
+    assert checked['report']==report and checked['self_checks']==[0]
+    assert call('GET','assessments')['history'][0]['earned']==6
+    evidence['private_mock_resume_scoring_and_self_check']=True
     again=call('POST','uploads/'+upload['id']+'/recognize',json={'mode':'text'})
     wait_job(again['id'])
     evidence['postgres_files_models_survive_recreate']=True
@@ -132,7 +152,7 @@ try:
     assert client.get('sessions').status_code==401
     client.headers['Authorization']='Bearer '+other['token']
     call('DELETE','account',json={'account_id':other['user']['id']})
-    for table in ['users','tokens','uploads','learning_sessions','jobs','visual_progress']:
+    for table in ['users','tokens','uploads','learning_sessions','jobs','visual_progress','assessment_attempts','review_quotas']:
         assert int(compose('exec','-T','db','psql','-U','coach','-d','coach','-tAc',f'SELECT count(*) FROM {table}'))==0,table
     evidence['postgres_account_cascades']=True
     print(json.dumps(evidence,ensure_ascii=False,indent=2))

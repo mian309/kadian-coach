@@ -64,7 +64,7 @@ export function Handwriting({
   busy: boolean;
 }) {
   const ref = useRef<HTMLCanvasElement>(null);
-  const drawing = useRef(false);
+  const drawing = useRef<number | null>(null);
   const [erase, setErase] = useState(false);
   const [count, setCount] = useState(strokes.current.length);
   const paint = () => {
@@ -104,12 +104,14 @@ export function Handwriting({
     <div className="handwriting">
       <div className="draw-toolbar">
         <button
+          aria-pressed={!erase} disabled={busy}
           className={erase ? "" : "selected"}
           onClick={() => setErase(false)}
         >
           <PenLine size={15} />笔
         </button>
         <button
+          aria-pressed={erase} disabled={busy}
           className={erase ? "selected" : ""}
           onClick={() => setErase(true)}
         >
@@ -122,15 +124,16 @@ export function Handwriting({
             paint();
             setCount(strokes.current.length);
           }}
-          disabled={!count}
+          disabled={!count || busy}
         >
           <RotateCcw size={15} />
           撤销
         </button>
         <button
-          aria-label="清空画布"
+          aria-label="清空画布" disabled={!count || busy}
           onClick={() => {
             strokes.current = [];
+            setErase(false);
             paint();
             setCount(0);
           }}
@@ -138,37 +141,37 @@ export function Handwriting({
           <Trash2 size={15} />
         </button>
       </div>
+      <div className="ink-paper">
+      {!count && <span aria-hidden="true"><PenLine size={21} /> 用手指或触控笔在这里写</span>}
       <canvas
         ref={ref}
         width={900}
         height={600}
         aria-label="手写草稿画布"
         onPointerDown={(event) => {
-          drawing.current = true;
+          if (busy || drawing.current !== null || event.button !== 0) return;
+          drawing.current = event.pointerId;
           event.currentTarget.setPointerCapture(event.pointerId);
           const p = point(event);
           strokes.current.push({
             erase,
             points: [p, { x: p.x + 0.1, y: p.y + 0.1 }],
           });
+          setCount(strokes.current.length);
           paint();
         }}
         onPointerMove={(event) => {
-          if (drawing.current) {
+          if (drawing.current === event.pointerId) {
             strokes.current.at(-1)?.points.push(point(event));
             paint();
           }
         }}
-        onPointerUp={() => {
-          drawing.current = false;
-          setCount(strokes.current.length);
-        }}
-        onPointerCancel={() => {
-          drawing.current = false;
-          setCount(strokes.current.length);
+        onLostPointerCapture={event => {
+          if (event.pointerId === drawing.current) drawing.current = null;
         }}
       />
-      <p className="subtle">每步分行写。笔迹暂存在本页，刷新前请先保存并识别。</p>
+      </div>
+      <p className="subtle">每行写一步。刷新会清空笔迹，请先保存并识别。</p>
       <button
         className="button secondary full"
         disabled={!count || busy}
