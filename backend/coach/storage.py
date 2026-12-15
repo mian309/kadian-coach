@@ -47,6 +47,13 @@ class Token(Base):
     expires_at: Mapped[datetime] = mapped_column(DateTime, index=True)
 
 
+class UserAvatar(Base):
+    __tablename__ = 'user_avatars'
+    owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    path: Mapped[str] = mapped_column(Text)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=now)
+
+
 class Upload(Base):
     __tablename__ = 'uploads'
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=uid)

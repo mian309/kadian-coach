@@ -6,6 +6,8 @@ export type User = {
   name: string;
   username: string | null;
   guest: boolean;
+  has_avatar?: boolean;
+  avatar_version?: string | null;
 };
 export type Exercise = {
   chapter_id?: string;
