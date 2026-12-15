@@ -38,7 +38,7 @@ from .course_catalog import CHAPTERS, TOPICS
 from .course_content import COURSE_LESSONS
 from .providers import assess, provider_status, run_ocr_job
 from .image_utils import image_work_lock, opaque_image
-from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt, VisualProgress
+from .storage import database, now, uid, User, Token, Upload, LearningSession, Variant, Job, Document, WorkshopProgress, StudyPlan, ExamAttempt, VisualProgress, UserAvatar
 from . import visual_study
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -122,8 +122,12 @@ class AppealBody(BaseModel):
     reason: str = Field(min_length=5, max_length=1000)
 
 
-def user_json(user):
-    return {'id': user.id, 'name': user.name, 'username': user.username, 'guest': not bool(user.username)}
+def user_json(user, db=None):
+    avatar = db.get(UserAvatar, user.id) if db is not None else None
+    has_avatar = bool(avatar and avatar.path and Path(avatar.path).is_file())
+    return {'id': user.id, 'name': user.name, 'username': user.username, 'guest': not bool(user.username),
+            'has_avatar': has_avatar,
+            'avatar_version': stamp(avatar.updated_at, timespec='microseconds') if has_avatar else None}
 
 
 def session_json(row, full=True):
@@ -235,7 +239,7 @@ def create_app(data_dir=None, testing=False):
         raw = secrets.token_urlsafe(36)
         db.add(Token(id=hashlib.sha256(raw.encode()).hexdigest(), owner_id=user.id, expires_at=now()+timedelta(days=30)))
         db.commit()
-        return {'token': raw, 'user': user_json(user)}
+        return {'token': raw, 'user': user_json(user, db)}
 
     def exercise_or_404(exercise_id):
         try: return get_exercise(exercise_id)
@@ -277,7 +281,7 @@ def create_app(data_dir=None, testing=False):
         except IntegrityError:
             db.rollback()
             raise HTTPException(409, '这个用户名已经有人使用。')
-        return user_json(user)
+        return user_json(user, db)
 
     @app.post('/api/auth/login')
     def login(body: LoginBody, db=Depends(db_session)):
@@ -294,7 +298,62 @@ def create_app(data_dir=None, testing=False):
         return {'ok': True}
 
     @app.get('/api/me')
-    def me(user=Depends(current_user)): return user_json(user)
+    def me(user=Depends(current_user), db=Depends(db_session)): return user_json(user, db)
+
+    @app.get('/api/me/avatar')
+    def avatar(user=Depends(current_user), db=Depends(db_session)):
+        row = db.get(UserAvatar, user.id)
+        if not row or not Path(row.path).is_file():
+            raise HTTPException(404, '还没有设置头像。')
+        return FileResponse(row.path, media_type='image/jpeg')
+
+    @app.post('/api/me/avatar')
+    def upload_avatar(file: UploadFile = File(), user=Depends(current_user), db=Depends(db_session)):
+        if file.file.seek(0, os.SEEK_END) > 5 * 1024 * 1024:
+            raise HTTPException(413, '头像图片不能超过 5 MB。')
+        file.file.seek(0)
+        avatar_dir = files_dir / 'avatars'
+        avatar_dir.mkdir(parents=True, exist_ok=True)
+        path = avatar_dir / f'{user.id}.jpg'
+        db.commit()
+        with image_work_lock:
+            image = None
+            square = None
+            try:
+                with Image.open(file.file) as original:
+                    if original.width * original.height > 16_000_000 or min(original.size) < 30:
+                        raise ValueError('size')
+                    image = opaque_image(original)
+                    side = min(image.size)
+                    left = (image.width - side) // 2
+                    top = (image.height - side) // 2
+                    square = image.crop((left, top, left + side, top + side)).resize((256, 256), Image.Resampling.LANCZOS)
+                square.save(path, 'JPEG', quality=88, optimize=True)
+            except (UnidentifiedImageError, OSError, ValueError, Image.DecompressionBombError):
+                raise HTTPException(422, '请上传有效的 PNG、JPEG 或 WebP 图片，最多 1600 万像素。')
+            finally:
+                if square is not None:
+                    square.close()
+                if image is not None:
+                    image.close()
+        row = db.get(UserAvatar, user.id)
+        timestamp = now()
+        if row:
+            row.path = str(path)
+            row.updated_at = timestamp
+        else:
+            db.add(UserAvatar(owner_id=user.id, path=str(path), updated_at=timestamp))
+        db.commit()
+        return user_json(user, db)
+
+    @app.delete('/api/me/avatar')
+    def remove_avatar(user=Depends(current_user), db=Depends(db_session)):
+        row = db.get(UserAvatar, user.id)
+        if row:
+            Path(row.path).unlink(missing_ok=True)
+            db.delete(row)
+            db.commit()
+        return user_json(user, db)
 
     @app.get('/api/exercises')
     def exercises(): return list_exercises()
@@ -666,7 +725,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/export')
     def export(user=Depends(current_user), db=Depends(db_session)):
-        return {'user': user_json(user), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'visual_study': [visual_study.export(r) for r in visual_study.records(db, user.id).values()], 'exam_review': exam.export_exam(db, user.id)}
+        return {'user': user_json(user, db), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'visual_study': [visual_study.export(r) for r in visual_study.records(db, user.id).values()], 'exam_review': exam.export_exam(db, user.id)}
 
     @app.delete('/api/account')
     def delete_account(body: DeleteAccountBody, user=Depends(current_user), db=Depends(db_session)):
@@ -675,6 +734,9 @@ def create_app(data_dir=None, testing=False):
         for model in (Upload, Document):
             for row in db.scalars(select(model).where(model.owner_id == user.id)):
                 Path(row.path).unlink(missing_ok=True)
+        avatar_row = db.get(UserAvatar, user.id)
+        if avatar_row:
+            Path(avatar_row.path).unlink(missing_ok=True)
         db.delete(user)
         db.commit()
         return {'ok': True}

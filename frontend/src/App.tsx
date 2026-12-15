@@ -131,6 +131,11 @@ const fmt = (value: string) =>
   });
 const delay = (ms: number) =>
   new Promise((resolve) => window.setTimeout(resolve, ms));
+const Avatar = ({ name, url }: { name?: string; url?: string }) => (
+  <span className="avatar">
+    {url ? <img src={url} alt="" /> : name?.charAt(0) || "同"}
+  </span>
+);
 const Brand = () => (
   <div className="brand">
     <span className="brand-mark">
@@ -157,6 +162,7 @@ export default function App() {
   const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
   const [examReturn, setExamReturn] = useState(false);
   const [user, setUser] = useState<User | null>(null);
+  const [avatarUrl, setAvatarUrl] = useState("");
   const drafts = useMemo(()=>new StudyDrafts(user?.id ?? "", backend() || document.querySelector<HTMLMetaElement>('meta[name="coach-api-base"]')?.content || location.origin), [user?.id]);
   useEffect(()=>{drafts.clean();},[drafts]);
   const [health, setHealth] = useState<Health | null>(null);
@@ -224,6 +230,7 @@ export default function App() {
   }, []);
   const navigationVersion = useRef(0);
   const photoInput = useRef<HTMLInputElement>(null);
+  const avatarInput = useRef<HTMLInputElement>(null);
   const docInput = useRef<HTMLInputElement>(null);
   const atRevisionLimit = !!session && revisionLocked(session);
   const exercise = exercises.find((e) => e.id === selected);
@@ -313,6 +320,30 @@ export default function App() {
     },
     [image],
   );
+  useEffect(() => {
+    if (!user?.has_avatar) {
+      setAvatarUrl("");
+      return;
+    }
+    let cancelled = false;
+    let created = "";
+    void privateFile("/me/avatar")
+      .then((url) => {
+        created = url;
+        if (cancelled) {
+          URL.revokeObjectURL(url);
+          return;
+        }
+        setAvatarUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setAvatarUrl("");
+      });
+    return () => {
+      cancelled = true;
+      if (created) URL.revokeObjectURL(created);
+    };
+  }, [user?.id, user?.has_avatar, user?.avatar_version]);
   useEffect(() => {
     if (!thinkEnd) return;
     const timer = window.setInterval(() => {
@@ -663,6 +694,22 @@ export default function App() {
       }
     });
   };
+  const uploadAvatar = (file: File) =>
+    run("avatar", async () => {
+      if (file.size > 5 * 1024 * 1024) throw new Error("头像图片不能超过 5 MB。");
+      if (!file.type.startsWith("image/")) throw new Error("请选择图片文件。");
+      const form = new FormData();
+      form.append("file", file);
+      const updated = await api<User>("/me/avatar", "POST", form);
+      setUser(updated);
+      setNotice("头像已更新。");
+    });
+  const removeAvatar = () =>
+    run("avatar", async () => {
+      const updated = await api<User>("/me/avatar", "DELETE");
+      setUser(updated);
+      setNotice("头像已移除。");
+    });
   const saveServer = (event: FormEvent) => {
     event.preventDefault();
     void run("server", async () => {
@@ -772,15 +819,20 @@ export default function App() {
             <Settings size={18} />
             <span>账号与设置</span>
           </button>
-          <div className="account-chip">
-            <span className="avatar">{user?.name.charAt(0) || "同"}</span>
-            <div>
+          <button
+            type="button"
+            className="account-chip account-chip-button"
+            aria-label="打开账号与设置"
+            onClick={() => { setSidebar(false); setSettings(true); }}
+          >
+            <Avatar name={user?.name} url={avatarUrl} />
+            <span className="account-chip-text">
               <strong>{user?.name || "同学"}</strong>
               <small>
                 {user?.guest ? "访客空间 · 可注册保存登录" : "专属学习空间"}
               </small>
-            </div>
-          </div>
+            </span>
+          </button>
         </div>
       </aside>
       <nav inert={sidebar} className="mobile-rail" aria-label="手机快捷导航">{([{id:"overview",label:"首页",icon:LayoutDashboard},{id:"library",label:"题库",icon:BookOpen},{id:"learn",label:"知识",icon:GraduationCap},{id:"review",label:"复盘",icon:Focus},{id:"history",label:"记录",icon:History}] as const).map(item=><button key={item.id} aria-label={"手机导航："+item.label} aria-current={page===item.id?"page":undefined} onClick={()=>{if (item.id === "learn") setLessonReturn(null); navigate(item.id);}}><item.icon size={21}/><span>{item.label}</span></button>)}</nav>
@@ -2106,9 +2158,50 @@ export default function App() {
         <Modal title="账号与设置" close={() => setSettings(false)}>
           <div className="settings-section">
             <h3>学习账号</h3>
+            {user && (
+              <div className="avatar-editor">
+                <Avatar name={user.name} url={avatarUrl} />
+                <div className="avatar-editor-copy">
+                  <strong>头像</strong>
+                  <small>支持本地图片，自动裁成圆形，最大 5 MB。</small>
+                </div>
+                <div className="button-row">
+                  <button
+                    type="button"
+                    className="button secondary"
+                    disabled={!!busy}
+                    onClick={() => avatarInput.current?.click()}
+                  >
+                    <Upload size={15} />
+                    上传头像
+                  </button>
+                  {user.has_avatar && (
+                    <button
+                      type="button"
+                      className="button secondary"
+                      disabled={!!busy}
+                      onClick={() => void removeAvatar()}
+                    >
+                      移除
+                    </button>
+                  )}
+                </div>
+                <input
+                  ref={avatarInput}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp"
+                  hidden
+                  onChange={(e) => {
+                    const file = e.target.files?.[0];
+                    e.target.value = "";
+                    if (file) void uploadAvatar(file);
+                  }}
+                />
+              </div>
+            )}
             {needsServer ? <p className="subtle">请先连接下方的学习服务，再登录或注册。</p> : user && !user.guest ? (
               <div className="registered-user">
-                <span className="avatar">{user.name.charAt(0)}</span>
+                <Avatar name={user.name} url={avatarUrl} />
                 <div>
                   <strong>{user.name}</strong>
                   <small>@{user.username}</small>

@@ -251,6 +251,29 @@ svg {
   padding: 18px 8px 2px;
   margin-top: 14px;
 }
+.account-chip-button {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  cursor: pointer;
+  text-align: left;
+  font: inherit;
+  color: inherit;
+  transition: background 0.15s ease;
+}
+.account-chip-button:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+.account-chip-button:focus-visible {
+  outline: 2px solid #8bb2ff;
+  outline-offset: -2px;
+}
+.account-chip-text {
+  display: block;
+  min-width: 0;
+}
 .avatar {
   display: grid;
   place-items: center;
@@ -261,6 +284,14 @@ svg {
   border-radius: 50%;
   font-size: 13px;
   font-weight: 650;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
 }
 .account-chip strong {
   font-size: 12px;
@@ -2160,6 +2191,38 @@ main {
 }
 .registered-user .button {
   font-size: 10px;
+}
+.avatar-editor {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  margin-bottom: 18px;
+}
+.avatar-editor .avatar {
+  width: 48px;
+  height: 48px;
+  font-size: 18px;
+}
+.avatar-editor-copy {
+  flex: 1;
+  min-width: 120px;
+}
+.avatar-editor-copy strong {
+  display: block;
+  font-size: 13px;
+}
+.avatar-editor-copy small {
+  display: block;
+  margin-top: 4px;
+  font-size: 10px;
+  color: #94a5bd;
+}
+.avatar-editor .button-row {
+  margin: 0;
 }
 .inline-form {
   display: flex;
