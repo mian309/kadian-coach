@@ -414,7 +414,7 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
 
 def diagnose_course(exercise: dict, steps: list[str]) -> dict:
     """Check explicit target values and numeric checkpoints, not arbitrary proofs."""
-    from .engine import equal, normalize, parse_value, summarize
+    from .engine import equal, is_narration, normalize, parse_value, summarize, _mark_narration
 
     if (not isinstance(steps, list) or not 1 <= len(steps) <= 30
             or any(not isinstance(step, str) or not step.strip() or len(step) > 800 for step in steps)):
@@ -458,6 +458,8 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
                 failed = item['status'] == 'incorrect'
         except (ValueError, TypeError, KeyError, IndexError, AttributeError, ArithmeticError, sp.matrices.exceptions.MatrixError):
             pass
+        if item['status'] == 'uncertain' and not failed and is_narration(raw):
+            _mark_narration(item)
         result.append(item)
     return summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
 

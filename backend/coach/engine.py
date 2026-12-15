@@ -124,6 +124,40 @@ def split_steps(text: str) -> list[str]:
     return [line for line in lines if line]
 
 
+# A line of narration is only skipped when it cannot carry a mathematical claim:
+# it starts with a process phrase, contains no digits or operators, and has no
+# conclusion keyword. Everything else stays "uncertain" (never "verified").
+_NARRATION_PREFIXES = (
+    '先', '首先', '接着', '然后', '下面', '接下来', '下一步', '这里', '现在',
+    '我们', '开始', '注意', '请', '试着', '再', '重新', '把', '将', '按', '照',
+    '看', '检查', '核对', '回忆', '用', '利用', '通过', '根据题意', '由题意',
+)
+_CLAIM_WORDS = (
+    '所以', '因此', '故', '于是', '从而', '可得', '得到', '推出', '可知', '显然', '证明',
+    '成立', '不成立', '可逆', '不可逆', '逆', '相等', '等于', '对称', '反对称',
+    '线性相关', '线性无关', '秩', '特征值', '特征向量', '正定', '半正定', '负定',
+    '合同', '相似', '对角化', '唯一解', '无穷多解', '无解', '有解', '是', '为',
+)
+_MATH_CHARS = re.compile(r'[0-9=<>+\-*/^\[\]{}_|]')
+
+
+def is_narration(text: str) -> bool:
+    """Return True only for clearly non-claim process lines (e.g. 先展开第一行)."""
+    compact = re.sub(r'\s+', '', text)
+    if not compact or len(compact) > 60:
+        return False
+    if not compact.startswith(_NARRATION_PREFIXES):
+        return False
+    if _MATH_CHARS.search(compact):
+        return False
+    return not any(word in compact for word in _CLAIM_WORDS)
+
+
+def _mark_narration(item: dict) -> None:
+    item.update(status='narration', confidence=0, channel='narration',
+                reason='这是过程说明，不参与正确性判定；请继续写出等式或结果。')
+
+
 def diagnose(exercise: dict, steps: list[str]) -> dict:
     if not steps or len(steps) > 30 or any(not x.strip() or len(x) > 800 for x in steps):
         raise ValueError('请填写 1–30 个非空步骤，每步不超过 800 字')
@@ -195,6 +229,9 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
             if item['status'] == 'incorrect': failed = True
         except (ValueError, SyntaxError, IndexError, AttributeError):
             pass
+        if item['status'] == 'uncertain' and not failed and is_narration(raw):
+            _mark_narration(item)
+        if item['status'] == 'incorrect': failed = True
         result.append(item)
     return summarize(result, reached_goal, semantic={'enabled': False, 'state': 'disabled'})
 
@@ -202,7 +239,12 @@ def diagnose(exercise: dict, steps: list[str]) -> dict:
 def summarize(steps: list[dict], reached_goal: bool, semantic: dict) -> dict:
     first = next((x for x in steps if x['status'] in ('uncertain', 'incorrect')), None)
     status = 'uncertain' if first and first['status'] == 'uncertain' else 'needs_revision' if first else 'verified' if reached_goal else 'in_progress'
-    return {'steps': steps, 'first_issue': first['index'] if first else None, 'status': status, 'concept_id': first['concept_id'] if first else steps[0]['concept_id'], 'confidence': first['confidence'] if first else 0.99, 'goal_reached': reached_goal and first is None, 'semantic': semantic, 'confidence_note': '规则支持度用于解释核验依据，不是经真实作业校准的准确率。', 'summary': f'先回到第 {first["index"]+1} 步，我们一起核对。' if first else '已有步骤已核验，可以独立检验了。' if reached_goal else '目前的步骤已核验，请继续写出题目要求的结果。'}
+    has_verified = any(x['status'] == 'verified' for x in steps)
+    summary = (f'先回到第 {first["index"]+1} 步，我们一起核对。' if first
+               else '已有步骤已核验，可以独立检验了。' if reached_goal
+               else '目前的步骤已核验，请继续写出题目要求的结果。' if has_verified
+               else '过程说明已记录，请继续写出第一步等式或结果。')
+    return {'steps': steps, 'first_issue': first['index'] if first else None, 'status': status, 'concept_id': first['concept_id'] if first else steps[0]['concept_id'], 'confidence': first['confidence'] if first else 0.99, 'goal_reached': reached_goal and first is None, 'semantic': semantic, 'confidence_note': '规则支持度用于解释核验依据，不是经真实作业校准的准确率。', 'summary': summary}
 
 
 def merge_semantic(diagnosis: dict, semantic: dict) -> dict:
