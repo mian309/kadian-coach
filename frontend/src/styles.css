@@ -1239,6 +1239,12 @@ main {
 .step-verdict.dependent p {
   color: #a0adbf;
 }
+.step-verdict.narration {
+  color: #8a9bb4;
+}
+.step-verdict.narration p {
+  color: #9aa8bc;
+}
 .add-step {
   margin: 2px 20px 20px 57px;
   display: flex;

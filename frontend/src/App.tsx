@@ -120,6 +120,7 @@ const LABELS: Record<string, string> = {
   in_progress: "继续推导",
   dependent: "受前步影响",
   incorrect: "这里卡住了",
+  narration: "过程说明",
 };
 const fmt = (value: string) =>
   new Date(value).toLocaleString("zh-CN", {
@@ -1387,7 +1388,7 @@ export default function App() {
                               ? "新思路，值得再核验"
                               : session.diagnosis.status === "verified"
                                 ? "这次，你走通了"
-                                : session.diagnosis.status === "in_progress" ? "这一步成立" : "先关注这一步"}
+                                : session.diagnosis.status === "in_progress" ? (session.diagnosis.steps.some((s) => s.status === "verified") ? "这一步成立" : "还有推导没写") : "先关注这一步"}
                         </span>
                         <h3>
                           {!session
@@ -1400,7 +1401,7 @@ export default function App() {
                           {!session
                             ? "还没想好第一步？点题目下方的“带我起步”，也可以先试一道同类题。"
                             : dirty ? "本次修改还没核验，请确认前后几步仍然一致。"
-                            : session.diagnosis.status === "in_progress" ? "已写的步骤成立。回到做题指引，看看下一步怎么推，或整理你的结果。"
+                            : session.diagnosis.status === "in_progress" ? (session.diagnosis.steps.some((s) => s.status === "verified") ? "已写的步骤成立。回到做题指引，看看下一步怎么推，或整理你的结果。" : "过程说明已记录。请继续写出第一步等式或结果，我会逐行核验。")
                             : session.diagnosis.status === "uncertain"
                               ? "证据不足时，我会保留判断。先确认原稿与输入是否一致。"
                               : session.diagnosis.status === "verified"
