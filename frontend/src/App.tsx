@@ -95,6 +95,8 @@ import { recognizeSteps } from "./recognition";
 import { MethodCheck, LearningEvidence, OfflineCards, FixSymbol, NetworkNotice, type CoachAction } from "./ProcessCoach";
 import { preferenceKey } from "./coachTools";
 import { MathKeys } from "./MathKeys";
+import { TutorDock } from "./TutorDock";
+import { exerciseTopic } from "./aiChat";
 
 import { StudyDrafts, workKey } from "./studyDrafts";
 import { useWorkDraft } from "./useWorkDraft";
@@ -2266,6 +2268,9 @@ export default function App() {
               : "正在处理…"}
         </div>
       )}
+      {ready && user && <TutorDock key={user.id} hidden={sidebar || page==='practice'}
+        topic={page==='workspace' && exercise
+          ? exerciseTopic(exercise,steps,!!uploadId && !confirmed,guideVisit,uploadId) : undefined}/>}
       {sourceModal}
       {settings && (
         <Modal title="账号与设置" close={() => setSettings(false)}>
@@ -2471,8 +2476,10 @@ export default function App() {
                 本站保留最近 30 天的原稿、答卷和学习记录。导出包含文字记录，原图可在原稿区保存。
               </p>
               <p className="subtle">
-                只有点「确认发送本题」才会把本题文字交给 UniPortAI 的 DeepSeek 讲解。请先删除姓名、学号等信息。
-                本站不保存 AI 回复，第三方会按其服务条款处理所收到的文字。
+                「AI 辅助讲解」需单题确认。「AI 答疑」可自由提问或附带题目和文字步骤。
+                主动发送时，所选内容和最近最多 4 轮问答会交给 UniPortAI 的 DeepSeek。
+                不附原图，请先移除姓名、学号等信息。对话仅在当前页面暂存，刷新后清除。
+                第三方按其服务条款处理收到的文字。
               </p>
               <div className="button-row">
                 <button

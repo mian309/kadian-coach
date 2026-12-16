@@ -50,6 +50,13 @@ with httpx.Client(base_url=base + '/', timeout=60, trust_env=False) as client:
         # Confirm the deployed grading path without contacting the optional cloud provider.
         ai = call('GET','api/ai-review')
         assert isinstance(ai.get('available'),bool)
+        chat = call('GET', 'api/ai-chat')
+        assert chat['available'] == ai['available']
+        if chat['available']:
+            assert chat['daily_limit'] == 6 and chat['model'] == ai['model']
+        # This smoke check does not contact the model or spend a real user's quota.
+        refused = client.post('api/ai-chat',json={'question':'如何理解秩？','consent':False})
+        assert refused.status_code == 422
         packs = call('GET','api/assessments')['packs']
         assert sum(p['mode']=='mock' for p in packs)==3 and sum(p['mode']=='drill' for p in packs)==36
         attempt = call('POST','api/assessments',json={'pack_id':'mock-a'})
@@ -89,6 +96,6 @@ with httpx.Client(base_url=base + '/', timeout=60, trust_env=False) as client:
         text = recognize('images/plain-det-clean.png', 'text')
         assert 'det(A)' in text.replace(' ', ''), text
         print(json.dumps({'health':health,'first_issue':1,'revision':'verified','variant_created':True,'assessment_resume_and_self_check':True,
-                          'coach_probe_and_pause':True,'cloud_review_available':ai['available'],'ocr_text':text,'formula_checks':args.require_formula},ensure_ascii=False))
+                          'coach_probe_and_pause':True,'chat_available':chat['available'],'cloud_review_available':ai['available'],'ocr_text':text,'formula_checks':args.require_formula},ensure_ascii=False))
     finally:
         call('DELETE','api/account',json={'account_id':auth['user']['id']})

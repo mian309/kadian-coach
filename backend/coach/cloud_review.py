@@ -56,20 +56,23 @@ def configuration():
     return key, model
 
 
-def _limits(user):
+def _limits(user, *, chat=False):
     date = (now() + timedelta(hours=8)).date().isoformat()
     try:
         total = max(1, min(10000, int(os.getenv('KADIAN_REVIEW_DAILY_LIMIT', '50'))))
     except ValueError:
         total = 50
-    return [(date + ':site', None, total), (date + ':' + user.id, user.id, 5 if user.username else 1)]
+    # One site budget for both features. Personal chat turns never spend a review slot.
+    personal = (20 if user.username else 6) if chat else (5 if user.username else 1)
+    bucket = date + (':chat:' if chat else ':') + user.id
+    return [(date + ':site', None, total), (bucket, user.id, personal)]
 
 
-def status(db, user):
+def status(db, user, *, chat=False):
     settings = configuration()
     if not settings:
         return {'available': False}
-    buckets = _limits(user)
+    buckets = _limits(user, chat=chat)
     counts = dict(
         db.execute(
             select(ReviewQuota.bucket, ReviewQuota.used).where(
@@ -87,10 +90,10 @@ def status(db, user):
     }
 
 
-def _reserve(db, user):
+def _reserve(db, user, *, chat=False):
     # Same order in every transaction; user and site increments commit (or roll back) together.
     insert = pg_insert if db.get_bind().dialect.name == 'postgresql' else sqlite_insert
-    for bucket, owner, limit in _limits(user):
+    for bucket, owner, limit in _limits(user, chat=chat):
         statement = insert(ReviewQuota).values(bucket=bucket, owner_id=owner, used=1)
         statement = statement.on_conflict_do_update(
             index_elements=[ReviewQuota.bucket],
@@ -99,7 +102,8 @@ def _reserve(db, user):
         )
         if db.execute(statement).rowcount != 1:
             db.rollback()
-            raise HTTPException(429, '今天的 AI 讲解次数已用完。仍可查看原解析与确定得分。')
+            raise HTTPException(429, '今天的 AI 答疑额度已用完，请明天再试。' if chat else
+                                '今天的 AI 讲解次数已用完。仍可查看原解析与确定得分。')
     # Free the connection before waiting for a remote model. Count requests even on timeout.
     db.commit()
 
@@ -162,7 +166,7 @@ def _decode(raw):
 
 
 def explain(settings, lesson):
-    key, model = settings
+    _, model = settings
     payload = {
         'model': model,
         'stream': False,
@@ -175,6 +179,14 @@ def explain(settings, lesson):
             {'role': 'user', 'content': json.dumps(lesson, ensure_ascii=False)},
         ],
     }
+    try:
+        return _decode(_completion(settings, payload))
+    except (ValueError, KeyError, IndexError, TypeError, RecursionError):
+        raise HTTPException(502, 'AI 暂时未能完成讲解。原来的核验、解析和得分不受影响。') from None
+
+
+def _completion(settings, payload):
+    key, _ = settings
     try:
         with httpx.Client(
             timeout=httpx.Timeout(24, connect=5), follow_redirects=False, trust_env=False
@@ -190,13 +202,15 @@ def explain(settings, lesson):
                     if len(raw) + len(chunk) > MAX_BYTES or time.monotonic() - start > 30:
                         raise ValueError('oversized or slow response')
                     raw.extend(chunk)
-        return _decode(raw)
+        return bytes(raw)
     except (httpx.HTTPError, OSError, ValueError, KeyError, IndexError, TypeError, RecursionError):
         raise HTTPException(502, 'AI 暂时未能完成讲解。原来的核验、解析和得分不受影响。') from None
 
 
 def install(app, current_user, db_session):
+    from . import cloud_chat
     slots = threading.BoundedSemaphore(2)
+    cloud_chat.install(app, current_user, db_session, slots)
 
     @app.get('/api/ai-review')
     def review_options(user=Depends(current_user), db=Depends(db_session)):

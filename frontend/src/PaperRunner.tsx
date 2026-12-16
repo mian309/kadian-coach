@@ -16,6 +16,8 @@ import { usePaper } from './usePaper';
 import PaperInput from './PaperInput';
 import { PaperReview, ReportSummary } from './PaperReview';
 import type { ReviewCache } from './AiReview';
+import { TutorDock } from './TutorDock';
+import { paperTopic } from './aiChat';
 
 function Timer({ record }: { record: Attempt }) {
   const [opened] = useState(Date.now);
@@ -347,6 +349,8 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
             )}
           </div>
         </div>
+        {(drill || graded) && <TutorDock paper hidden={!!panel || !!discard || conflict || !!stale}
+          topic={paperTopic(a.id,index,q,(graded?a.answers:sheet.answers)[index])}/>}
         <footer className="paper-bottom">
           {!graded && (
             <span role="status" className="paper-save">
