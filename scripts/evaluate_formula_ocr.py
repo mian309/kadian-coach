@@ -30,7 +30,7 @@ def matches(actual, row):
     return canonical_latex(actual) in {canonical_latex(x) for x in [row['latex'], *row.get('accepted', [])]}
 
 
-def compare_baseline(results,baseline):
+def compare_baseline(results, baseline, *, historical=False):
     current={row['id']:row for row in results}
     regressions=[];changes=[];baseline_matches=0
     for old in baseline['results']:
@@ -47,9 +47,13 @@ def compare_baseline(results,baseline):
             if 'must_abstain' in old:
                 changes.append(old['id'])
             continue
+        # Optional older reports can predate a newly added abstention guard.
+        # The built-in release snapshot below still compares both directions.
+        added_guard = (historical and old.get('must_abstain') is False
+                       and new.get('must_abstain') is True)
         if (old['expected'] != new['expected']
                 or (old.get('image_sha256') and old['image_sha256'] != new.get('image_sha256'))
-                or ('must_abstain' in old and old['must_abstain'] != new.get('must_abstain'))
+                or ('must_abstain' in old and old['must_abstain'] != new.get('must_abstain') and not added_guard)
                 or ('accepted' in old and old['accepted'] != new.get('accepted', []))):
             changes.append(old['id'])
     return {'baseline_matches':baseline_matches,'baseline_recorded_matches':sum(row['match'] for row in baseline['results']),
@@ -120,7 +124,7 @@ def main():
               'previous_regressions': [r['id'] for r in results if r.get('previous_match') and not r['match']]}
     report['unexpected_promotions']=[r['id'] for r in results if r['must_abstain'] and r.get('structure')]
     if baseline:
-        report.update(compare_baseline(results,baseline))
+        report.update(compare_baseline(results, baseline, historical=True))
     frozen = json.loads((ROOT/'evaluation/formula-ocr/baseline-v1.16.1.json').read_bytes())
     report['v1.16.1'] = compare_baseline(results, frozen)
     targets = {r['id'] for r in frozen['results'] if not r['must_abstain']}

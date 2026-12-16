@@ -3,11 +3,11 @@ import pytest
 from pathlib import Path
 
 
-def compare(results,baseline):
+def compare(results, baseline, **kwargs):
     path=Path(__file__).resolve().parents[2]/'scripts/evaluate_formula_ocr.py'
     spec=importlib.util.spec_from_file_location('ocr_baseline_metrics',path)
     module=importlib.util.module_from_spec(spec);spec.loader.exec_module(module)
-    return module.compare_baseline(results,{'results':baseline})
+    return module.compare_baseline(results, {'results': baseline}, **kwargs)
 
 
 def row(identity='a',match=True,expected='x=1',digest='same'):
@@ -33,6 +33,16 @@ def test_full_baseline_protects_guards_and_aliases_even_on_prior_failures():
     old = dict(row(match=False), must_abstain=True, accepted=[])
     for rows in ([], [dict(old, must_abstain=False)], [dict(old, accepted=['wrong'])]):
         assert compare(rows, [old])['baseline_fixture_changes'] == ['a']
+
+
+def test_historical_report_allows_added_guards_but_never_relaxes_the_frozen_policy():
+    older = dict(row(match=False), must_abstain=False, accepted=[])
+    stricter = dict(older, must_abstain=True)
+    assert not compare([stricter], [older], historical=True)['baseline_fixture_changes']
+    assert compare([stricter], [older])['baseline_fixture_changes'] == ['a']
+    assert compare([older], [stricter], historical=True)['baseline_fixture_changes'] == ['a']
+    for change in [dict(expected='other'), dict(image_sha256='other'), dict(accepted=['other'])]:
+        assert compare([{**stricter, **change}], [older], historical=True)['baseline_fixture_changes'] == ['a']
 
 
 def test_new_notation_rule_also_rechecks_old_outputs_and_protects_them():
