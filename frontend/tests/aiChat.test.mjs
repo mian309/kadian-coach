@@ -60,3 +60,24 @@ test('formulas are delimited and arbitrary markup stays ordinary text', async ()
   assert.equal(tokens('$x$ 和 **结论**')[2].type, 'bold');
   assert.equal(tokens('\\(' + 'a'.repeat(601) + '\\)')[0].type, 'text');
 });
+test('OCR question display preserves source, typesets standalone math and leaves ordinary text alone', async () => {
+  const { questionLines, chatSnippet } = await code();
+  const formula = '\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}';
+  const original = '求行列式\n' + formula + '\n\\(x^2\\)';
+  const lines = questionLines(original);
+  assert.equal(lines.map((t) => t.text).join('\n'), original);
+  assert.deepEqual(
+    lines.map((t) => t.formula),
+    ['', formula, 'x^2'],
+  );
+  for (const input of [
+    'x+y',
+    '<b>\\frac{1}{2}</b>',
+    '什么是\\det？',
+    '\\frac' + 'a'.repeat(801),
+    '普通文本',
+  ])
+    assert.equal(questionLines(input)[0].formula, '');
+  assert.equal(chatSnippet('求行列式\n' + formula), '求行列式 〔矩阵〕');
+  assert.equal(chatSnippet('答案是 \\(0.375\\)。'), '答案是 0.375。');
+});

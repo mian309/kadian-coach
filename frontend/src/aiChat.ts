@@ -84,3 +84,38 @@ export function tokens(text: string) {
   if (end < text.length) pieces.push({ type: 'text', value: text.slice(end) });
   return pieces;
 }
+
+// OCR returns raw TeX as its own line. Keep the exact text for persistence
+// and API requests. Convert only recognizable standalone formulas for display.
+export function questionLines(value: string) {
+  const command =
+    /\\(?:begin\{(?:[pPbBvV]?matrix|array|cases|aligned)\}|(?:d?frac|tfrac|sqrt|left|sum|int|prod|det|lambda|alpha|beta|cdot|times|pm|vec|theta|pi|lim)\b)|[_^]\{/;
+  let budget = 12;
+  return value.split('\n').map((line) => {
+    const trimmed = line.trim();
+    if (budget > 0 && trimmed.length <= 800 && !/[<>\u3400-\u9fff]/.test(trimmed)) {
+      const wrapped = trimmed.match(/^(?:\\\[(.+)\\\]|\\\((.+)\\\)|\$\$([^$]+)\$\$|\$([^$]+)\$)$/);
+      const formula =
+        wrapped?.slice(1).find(Boolean) || (!trimmed.includes('$') && command.test(trimmed) ? trimmed : '');
+      if (formula) {
+        budget--;
+        return { text: line, formula };
+      }
+    }
+    return { text: line, formula: '' };
+  });
+}
+export function chatSnippet(text: string) {
+  const readable = questionLines(text)
+    .map((row) =>
+      row.formula ? (/matrix\}|\\begin\{array\}/.test(row.formula) ? '〔矩阵〕' : '〔公式〕') : row.text,
+    )
+    .join(' ');
+  return tokens(readable)
+    .map((t) =>
+      t.type === 'text' || t.type === 'bold' ? t.value : /[\\{}]/.test(t.value) ? '〔公式〕' : t.value,
+    )
+    .join('')
+    .replace(/\s+/g, ' ')
+    .trim();
+}

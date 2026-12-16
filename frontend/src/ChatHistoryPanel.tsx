@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, Search, Trash2, MessagesSquare } from 'lucide-react';
+import { chatSnippet } from './aiChat';
 import { ChatArchive, labels, titleOf, type SavedChat } from './chatHistory';
 
 function when(time: number) {
@@ -97,8 +98,8 @@ export function ChatHistoryPanel({
                     {row.topic?.title || labels[row.mode]}
                     <time>{when(row.modified)}</time>
                   </span>
-                  <strong>{titleOf(row)}</strong>
-                  <small>{row.draft.trim() || row.turns.at(-1)?.answer}</small>
+                  <strong>{chatSnippet(titleOf(row))}</strong>
+                  <small>{chatSnippet(row.draft.trim() || row.turns.at(-1)?.answer || '')}</small>
                 </button>
                 <button aria-label={'删除对话 ' + titleOf(row).slice(0, 20)} onClick={() => ask(row)}>
                   <Trash2 size={17} />

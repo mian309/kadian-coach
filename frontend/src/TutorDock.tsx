@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import { api } from './api';
 import { MathBlock } from './components';
-import { makeRequest, tokens, type Mode, type Topic } from './aiChat';
+import { makeRequest, tokens, questionLines, type Mode, type Topic } from './aiChat';
 import {
   ChatArchive,
   empty,
@@ -148,6 +148,26 @@ function Bubble({
         <i className="chat-dot" aria-label="有新回复" />
       ) : null}
     </button>
+  );
+}
+
+function QuestionText({ text, original = false }: { text: string; original?: boolean }) {
+  const lines = questionLines(text);
+  if (!lines.some((row) => row.formula)) return <>{text}</>;
+  return (
+    <>
+      {lines.map(({ text: line, formula }, i) => (
+        <span className="chat-question-line" key={i}>
+          {formula ? <MathBlock value={formula} /> : line || <br />}
+        </span>
+      ))}
+      {original && (
+        <details className="chat-verbatim">
+          <summary>核对发送原文</summary>
+          <p>{text}</p>
+        </details>
+      )}
+    </>
   );
 }
 
@@ -672,7 +692,9 @@ export function TutorDock({
                     {panel === 'consent' && (
                       <>
                         <h4>你的问题</h4>
-                        <p className="chat-quote">{payload.question}</p>
+                        <div className="chat-quote">
+                          <QuestionText text={payload.question} original />
+                        </div>
                       </>
                     )}
                     {mode !== 'free' && topic && (
@@ -686,7 +708,9 @@ export function TutorDock({
                         <summary>还会附上最近 {prior} 轮问答</summary>
                         {payload.history.map((t, i) => (
                           <div className="chat-quote" key={i}>
-                            <b>{t.question}</b>
+                            <strong>
+                              <QuestionText text={t.question} />
+                            </strong>
                             <p>{t.answer}</p>
                           </div>
                         ))}
@@ -749,14 +773,18 @@ export function TutorDock({
                     <div className="chat-stream" role="log" aria-label="问答记录" aria-live="polite">
                       {thread.turns.map((t, i) => (
                         <div key={i + '-' + t.question}>
-                          <p className="chat-question">{t.question}</p>
+                          <div className="chat-question">
+                            <QuestionText text={t.question} />
+                          </div>
                           <ResponseText text={t.answer} />
                           {t.truncated && <small>回答达到长度上限，可以继续追问。</small>}
                         </div>
                       ))}
                       {waiting && (
                         <>
-                          <p className="chat-question">{payload.question}</p>
+                          <div className="chat-question">
+                            <QuestionText text={payload.question} />
+                          </div>
                           <p className="chat-wait">
                             <LoaderCircle className="spin" size={17} />
                             正在思考，可以先收起继续做题

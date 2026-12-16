@@ -181,6 +181,20 @@ async (page, base = 'http://127.0.0.1:8869/') => {
     await b('确认插入').tap();
     await send(null);
     check(requests[5].history.length === 1 && requests[5].question === '1+1', 'ink context');
+    stage = 'math-display';
+    const raw = '计算行列式\n' + result.photo;
+    await reload();
+    await q.fill(raw);
+    await b('发送问题').tap();
+    await p.locator('.chat-quote .chat-question-line .katex').first().waitFor();
+    await p.getByText('核对发送原文', { exact: true }).first().tap();
+    check((await p.locator('.chat-verbatim p').first().textContent()) === raw, 'preview mismatch');
+    await b('确认发送').tap();
+    await p.locator('.chat-question .katex').last().waitFor();
+    await shot('typeset');
+    check(requests[6].question === raw, 'changed OCR data');
+    await reload();
+    await p.locator('.chat-question .katex').last().waitFor();
     stage = 'shelf';
     await b('历史对话').tap();
     await shot('shelf');
@@ -192,9 +206,9 @@ async (page, base = 'http://127.0.0.1:8869/') => {
     await rows.first().tap();
     await send('再举例');
     check(
-      requests[6].history.length === 2 &&
-        requests[6].history[0].question === '如何求秩？' &&
-        !requests[6].context,
+      requests[7].history.length === 2 &&
+        requests[7].history[0].question === '如何求秩？' &&
+        !requests[7].context,
       'wrong history',
     );
     await b('历史对话').tap();

@@ -1008,3 +1008,39 @@ dialog.tutor-window[data-compact='true'] {
     gap: 3px;
   }
 }
+.chat-question-line {
+  display: block;
+  max-width: 100%;
+}
+.chat-question-line .math-block {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  padding: 6px 2px;
+  font-size: 16px;
+  white-space: normal;
+  color: inherit;
+}
+.chat-question-line .katex-display {
+  width: max-content;
+  min-width: 100%;
+  margin: 4px 0;
+}
+.chat-question .chat-question-line .math-block {
+  background: #fff;
+  color: var(--chat-ink);
+  border-radius: 10px;
+  margin: 8px 0 2px;
+  padding-inline: 9px;
+}
+.tutor-window .chat-info .chat-verbatim {
+  margin: 5px 0 0;
+  color: var(--chat-teal);
+  font-size: 13px;
+}
+.tutor-window .chat-info .chat-verbatim summary {
+  padding: 7px 0;
+}
+.tutor-window .chat-quote {
+  white-space: pre-wrap;
+}
