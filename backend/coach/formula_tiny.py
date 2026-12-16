@@ -69,11 +69,9 @@ def polynomial_expression(value):
 
 
 def small_polynomial(image,single,reader,previous):
-    if previous.count('=')!=1 or not 6<=ink_data(image)[2]<=18:
+    if (previous and previous.count('=') != 1) or not 6 <= ink_data(image)[2] <= 18:
         return None
-    prefix=clean_latex(previous.split('=',1)[0])
-    if not re.fullmatch(r'[A-Za-z]\([A-Za-z]\)',prefix):
-        return None
+    prefix = clean_latex(previous.split('=', 1)[0])
     boxes=local_equation_sides(image)
     if boxes is None:
         return None
@@ -83,6 +81,25 @@ def small_polynomial(image,single,reader,previous):
     if any(crop is None for crop in original):
         return None
     if not is_baseline_text(original[0],min_letters=1):
+        return None
+    if not previous:
+        # A discarded long decode contributes no text. The left-hand side
+        # must agree independently at both sizes and at each later retry.
+        from .formula_scripts import _parts
+        parts = _parts(original[1])
+        if not parts:
+            return None
+        for col, following in zip(parts, parts[1:]):
+            if len(col) == 2 and len(following) == 1:
+                low, bottom, _ = col[1]
+                a, b, _ = following[0]
+                if abs(a-low) + abs(b-bottom) <= max(2, .3*(bottom-low)):
+                    return None  # A second lowered digit needs manual review.
+        label = read_consensus(original[0], reader, minimum=.9)
+        if not label:
+            return None
+        prefix = label[0]
+    if not re.fullmatch(r'[A-Za-z]\([A-Za-z]\)', prefix):
         return None
     candidates=[];proposals=[];scales=[]
     for scale in (2,3,4):

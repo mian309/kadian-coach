@@ -47,12 +47,35 @@ export function OCRControls({
   );
 }
 
-export function FormulaPreview({ text }: { text?: string }) {
+type PreviewProps = {
+  text?: string;
+  original?: string;
+  alternate?: string;
+  onChoose?: (value: string) => void;
+  disabled?: boolean;
+};
+
+export function FormulaPreview({ text, original, alternate, onChoose, disabled }: PreviewProps) {
   if (!text?.trim()) return null;
+  // A case choice may only replace the untouched, single OCR expression.
+  const options = original && alternate && (text === original || text === alternate)
+    ? [original, alternate].sort((a, b) => Number(a.startsWith('X')) - Number(b.startsWith('X')))
+    : [];
   return (
     <div className="ocr-typeset">
       <span>公式预览 · 请与原稿核对</span>
       <MathBlock value={text} />
+      {onChoose && options.length > 0 && (
+        <div className="ocr-case" role="group" aria-label="核对手写字母大小写">
+          {options.map(value => (
+            <button type="button" key={value} aria-pressed={text === value} disabled={disabled}
+              onClick={() => { if (value !== text) onChoose(value); }}>
+              {text === value && <b aria-hidden="true">✓</b>}
+              {value.startsWith('x') ? '小写 x' : '大写 X'}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   );
 }

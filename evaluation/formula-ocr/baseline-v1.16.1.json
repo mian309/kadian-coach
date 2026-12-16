@@ -1,0 +1,1734 @@
+{
+  "revision": "24be722910762174da7e422577a8deacab633caf",
+  "results": [
+    {
+      "id": "det-product-clean",
+      "expected": "\\det(A)=2\\cdot4-3\\cdot1",
+      "image_sha256": "2e70f4da820563966f1d93707ab3985432d3c0769f908c3379b3a38ab42a8b8c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "det-product-small",
+      "expected": "\\det(A)=2\\cdot4-3\\cdot1",
+      "image_sha256": "cc0b41b39862e162fcde0eaebdb5445257988f5a637ede52d49f0575115de3d0",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "negative-det-clean",
+      "expected": "\\det(A)=3\\cdot1-(-2)\\cdot4",
+      "image_sha256": "9495faea3ef45782efbdc8de252c4d9702179be531863053500aa99ae94ec0bf",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "negative-det-small",
+      "expected": "\\det(A)=3\\cdot1-(-2)\\cdot4",
+      "image_sha256": "4d7b8903388de702d0657041688fdbd59d99cc947fbe35a949e8f51cd518bbef",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "matrix-clean",
+      "expected": "A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}",
+      "image_sha256": "849d18ff1862c767de7dfd585f6f88d2e082d0ff1d51b678fb0fcf76b62f256c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "matrix-small",
+      "expected": "A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}",
+      "image_sha256": "792610076d21f888d996a0538ed2ca41ed6abcd29ac0936569a708c886fadacf",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "matrix-transparent",
+      "expected": "A=\\begin{pmatrix}1&-2\\\\0&3\\end{pmatrix}",
+      "image_sha256": "2d755657fa6e657ac8d29d045f786d70bfda1ddf412cb40a8afb0c85fbbf0c64",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "det-bars-clean",
+      "expected": "\\begin{vmatrix}2&3\\\\1&4\\end{vmatrix}=5",
+      "image_sha256": "0a3a623c33b75fd183592644bdddcddfd68ecc0419a9d4a2cf241c4eeb7bf417",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "det-bars-small",
+      "expected": "\\begin{vmatrix}2&3\\\\1&4\\end{vmatrix}=5",
+      "image_sha256": "12c02b8372125b4acf2d4b378e53a4dea671523698bcc279ee62630cae0d06a2",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "transpose-clean",
+      "expected": "(AB)^{T}=B^{T}A^{T}",
+      "image_sha256": "8aca75f2459ee9f1bac409353d72a5f167a9d130f4ea12e0efdcea709c9ef610",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "transpose-small",
+      "expected": "(AB)^{T}=B^{T}A^{T}",
+      "image_sha256": "b998dedca7fcc0d6807600db247746e76e26519b79521cbebd3c1400fe6f60df",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "inverse-clean",
+      "expected": "A^{-1}A=I",
+      "image_sha256": "3608031275ac28f66a2972ff692af395102543c9a80564f945836d91979fd70e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "inverse-small",
+      "expected": "A^{-1}A=I",
+      "image_sha256": "3215f6a1660e9d895d5b45d2de7bb6e922fd3606abc3885b7479c34479bfc9ce",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "inverse-transparent",
+      "expected": "A^{-1}A=I",
+      "image_sha256": "7b8b2eebecbda6cc87271537fca80ec3ef2aa83db166402686a5e2b2f55c7c1e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "eigen-clean",
+      "expected": "A\\mathbf{x}=\\lambda\\mathbf{x}",
+      "image_sha256": "b466835117557c797767dbdd5581f33b1c6b224412419cc43a80054a1cf01a09",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "eigen-small",
+      "expected": "A\\mathbf{x}=\\lambda\\mathbf{x}",
+      "image_sha256": "af6c54aa9bc23d256f74286e0496158b99195e71ef395461c6d718837d88d4ee",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "characteristic-clean",
+      "expected": "\\det(\\lambda I-A)=0",
+      "image_sha256": "add77ab9c3db5df1f9fe8474f1f608aacef06006f9fcb8a7ffb6bcfa430cb9b2",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "characteristic-small",
+      "expected": "\\det(\\lambda I-A)=0",
+      "image_sha256": "c9ebaab12236a9bed0d00677d9630752e915b3bb92b0c2a90c1e19bdecd80098",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "rank-clean",
+      "expected": "\\operatorname{rank}(A)=2",
+      "image_sha256": "1052c7aead703e74269f293ce1bbb90327c1534d8de9346912498a29becab514",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "rank-small",
+      "expected": "\\operatorname{rank}(A)=2",
+      "image_sha256": "aa290922520353e5f530724ce8ec66f605da17497421a8b48cbf2cb1e87ff07d",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "row-operation-clean",
+      "expected": "R_2\\leftarrow R_2-2R_1",
+      "image_sha256": "93d8e299c5ae7635dd26cf7b9ad4283ad6cbe864bb6005631d5fe74593941463",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "row-operation-small",
+      "expected": "R_2\\leftarrow R_2-2R_1",
+      "image_sha256": "47cd81f0ea152e845cb8575323da3522b17264461bb279841cc45ab981c0c88e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "row-operation-transparent",
+      "expected": "R_2\\leftarrow R_2-2R_1",
+      "image_sha256": "e1ca6183c010c44690fb7e8036c4d866d1b9dfcc1dfe3761fcdd1ce3a4e549ff",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "fraction-clean",
+      "expected": "A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)",
+      "image_sha256": "1f774e18b4dc009613ed7b529f79ac604bc76f2f69dae519dfd73e2b429d5d0c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "A^{-1}={\\frac{1}{\\det(A)}}\\operatorname{adj}(A)"
+      ]
+    },
+    {
+      "id": "fraction-small",
+      "expected": "A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)",
+      "image_sha256": "bb6ef4a74fc303fdee1995a3d8da9f9c75e8c9dc3de93e94defeb7afd259c02c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "A^{-1}={\\frac{1}{\\det(A)}}\\operatorname{adj}(A)"
+      ]
+    },
+    {
+      "id": "fraction-transparent",
+      "expected": "A^{-1}=\\frac{1}{\\det(A)}\\operatorname{adj}(A)",
+      "image_sha256": "556a275797530cd9da11e9f5bac27cbe6b62a3750c1af74a7c709e5a7d8a15f9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "A^{-1}={\\frac{1}{\\det(A)}}\\operatorname{adj}(A)"
+      ]
+    },
+    {
+      "id": "quadratic-clean",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "image_sha256": "8baf3a3ea46d9d19b49bf4d8e726c5f92bfaac5f49439b095ef1f2fd753d7ea6",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "quadratic-small",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "image_sha256": "7443bd0f82f2e67ba09d31a2bbbf56116b3187ca8eda637b3f02663fa7160e17",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "quadratic-tiny",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "image_sha256": "23194f90489d42a85a24d14082b9bc9f3a5d9112a3c17031359b5f885605d663",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "quadratic-large",
+      "expected": "q(\\mathbf{x})=x_1^2-2x_1x_2+3x_2^2",
+      "image_sha256": "27f5f7e6d9d1ef687c9ed96c163deee6e964b1740c8263ee78c14424fddec9a6",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "q(\\mathbf{x})=x_1^2-2x_1x_2+\\mathbf{3}x_2^2",
+        "q(\\mathbf{x})=x_1^2-2x_1x_2+{\\bf3}x_2^2"
+      ]
+    },
+    {
+      "id": "orthogonal-clean",
+      "expected": "Q^{T}Q=I",
+      "image_sha256": "8be86f4fed9123292c094fd6a033f977331c03bfa4892ab2883c55e628490491",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "orthogonal-small",
+      "expected": "Q^{T}Q=I",
+      "image_sha256": "309bf83f83739bcfaab36bce62cdf4d9c114772f66b7f8d32a3290f0373d7916",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "augmented-clean",
+      "expected": "\\left[\\begin{array}{cc|c}1&-2&3\\\\0&1&4\\end{array}\\right]",
+      "image_sha256": "47079e1f76ba669f69ee3ff5ccbfa1709f67122141472b75a212698a1980e2e3",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "augmented-small",
+      "expected": "\\left[\\begin{array}{cc|c}1&-2&3\\\\0&1&4\\end{array}\\right]",
+      "image_sha256": "1705e032edba362b93b90809551ebe88833ae8b1c022c66906be94cd086fcd91",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "nonzero-clean",
+      "expected": "\\det(A)\\ne0",
+      "image_sha256": "584d4bb316014780b0889b3d6c25c166c4df1e2ed03c6d9622be493f16e28156",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "nonzero-small",
+      "expected": "\\det(A)\\ne0",
+      "image_sha256": "0a035cc4840430ad923957afc96f867ae6004651fb54cf2e36e83202518ce5ff",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "diagonal-clean",
+      "expected": "P^{-1}AP=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}",
+      "image_sha256": "775cd4a5001a5fff59f3c544f6a3ea58601966994489dce0e51275274b694c10",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "diagonal-small",
+      "expected": "P^{-1}AP=\\begin{pmatrix}2&0\\\\0&-1\\end{pmatrix}",
+      "image_sha256": "013fa9eef49cfa76b303e46085f6d99cca21fb3ad2a78fcccaf2003e84a86b8c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-inverse-product-clean",
+      "expected": "(AB)^{-1}=B^{-1}A^{-1}",
+      "image_sha256": "0dcc55130087196405883b403345749e441483a3c2534a85344ff61632eff4f8",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-inverse-product-small",
+      "expected": "(AB)^{-1}=B^{-1}A^{-1}",
+      "image_sha256": "7259ea575f8e83ddfe8ac886dbc70a3225aa0ae92c0e6acc05e570043f5edbde",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-eigenvalue-clean",
+      "expected": "Av=\\mu v",
+      "image_sha256": "4327ba9c51178a77211e8938a459c611a2679d787c8efc7cb556d118c3097147",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-eigenvalue-small",
+      "expected": "Av=\\mu v",
+      "image_sha256": "1745d81b54bab01b24df286bb09d2b78795200fcee9201b24c111dcbf733c830",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-row-clean",
+      "expected": "R_3\\leftarrow R_3+3R_2",
+      "image_sha256": "e39cbebf7e0203bfb64b15af85d0760ce4c1a8332c76cf700470c3e066e369ac",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-row-small",
+      "expected": "R_3\\leftarrow R_3+3R_2",
+      "image_sha256": "1d51afff0c45b07265c5a31a9f42d9fd4349af0c409d940994980cf684e3e0f8",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-row-transparent",
+      "expected": "R_3\\leftarrow R_3+3R_2",
+      "image_sha256": "8acdadc005ef64aa00bb8c72ab9e8c469166f6a3a333652cea891fe293411673",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-quadratic-clean",
+      "expected": "f(x)=2x_1^2+4x_1x_2-x_2^2",
+      "image_sha256": "57fa5a14e52bf6157bfbd7e182c4146f18a0c1eb3d4ba128f1f748e89ec26594",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-quadratic-small",
+      "expected": "f(x)=2x_1^2+4x_1x_2-x_2^2",
+      "image_sha256": "b996055c408a9bd6a3859e3ae294e29b03e4a4ae012e87f9f44f471073fcbc2d",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-fraction-clean",
+      "expected": "\\lambda=\\frac{3-\\sqrt{5}}{2}",
+      "image_sha256": "7687960b510cf585cf9e863d60deb9f7b39c7c8dd28e4d8251c16a5148f1500d",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}"
+      ]
+    },
+    {
+      "id": "holdout-fraction-small",
+      "expected": "\\lambda=\\frac{3-\\sqrt{5}}{2}",
+      "image_sha256": "8b8a253a33a072dad6b55c068a53072469d689d330bd4a0fdb404279acbdb260",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "\\lambda={\\frac{3-{\\sqrt{5}}}{2}}"
+      ]
+    },
+    {
+      "id": "holdout-dot-clean",
+      "expected": "u^Tv=0.5",
+      "image_sha256": "a5c1f8293c15c3b0cfce81ca3b2ced46c0a560372bd26fe670f1372f57017b98",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-dot-small",
+      "expected": "u^Tv=0.5",
+      "image_sha256": "bf46d90b8e56052495e03bf27dbf7dd2b239e6d2d1c443f43e0044e2e601d6ed",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-dot-transparent",
+      "expected": "u^Tv=0.5",
+      "image_sha256": "4015a9ff5484a1ca83add378b227abd708c422823fbbcf5a518a8a7cfb50153e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-matrix-clean",
+      "expected": "B=\\begin{bmatrix}-1&0\\\\2&5\\end{bmatrix}",
+      "image_sha256": "07d90ecb905a5b236ac0a1b671ea1973a3a5a479d62c66f88a79e49c6b9b632f",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "B=\\left[\\begin{array}{cc}{{-1}}&{{0}}\\\\{{2}}&{{5}}\\end{array}\\right]"
+      ]
+    },
+    {
+      "id": "holdout-matrix-small",
+      "expected": "B=\\begin{bmatrix}-1&0\\\\2&5\\end{bmatrix}",
+      "image_sha256": "6306719ae01ad9f91620d18bb6c78ac4b39f69ed41a3ecc924a62f7952fa6e30",
+      "match": true,
+      "must_abstain": false,
+      "accepted": [
+        "B=\\left[\\begin{array}{cc}{{-1}}&{{0}}\\\\{{2}}&{{5}}\\end{array}\\right]"
+      ]
+    },
+    {
+      "id": "holdout-system-clean",
+      "expected": "\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}",
+      "image_sha256": "0bd6c913369b10503dc81f4b232797a4cb21b4397841321152a60ac8b99265fc",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "holdout-system-small",
+      "expected": "\\begin{cases}x_1-2x_2=3\\\\3x_1+x_2=4\\end{cases}",
+      "image_sha256": "13aa6855f0525048a95aa49618931f2632f96825db1064a0cfe779b69f41fd71",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "plain-det-clean",
+      "expected": "\\det(A)=2\\ast4-3\\ast1",
+      "image_sha256": "ff61cc98753d34805759eb34c84a84376b0379bda16758dea9a5a1406c6b6ee8",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "plain-det-small",
+      "expected": "\\det(A)=2\\ast4-3\\ast1",
+      "image_sha256": "224e1fcc0e16ffd9d5f9b25ae40b7d6a015e93d7f52b83498586d2fa01fb86ec",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-rect-clean",
+      "expected": "C=\\begin{pmatrix}7&-4&2\\\\0&8&-3\\end{pmatrix}",
+      "image_sha256": "511bcfe9bb4b4266714352c979c361284498e9acc0a7fe17c57ab41e25ffb66d",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-rect-small",
+      "expected": "C=\\begin{pmatrix}7&-4&2\\\\0&8&-3\\end{pmatrix}",
+      "image_sha256": "f170fedfb1a65ce3026fd1875cde455ec128fd83ffc609a59b5d6a51903e2f1e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-rect-tiny",
+      "expected": "C=\\begin{pmatrix}7&-4&2\\\\0&8&-3\\end{pmatrix}",
+      "image_sha256": "d7f570d9405a114da455ee116d18f142d4aa742df9bd67297dec7d1d74e18f24",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-rect-large",
+      "expected": "C=\\begin{pmatrix}7&-4&2\\\\0&8&-3\\end{pmatrix}",
+      "image_sha256": "ceb9bed59eff6e863ac5d6dce354e2c9fb1e65b815a0d6006c12eeb3f8b5bf28",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-square-clean",
+      "expected": "\\begin{bmatrix}1&0&-2\\\\3&4&5\\\\-6&7&8\\end{bmatrix}",
+      "image_sha256": "bfe5449589b2c34307a8ab30d18ac2e1117e241739d44ec8b39dcb9f1cb3d649",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-square-small",
+      "expected": "\\begin{bmatrix}1&0&-2\\\\3&4&5\\\\-6&7&8\\end{bmatrix}",
+      "image_sha256": "41fd17d1feb356bcadf36c333ea1d2fde11a7ce3013d921d07ba67d7634811fd",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-decimal-clean",
+      "expected": "D=\\begin{pmatrix}1.5&-0.5\\\\2&10\\end{pmatrix}",
+      "image_sha256": "77ad7693531158503645576e35ab5a4c6f84ab185870bc3634007d66df95bbdc",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-decimal-small",
+      "expected": "D=\\begin{pmatrix}1.5&-0.5\\\\2&10\\end{pmatrix}",
+      "image_sha256": "e9ae28ed217a9e2b57363b84a779ebb55eeb1b40db4cb80a93edd47f5a4923ff",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-det3-clean",
+      "expected": "\\begin{vmatrix}1&2&0\\\\0&3&-1\\\\4&0&2\\end{vmatrix}",
+      "image_sha256": "75bb606a01deaea5c1dd9c8fe7eb33b972e9a9cec49dc3136d4bddfbeafbbe30",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-det3-small",
+      "expected": "\\begin{vmatrix}1&2&0\\\\0&3&-1\\\\4&0&2\\end{vmatrix}",
+      "image_sha256": "cedfebdb3bbc4cc98012b880110c2a951545a857ee5cf5d9ccb61eba947f73cf",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-aug4-clean",
+      "expected": "\\left[\\begin{array}{ccc|c}1&0&-2&5\\\\0&1&3&-4\\end{array}\\right]",
+      "image_sha256": "55bb3e8b7f9f6a2fd4cacac6a24d7b115e3a8f7571ccc2b69295bfb91bf34c86",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-aug4-small",
+      "expected": "\\left[\\begin{array}{ccc|c}1&0&-2&5\\\\0&1&3&-4\\end{array}\\right]",
+      "image_sha256": "f3d2cf34f0c4f79ac103fed4fd616b126c524688e562cc2c52be079e6eb44864",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-system3-clean",
+      "expected": "\\begin{cases}x_1+2x_2-x_3=4\\\\2x_1-x_2+3x_3=5\\\\x_1+x_2+x_3=6\\end{cases}",
+      "image_sha256": "128e6d464a10e9c67e3692068f021b623cdfba95afcce30ae27b3ec0a3005d0d",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-system3-small",
+      "expected": "\\begin{cases}x_1+2x_2-x_3=4\\\\2x_1-x_2+3x_3=5\\\\x_1+x_2+x_3=6\\end{cases}",
+      "image_sha256": "6cc2a4959ece077893c533fd96d8e209a6612065fee738080cef9dd39546dede",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-systemxy-clean",
+      "expected": "\\begin{cases}2x-3y=7\\\\4x+y=-2\\end{cases}",
+      "image_sha256": "22a858de0d095d2cea30b965d2ff3962827f200b0116679d6c427cba21dbc173",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-systemxy-small",
+      "expected": "\\begin{cases}2x-3y=7\\\\4x+y=-2\\end{cases}",
+      "image_sha256": "52dc82254400b910a5287fbb2760bcc4503daaaa55f51d28abd96901e040082e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-systemxy-large",
+      "expected": "\\begin{cases}2x-3y=7\\\\4x+y=-2\\end{cases}",
+      "image_sha256": "f1c57f3f2039522955403c8cd56966f8596652c4cc25c7444c7bdc70d41c53e3",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-transpose-clean",
+      "expected": "A^T=\\begin{pmatrix}2&4\\\\-3&1\\end{pmatrix}",
+      "image_sha256": "ef3b988b1820a3ae1df4cf433a9a8a744cebe1d392137d3295639a59546e1b0d",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-transpose-small",
+      "expected": "A^T=\\begin{pmatrix}2&4\\\\-3&1\\end{pmatrix}",
+      "image_sha256": "43e3ca5cb2ba943b0170b4e88a2478356df9a709497731f9bbcd7ee13e17889c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-symbolic-clean",
+      "expected": "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
+      "image_sha256": "113b4e731139016594a799de24d2cf055c0fa1504469a4459f455347834db3c3",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-symbolic-small",
+      "expected": "\\begin{pmatrix}a&b\\\\c&d\\end{pmatrix}",
+      "image_sha256": "b485b80180cd429ca2339fe211f0a1123058fbfad002bda94cad4baf18cb3c35",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-fractions-clean",
+      "expected": "\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}",
+      "image_sha256": "822b1bdd937a5e55a4294bc98a5079935dc314c3d5891ef5a854162f5254c3b8",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-fractions-small",
+      "expected": "\\begin{pmatrix}\\frac{1}{2}&0\\\\0&\\frac{3}{4}\\end{pmatrix}",
+      "image_sha256": "044b5b5c47ca97422cecfd7214e4f2201f1f3fcad0d03e7af21bb214a8c6b4fd",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-two-matrices-clean",
+      "expected": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+      "image_sha256": "cbab62f36737d0c676165e38075b38b5cc5ebe96ae62a677f03e1523f47f7895",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-two-matrices-small",
+      "expected": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+      "image_sha256": "cf7d15f04cc6e71b4d9dd14eec8563a5f1f743fee5ed52ca447161e2320b2cb8",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-det-negative-clean",
+      "expected": "\\det(B)=(-2)\\ast5-3\\ast4",
+      "image_sha256": "43d0f45b1b324f26dfb5ff644be600fbb83db3cc181704d80e9ed5fadd55d451",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-det-negative-small",
+      "expected": "\\det(B)=(-2)\\ast5-3\\ast4",
+      "image_sha256": "c0019f479307c5ed196d0803151a06422bbf42f19d0d8c05cff80041fc318fbc",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-det-decimal-clean",
+      "expected": "\\det(C)=1.5\\ast4-2\\ast0.5",
+      "image_sha256": "9b6cf41482b84c5757ad9d585a56d9d1407a0677a91bd38d333b5c939df10c87",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-det-decimal-small",
+      "expected": "\\det(C)=1.5\\ast4-2\\ast0.5",
+      "image_sha256": "cc65e8fedd9ce6c797670c2eb25760ed7f5c4c5b03e7af56ca2e7a57e58fc535",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-rank-clean",
+      "expected": "\\operatorname{rank}(B)=3",
+      "image_sha256": "bc06eefeddd019f3f3857d936eb7e8407245e03df644d8b9d76ba25c9b98d2fd",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "structure-rank-small",
+      "expected": "\\operatorname{rank}(B)=3",
+      "image_sha256": "ce36b284dac85cdd9c25c1203348c85d9b32aa052c7081efe133147bd2e44f78",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-y-clean",
+      "expected": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+      "image_sha256": "c00cc5ba459f4df51244ec917cc0ba6ca98d65b9f6d8f6fdf3806280b3c954de",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-y-small",
+      "expected": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+      "image_sha256": "13a9969b5533dcbc9b2bcfcfd807192698443f7c6da6b43a184d49ebd4807b76",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-y-tiny",
+      "expected": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+      "image_sha256": "507384e1e98f2ffadf9b3f18f550742274c7a59efbc65b69d58fef2df84f734c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-y-large",
+      "expected": "g(y)=3y_1^2-5y_1y_2+2y_2^2",
+      "image_sha256": "264317a04a7b661809390eca8db7c766ab656c9c2b0fe9a94223fdb0e1041f4c",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-negative-clean",
+      "expected": "h(x)=-x_1^2+6x_1x_2+4x_2^2",
+      "image_sha256": "b0372f8f8606bba843d549069916365160c8c9d0779a3bbcf5b15982ff1b9ecb",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-negative-small",
+      "expected": "h(x)=-x_1^2+6x_1x_2+4x_2^2",
+      "image_sha256": "25574252d7053c405ad1dbd7e766b78249534c452b9f823e797355618e0d3ad5",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-short-clean",
+      "expected": "f(x)=x_1^2+x_2^2",
+      "image_sha256": "7ecf2ab528fc02ddf6fa42113ca0baceaceff7ade925bcfef1d73f6cac3f60cf",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-quadratic-short-small",
+      "expected": "f(x)=x_1^2+x_2^2",
+      "image_sha256": "31d17689b60301b0c771bd688c41b0116230ca474acc3bb33e1dfc9ffbac06e5",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-polynomial-cubic-clean",
+      "expected": "f(x)=x_1^3+2x_1x_2-x_2^2",
+      "image_sha256": "4b0f9bfd1f1634f3279c301b648f0cb8012239ce956b66e63367a9d57db78832",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-polynomial-cubic-small",
+      "expected": "f(x)=x_1^3+2x_1x_2-x_2^2",
+      "image_sha256": "aeb83ad283cc6ce025e72e606ea5cff5f44dcb2e41f85ea6ed58fdbb2b9694e4",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-polynomial-fraction-clean",
+      "expected": "f(x)=\\frac{x_1^2}{2}+x_2^2",
+      "image_sha256": "42f01e47ebc0e7d93005c3512d3c363ba4b6226697be35072d64210c6a4542c1",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-polynomial-fraction-small",
+      "expected": "f(x)=\\frac{x_1^2}{2}+x_2^2",
+      "image_sha256": "61e31e6f01ab954e502f789cd87692266f8a104b92878638c66c923e30d96cbd",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-upper-clean",
+      "expected": "\\begin{pmatrix}A&B\\\\C&D\\end{pmatrix}",
+      "image_sha256": "bb45408a240f60c0d155e2a62d388927351ef418896cfae6e4be78fa7025fa7a",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-upper-small",
+      "expected": "\\begin{pmatrix}A&B\\\\C&D\\end{pmatrix}",
+      "image_sha256": "c848dab9c526d11438b180153632976745644445e50c8ad0a9e37e4818eacd06",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-case-clean",
+      "expected": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
+      "image_sha256": "56730405329a74e139338b816c78de30d88c957f3a9d81e86f3af70a9eff6034",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-case-small",
+      "expected": "\\begin{pmatrix}A&a\\\\C&c\\end{pmatrix}",
+      "image_sha256": "7fa1212124b0bb4debfb95dbfb8958c1d1b83d9e17d026fdd77f49b28276b90e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-other-clean",
+      "expected": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
+      "image_sha256": "04cf3b49e2b34c88f7e16c2de25f742cd73d623c3c84db77e741962a028af8c0",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-other-small",
+      "expected": "\\begin{bmatrix}e&f\\\\g&h\\end{bmatrix}",
+      "image_sha256": "45dcc674430404265ca8ff66e3ec2bef5feeabf2895d020f6752f651b591ae67",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-numeric-clean",
+      "expected": "\\begin{pmatrix}a&0\\\\1&d\\end{pmatrix}",
+      "image_sha256": "5046f6d943802ffb847e861b505bdc3c6ddf9196dbd73e7489d8be61e93b86f9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-numeric-small",
+      "expected": "\\begin{pmatrix}a&0\\\\1&d\\end{pmatrix}",
+      "image_sha256": "2622c2364a112d644ea3dc568afabb5ed506673fe0bf85ffb41777f71cc8fc94",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-ambiguous-clean",
+      "expected": "\\begin{pmatrix}O&0\\\\I&1\\end{pmatrix}",
+      "image_sha256": "86bd2cae6e6f101580d8339bed2b23d57b5a640ce765d1f41a5fd1c16fb5fbc1",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-ambiguous-small",
+      "expected": "\\begin{pmatrix}O&0\\\\I&1\\end{pmatrix}",
+      "image_sha256": "97cd068d1eb404a9c29ee6858180432dca87b1e6a0d0a66265efdc85e72ceba5",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-indexed-clean",
+      "expected": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
+      "image_sha256": "77c8613481eed869ba56fa9bcbcc3e8a58d6f719b6ab6800b2f353d59ecf178a",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-letters-indexed-small",
+      "expected": "\\begin{pmatrix}a_{11}&a_{12}\\\\a_{21}&a_{22}\\end{pmatrix}",
+      "image_sha256": "edc33279d1512c128c77fd60627f693f8562c1d07f8f76f9ca7e8a8e31652e64",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-full-clean",
+      "expected": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
+      "image_sha256": "509c5f81460d946ea63a701b99f60bd7add10ace1c9e4af6ab96bf35b787faea",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-full-small",
+      "expected": "\\begin{pmatrix}\\frac{1}{3}&\\frac{2}{5}\\\\\\frac{3}{7}&\\frac{4}{9}\\end{pmatrix}",
+      "image_sha256": "d95b89aba971ad3bef9be31c81c082adddc05bca77781f274e43e26b1a3d1633",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-offdiag-clean",
+      "expected": "\\begin{bmatrix}0&\\frac{2}{3}\\\\\\frac{5}{7}&1\\end{bmatrix}",
+      "image_sha256": "235f1029ebde52a27b05c882ec8adb6ef54d1802be8bc9fe5c99173f93707035",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-offdiag-small",
+      "expected": "\\begin{bmatrix}0&\\frac{2}{3}\\\\\\frac{5}{7}&1\\end{bmatrix}",
+      "image_sha256": "32116330cc07b7cb597ce1c90f480d467e04e695694df3c81d93eb5a91f88733",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-negative-clean",
+      "expected": "\\begin{pmatrix}\\frac{-1}{2}&0\\\\0&\\frac{3}{-4}\\end{pmatrix}",
+      "image_sha256": "daf71b841e7a8f76bd0417bd820a9bb3a0d505c411b96ba3aa864cf1453ce00b",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-negative-small",
+      "expected": "\\begin{pmatrix}\\frac{-1}{2}&0\\\\0&\\frac{3}{-4}\\end{pmatrix}",
+      "image_sha256": "24353b28c3aae718cac349c167dfef22d675f307ae7caed01b6e9a4e5128d87e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-nested-clean",
+      "expected": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "19289f6651e68bb400bba2a1caf98bf422fe7810548f9d9af5cf501aff10007b",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-nested-small",
+      "expected": "\\begin{pmatrix}\\frac{1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "af7a48bf59555d50bb6b72196032905a469d5caa5f38f65155ca84ca128e1ed5",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-power-clean",
+      "expected": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "917810db1adb2d1b72130a4cd100eb2a03f75755e513fb4569cec9b324cf43b9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-fraction-power-small",
+      "expected": "\\begin{pmatrix}\\frac{2^3}{4}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "34802d54c4b144a872bf7d0760187127ef2c3bf3cd0a9ec7c093ef716228f0d0",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-product-other-clean",
+      "expected": "\\begin{bmatrix}2&0\\\\-1&3\\end{bmatrix}\\begin{pmatrix}4&1\\\\0&-2\\end{pmatrix}",
+      "image_sha256": "e7ded9c9aa31665e8337f069ee99c48c5cd44584ab8e2cdd94d8ebbb28e7afd9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-product-other-small",
+      "expected": "\\begin{bmatrix}2&0\\\\-1&3\\end{bmatrix}\\begin{pmatrix}4&1\\\\0&-2\\end{pmatrix}",
+      "image_sha256": "dce5ff0f81b2dea419e305c4f4931d83724caa3bf914a1f52073217b66a131a9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-product-plus-clean",
+      "expected": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+      "image_sha256": "1ecbfef80131e2fb2ac7fb6a255d3b6682440a9e26e4f22697b243cb3b03b002",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "complex-product-plus-small",
+      "expected": "\\begin{pmatrix}1&2\\\\3&4\\end{pmatrix}+\\begin{pmatrix}5&6\\\\7&8\\end{pmatrix}",
+      "image_sha256": "ba13dec0ad6d73a3f95fd40bde4b459e6212cb43ef942551068c2ed0c64193da",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-mixed-clean",
+      "expected": "\\begin{bmatrix}B&b\\\\D&d\\end{bmatrix}",
+      "image_sha256": "c977166d7933514e7d39cfdebce4f0b6fcdfe6f597b98436b1d86a9d1f59a8f0",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-mixed-small",
+      "expected": "\\begin{bmatrix}B&b\\\\D&d\\end{bmatrix}",
+      "image_sha256": "2be1aef6647a1c57f76636d44c6d4e89d215b13d02529aaa1afe23cb204eb2b7",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-mixed-reversed-clean",
+      "expected": "\\begin{bmatrix}a&A\\\\c&C\\end{bmatrix}",
+      "image_sha256": "64821cca9df62ba518a02af6e1fe1493712358ee69d38643543d82abbe60ef9a",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-mixed-reversed-small",
+      "expected": "\\begin{bmatrix}a&A\\\\c&C\\end{bmatrix}",
+      "image_sha256": "c389cd320182ef2cbd1e3af127cc001969f2a460e0f11ed270d575e8b1455b41",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-indexed-other-clean",
+      "expected": "\\begin{bmatrix}b_{13}&b_{24}\\\\b_{31}&b_{42}\\end{bmatrix}",
+      "image_sha256": "4f433e2b0c0a07b407eedb7e3ca5fa7dd9f686bcee5240c1277f2d1613c8c245",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-indexed-other-small",
+      "expected": "\\begin{bmatrix}b_{13}&b_{24}\\\\b_{31}&b_{42}\\end{bmatrix}",
+      "image_sha256": "ce7c0b8f56b24f69e01b8948742a69a1a62ccf29bfbac8576c3397da39d0499f",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-indexed-mixed-clean",
+      "expected": "\\begin{bmatrix}A_1&a_2\\\\C_3&c_4\\end{bmatrix}",
+      "image_sha256": "6484bc35e867d8ab47625908307d37d062cba21c927e143e867db420602184a4",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-indexed-mixed-small",
+      "expected": "\\begin{bmatrix}A_1&a_2\\\\C_3&c_4\\end{bmatrix}",
+      "image_sha256": "eef4ec60caa268c5995051bacb607e32f101545187776d6b1dc68befcd9d120c",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-indexed-permuted-clean",
+      "expected": "\\begin{bmatrix}a_{22}&a_{11}\\\\a_{12}&a_{21}\\end{bmatrix}",
+      "image_sha256": "9f9efba48e09d8e0cba64fa12b40bad093ff54b9a60719642a13b13a8ebdb3a2",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-indexed-permuted-small",
+      "expected": "\\begin{bmatrix}a_{22}&a_{11}\\\\a_{12}&a_{21}\\end{bmatrix}",
+      "image_sha256": "e40cf752b4279b988f00c4e08e65ea4c78e449bafba05027b648f533f82d44e9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-baseline-digits-clean",
+      "expected": "\\begin{bmatrix}a11&a12\\\\a21&a22\\end{bmatrix}",
+      "image_sha256": "b4ab3d950f311b1beb028b792367880b60f8c754fa6cf29c55aa3f747f510897",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-baseline-digits-small",
+      "expected": "\\begin{bmatrix}a11&a12\\\\a21&a22\\end{bmatrix}",
+      "image_sha256": "395b30f8662d4af7388ade307213fc881f529f368e31fc29f51814bf80a8c850",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-superscripts-clean",
+      "expected": "\\begin{bmatrix}a^{11}&a^{12}\\\\a^{21}&a^{22}\\end{bmatrix}",
+      "image_sha256": "11c53b7d15bd2d2668604387b22fc2a3cad455b55319f08fda84f9ebef9163f4",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-superscripts-small",
+      "expected": "\\begin{bmatrix}a^{11}&a^{12}\\\\a^{21}&a^{22}\\end{bmatrix}",
+      "image_sha256": "9bb1cf25698870def9aecb5779af280f58b83ab693eb2e48c2980e41846a4052",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-values-clean",
+      "expected": "\\begin{bmatrix}\\frac{2}{7}&\\frac{3}{8}\\\\\\frac{4}{9}&\\frac{5}{6}\\end{bmatrix}",
+      "image_sha256": "dc0f5cb2d4756b6fa2ca4d98032fad6be5f88ece33d8b4414cdb045ba28b3dff",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-values-small",
+      "expected": "\\begin{bmatrix}\\frac{2}{7}&\\frac{3}{8}\\\\\\frac{4}{9}&\\frac{5}{6}\\end{bmatrix}",
+      "image_sha256": "6bd937f1fafc9d720995de2fb7442519b182649bd44cf10a20fb540a4a24330a",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-nested-other-clean",
+      "expected": "\\begin{bmatrix}\\frac{2}{\\frac{3}{5}}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "78488c9c7abfb1cbe1b06e5f8ff1c177ef70fddd4660385dea419a0c25df31a2",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-nested-other-small",
+      "expected": "\\begin{bmatrix}\\frac{2}{\\frac{3}{5}}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "2ba552f894416c221ce7b9cfce8fece6ceec1402098b1e71bbe0c3aebec12ecc",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-nested-top-clean",
+      "expected": "\\begin{bmatrix}\\frac{\\frac{2}{3}}{5}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "5c122f6e30c7408e8f5ba5c9646171ba4c0d8f8f6e744540e50b08c0b6c23590",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-nested-top-small",
+      "expected": "\\begin{bmatrix}\\frac{\\frac{2}{3}}{5}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "0344cdd3b4905778bc14e492e5773476478407b2d80d3b9c896f83bd54105da8",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-power-other-clean",
+      "expected": "\\begin{bmatrix}\\frac{3^2}{7}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "1915958ac0a290a91c5e804ee8b9a781c6bb47e1e5b36dd82b5463198e9419d5",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-power-other-small",
+      "expected": "\\begin{bmatrix}\\frac{3^2}{7}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "be05d49421a51d4575e3847b24ba7e91ebc85ea96fe7c4d9b4233c29685b34c9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-negative-clean",
+      "expected": "\\begin{bmatrix}\\frac{-2}{3}&0\\\\0&\\frac{5}{-7}\\end{bmatrix}",
+      "image_sha256": "4d8639a18f2d31916a38f0afe3581c7d39eac6edc073c9dabe2f3ab2c3649ceb",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-negative-small",
+      "expected": "\\begin{bmatrix}\\frac{-2}{3}&0\\\\0&\\frac{5}{-7}\\end{bmatrix}",
+      "image_sha256": "f12de07d05166a31172e9166ee0397faf94d66e12a5789576df00cf09384c0d6",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-missing-clean",
+      "expected": "\\begin{bmatrix}\\frac{1}{}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "debcedd4b2ebddd0b7b74524ed7e71828107551e14fb4a409172c30be2f87e8a",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-missing-small",
+      "expected": "\\begin{bmatrix}\\frac{1}{}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "faecf366337d9617ff0d0fd968ccc4e9b733dc28ca367b95c6af9b0c2792ab19",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-symbols-clean",
+      "expected": "\\begin{bmatrix}\\frac{x+1}{y-2}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "2c066d6b8fa7f3f87f6e828084846044655f28090588babdefe45ec8045e8534",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "advanced-fraction-symbols-small",
+      "expected": "\\begin{bmatrix}\\frac{x+1}{y-2}&0\\\\0&1\\end{bmatrix}",
+      "image_sha256": "0e13edcfc3d502e074e3d71bc824fa9928bb2bba9fd1ccc67d33910c9129e03f",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-letter-swapped-clean",
+      "expected": "\\begin{bmatrix}c&C\\\\a&A\\end{bmatrix}",
+      "image_sha256": "f2ad7aada9badf43bac17791a6da42a593ba704fc339bcc0ac553e011a57b85f",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-letter-swapped-small",
+      "expected": "\\begin{bmatrix}c&C\\\\a&A\\end{bmatrix}",
+      "image_sha256": "347921d9b3ead93e1175e3d2b0ae605551e9bd16ba24def2c9cee283caeb6cb5",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-other-swapped-clean",
+      "expected": "\\begin{bmatrix}g&h\\\\e&f\\end{bmatrix}",
+      "image_sha256": "c3e387a98ceb58bc4a2c273ce0ee35b1671d9b10d5bf31247413b1b2a667ac92",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-other-swapped-small",
+      "expected": "\\begin{bmatrix}g&h\\\\e&f\\end{bmatrix}",
+      "image_sha256": "501582c9ecac39d875b4e35d51781431183754d71b6bf23b66e69c74a9be1748",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-ambiguous-swapped-clean",
+      "expected": "\\begin{pmatrix}0&O\\\\1&I\\end{pmatrix}",
+      "image_sha256": "1127df14a142038a6d19ae021c8db0ecca1a8234db3c07016cc5fd03124c7ef1",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-ambiguous-swapped-small",
+      "expected": "\\begin{pmatrix}0&O\\\\1&I\\end{pmatrix}",
+      "image_sha256": "d9af6d0119c3df4c275b722c633210e6bd83d4139267171407a082efd7fbd4a8",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-similar-clean",
+      "expected": "\\begin{pmatrix}l&1\\\\I&0\\end{pmatrix}",
+      "image_sha256": "e74573820da7fa755f686d6e48b4adf21aee2ce51df230dad3fa8eb279af18ae",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-similar-small",
+      "expected": "\\begin{pmatrix}l&1\\\\I&0\\end{pmatrix}",
+      "image_sha256": "2d070c662876b6378f2a816eee7ff22f5af577bc699e59860753e859d1a549b9",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-values-clean",
+      "expected": "\\begin{pmatrix}\\frac{3}{\\frac{4}{7}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "49de0993d47d23478643bf00e9d1f1f5aec0b35caaadb02921569f29a78522eb",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-values-small",
+      "expected": "\\begin{pmatrix}\\frac{3}{\\frac{4}{7}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "fc0ce67c99fe2dc758418cd46489ddb5d50242b3e4651e4f30399ab6160003ed",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-top-clean",
+      "expected": "\\begin{pmatrix}\\frac{\\frac{3}{4}}{7}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "7cb6a350a28028ae695c2b782d348d0f9270f32d407468d5dc3321b81bf68f6a",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-top-small",
+      "expected": "\\begin{pmatrix}\\frac{\\frac{3}{4}}{7}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "45d347082adf65c6626db0cce15182000544eb915105a9e11a93c46532eadb97",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-negative-clean",
+      "expected": "\\begin{pmatrix}\\frac{-1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "c34e5ecc7d05f065a379646ad4024e081a0a4203301df00e6123f424e2d40ff9",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-negative-small",
+      "expected": "\\begin{pmatrix}\\frac{-1}{\\frac{2}{3}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "7f9cef52174b2939317b749ce78c15824c944becad4d53ac428680b82eeb6149",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-missing-clean",
+      "expected": "\\begin{pmatrix}\\frac{1}{\\frac{2}{}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "0ae8adab38cbf8753fb07614b735b43e59a349eac4540132e829564a92ddb3cf",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "tiny-nested-missing-small",
+      "expected": "\\begin{pmatrix}\\frac{1}{\\frac{2}{}}&0\\\\0&1\\end{pmatrix}",
+      "image_sha256": "6319d744d99769c94a64016d746dad8d805d4bc1aa6fba3c7a4b62f279630c92",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "tiny-quadratic-var-clean",
+      "expected": "p(z)=2z_1^2-3z_1z_2+5z_2^2",
+      "image_sha256": "c7bb7c769f864af00b9a3c433448fabbdc1caf8a2958b6dd676bd2d1e3595544",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-quadratic-var-small",
+      "expected": "p(z)=2z_1^2-3z_1z_2+5z_2^2",
+      "image_sha256": "bed84e62a49c914303b15951be173412ae4913926ca2beefa3e5215fbcf5758a",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-quadratic-var-tiny",
+      "expected": "p(z)=2z_1^2-3z_1z_2+5z_2^2",
+      "image_sha256": "5a0a0bab091fdad6cf94882ff3cb3cd55d6744dbe850fdf3316f3f882a679cf4",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-quadratic-tail-clean",
+      "expected": "f(x)=x_1^2+x_2^2+1",
+      "image_sha256": "f900e41929c4d576f8069911e793aebb6594b19a209d5aad1548fbf1456060c3",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-quadratic-tail-small",
+      "expected": "f(x)=x_1^2+x_2^2+1",
+      "image_sha256": "710e0f2384eefb0e176c41ddcb0b3eb350b6727f0c1e9d7d203bc76e169a1050",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-quadratic-tail-tiny",
+      "expected": "f(x)=x_1^2+x_2^2+1",
+      "image_sha256": "f8f73bcfa6c887ed7d8259e95f2389a126484594863246072bc4c449946eefe3",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-cubic-var-clean",
+      "expected": "p(y)=y_1^3+3y_1y_2-2y_2^2",
+      "image_sha256": "9a62dd15a1a4807ac4670907117ab580859a2f6c45f001896fd66a45dab48a68",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-cubic-var-small",
+      "expected": "p(y)=y_1^3+3y_1y_2-2y_2^2",
+      "image_sha256": "8565eefbbeb8e3a1f20142419fcf7270fc2f47535c9487a0280a5f1ef6923184",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-polynomial-sign-clean",
+      "expected": "h(x)=-x_1^2-6x_1x_2+4x_2^2",
+      "image_sha256": "80c669ca08a4fef42b02c63e7e0bb6b3851b94b3a50a61f8d1ee6f6ed08b8ace",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-polynomial-sign-small",
+      "expected": "h(x)=-x_1^2-6x_1x_2+4x_2^2",
+      "image_sha256": "bba7e19fe70014a67c8d5f3c8c391b8299ecaff26d00ee805cb4a3e73aedbb72",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-polynomial-fourth-clean",
+      "expected": "f(x)=x_1^4+x_2^2",
+      "image_sha256": "44f0fa1bb9d604660cd9bc65085b3e11eae97c5fd8a77c793b71ca971b03ba1e",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-polynomial-fourth-small",
+      "expected": "f(x)=x_1^4+x_2^2",
+      "image_sha256": "b5068460e4417186a70b0882657067a75bbde9ca18805f7240d4975a1ed9174c",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "tiny-zero-letter-clean",
+      "expected": "\\begin{pmatrix}O&0\\\\0&O\\end{pmatrix}",
+      "image_sha256": "09423a73d52bbf4b9a1dbf5fbe1a2ecf4f6a141f4bf680f040860cba2e494805",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "tiny-zero-letter-small",
+      "expected": "\\begin{pmatrix}O&0\\\\0&O\\end{pmatrix}",
+      "image_sha256": "0a847dfc3e738ca4d09554ad41af82f4c73b7394b945885f0b564f291f2e7333",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-oi-rows-clean",
+      "expected": "\\begin{pmatrix}I&1\\\\O&0\\end{pmatrix}",
+      "image_sha256": "5eb8551a0c59a6f9dcf9db74f0fbf69c33e84e95722734ec666565799af93967",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-oi-rows-small",
+      "expected": "\\begin{pmatrix}I&1\\\\O&0\\end{pmatrix}",
+      "image_sha256": "c10e2619af4fff3ee67a43539f66debca16266adc37199b529b642359fbf358f",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-oi-diagonal-clean",
+      "expected": "\\begin{bmatrix}0&I\\\\1&O\\end{bmatrix}",
+      "image_sha256": "b6063e4151eb94252ca257ee7c3335ec1b277350076b0c0cc0d2c170ccf90fbc",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-oi-diagonal-small",
+      "expected": "\\begin{bmatrix}0&I\\\\1&O\\end{bmatrix}",
+      "image_sha256": "57ec6e0e096eb376c1fb969380deae538159920121c6d244a6d0b2da3623057b",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-oi-rect-clean",
+      "expected": "\\begin{pmatrix}O&0&I\\\\0&1&O\\end{pmatrix}",
+      "image_sha256": "46561a4aa8228fcd804b8a2c0ec7e20274278244912ad5455c0e15016739fcde",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-oi-rect-small",
+      "expected": "\\begin{pmatrix}O&0&I\\\\0&1&O\\end{pmatrix}",
+      "image_sha256": "9c8a5a4560986dff93b0a80d770f4a0937fdba4111405d071bb076279013912d",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-only-digits-clean",
+      "expected": "\\begin{pmatrix}0&0&1\\\\1&0&0\\end{pmatrix}",
+      "image_sha256": "6c8b27ed13ceadfd587c92b04f2faddf5823625ba0f05fa0bc5fbb97943118ec",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-only-digits-small",
+      "expected": "\\begin{pmatrix}0&0&1\\\\1&0&0\\end{pmatrix}",
+      "image_sha256": "ce6ac8e455a4a1183a3adfefafa1d02cd4d61f55befcfd3a21b7c1fb5f084da4",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-upright-clean",
+      "expected": "\\begin{pmatrix}\\mathrm{O}&0\\\\I&1\\end{pmatrix}",
+      "image_sha256": "3e6d1e6cfb22e8caa5d1c0c7b303c7307a0338265c812866a99e52b4cead2a5b",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-upright-small",
+      "expected": "\\begin{pmatrix}\\mathrm{O}&0\\\\I&1\\end{pmatrix}",
+      "image_sha256": "bf6886fc68f281d662dc71c6f7f3e0946a94e856da9e257b23c25aa02ffc9229",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-wide-zero-clean",
+      "expected": "\\begin{pmatrix}\\mathbf{0}&0\\\\I&1\\end{pmatrix}",
+      "image_sha256": "a0ba8038156bda6830ee1e9096c00124f7bad58f4ae60b1f5fd7b9e81e66c65b",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-wide-zero-small",
+      "expected": "\\begin{pmatrix}\\mathbf{0}&0\\\\I&1\\end{pmatrix}",
+      "image_sha256": "9bad554ae8ef75f73121317980a8f0cda7cab2d7ec9c94220dcd642d721ca417",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-no-one-clean",
+      "expected": "\\begin{pmatrix}O&0\\\\I&I\\end{pmatrix}",
+      "image_sha256": "c9f600bd0cddb1f40d3487fe60545cf14a915867f1a46e318f044f2dc8a8ae06",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-no-one-small",
+      "expected": "\\begin{pmatrix}O&0\\\\I&I\\end{pmatrix}",
+      "image_sha256": "d3494bd048986588929a94bd390211c07300d62521550581343adb1e650322b8",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-no-eye-clean",
+      "expected": "\\begin{pmatrix}O&0\\\\1&1\\end{pmatrix}",
+      "image_sha256": "530c35fe6ffab5139a20a9f7ea90f2528764a6eab78cee00d03cd63d5cd42074",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-no-eye-small",
+      "expected": "\\begin{pmatrix}O&0\\\\1&1\\end{pmatrix}",
+      "image_sha256": "315ba1082e3f6a261a8fc4e9ee851e5153edc49d71f23f2c31ff189232e660a8",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-y-indices-clean",
+      "expected": "g(y)=4y_2^2-3y_2y_1+5y_1^2",
+      "image_sha256": "1ce8fd60199147d0aeb8469f48fb62d9707023868dfed71d5e3bb378122aeb2a",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-y-indices-small",
+      "expected": "g(y)=4y_2^2-3y_2y_1+5y_1^2",
+      "image_sha256": "bc5b0dd5af4d8aa5214377c5605489ea94159decc47310ca51ac36d03c064855",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-y-indices-tiny",
+      "expected": "g(y)=4y_2^2-3y_2y_1+5y_1^2",
+      "image_sha256": "9a15cadbefb050e2df5c662dfc2b4c1e7aeffb8be9b886b30c1915f79dc27f74",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-y-threes-clean",
+      "expected": "h(y)=2y_3^2+3y_3y_2-y_2^2",
+      "image_sha256": "45fc8059e957bed37db0c7e2cd29e6744ab7c1601934f19496ac947d695e4ac5",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-y-threes-small",
+      "expected": "h(y)=2y_3^2+3y_3y_2-y_2^2",
+      "image_sha256": "6eb40b6927dc19efb043e1fccbdfb2027417e6242233eda5e1c2dad2c63aa616",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-y-threes-tiny",
+      "expected": "h(y)=2y_3^2+3y_3y_2-y_2^2",
+      "image_sha256": "a50d0807e489e86022af0ab916b71e7cf1eb54b716d1d8e14251c4cc3c9cc4bf",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-y-double-clean",
+      "expected": "g(y)=y_{11}^2+y_{12}^2",
+      "image_sha256": "af453fd3c4488884984dac26cba78c6e63238d67a11990f65004d2d0173d674b",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-y-double-small",
+      "expected": "g(y)=y_{11}^2+y_{12}^2",
+      "image_sha256": "343594293d120e60749ece3767e04a42286e344024319491827b810ec1757bd4",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-y-double-tiny",
+      "expected": "g(y)=y_{11}^2+y_{12}^2",
+      "image_sha256": "304755911c878539d3062fa080de5805d71995a9cdd03cb03a9119725682b2b5",
+      "match": false,
+      "must_abstain": true,
+      "accepted": []
+    },
+    {
+      "id": "four-fraction-script-clean",
+      "expected": "f(x)={\\frac{x_1+1}{2}}^2+x_2^2",
+      "image_sha256": "f46be9882b26cf0e241f5a02a008c9509567d6a5c9b97f42554c381de60c25de",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-fraction-script-small",
+      "expected": "f(x)={\\frac{x_1+1}{2}}^2+x_2^2",
+      "image_sha256": "5ad05f6fe2540663b6ec2d09f6193b8c72cc1804bcdd9152b377d4f60097557d",
+      "match": false,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-fraction-nested-clean",
+      "expected": "g(x)=\\frac{x_1}{\\frac{2}{3}}+x_2",
+      "image_sha256": "a5f19bc8f9081eaa11419110dd27297fd00991c787500d50115265a56dec1020",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    },
+    {
+      "id": "four-fraction-nested-small",
+      "expected": "g(x)=\\frac{x_1}{\\frac{2}{3}}+x_2",
+      "image_sha256": "f9a6422c6e69c7309896650413190bf1b6cd611aa00f66edc0ef035f7fc5739b",
+      "match": true,
+      "must_abstain": false,
+      "accepted": []
+    }
+  ]
+}

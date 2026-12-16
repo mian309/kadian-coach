@@ -9,7 +9,9 @@ export async function recognizeSteps(
   const job = await api<Job>('/uploads/' + id + '/recognize', 'POST', { mode, crop });
   for (let i = 0; i < 120; i++) {
     if (!current()) return;
-    await new Promise((done) => setTimeout(done, 1500));
+    // Return short reads promptly. Long jobs keep the previous polling rate.
+    const delay = i < 3 ? [650, 950, 1200][i] : 1500;
+    await new Promise((done) => setTimeout(done, delay));
     if (!current()) return;
     const result = await api<Job>('/jobs/' + job.id);
     if (!current()) return;

@@ -214,6 +214,15 @@
 .ocr-typeset {padding:12px; margin:10px 0; min-width:0; border:1px solid #bddcd4; background:#f6fcfa; border-radius:10px; font-size:13px; color:#365f60;}
 .ocr-typeset .math-block {display:block; color:#112d36; font-size:16px; max-width:100%; overflow:auto; padding:8px 0 2px; max-height:220px;}
 .ocr-typeset .katex-display {width:max-content; min-width:100%; margin:0;}
+.ocr-typeset .ocr-case {display:grid; grid-template-columns:1fr 1fr; gap:7px; margin-top:10px;}
+.ocr-typeset .ocr-case button {
+  display:flex; align-items:center; justify-content:center; gap:4px; min-height:44px;
+  font:inherit; font-size:15px; font-weight:600; border:1px solid #98b8b6; border-radius:9px;
+  color:#28464d; background:white; padding:5px 2px; cursor:pointer;
+}
+.ocr-typeset .ocr-case button[aria-pressed="true"] {background:#096c62; color:white; border-color:#096c62;}
+.ocr-typeset .ocr-case button:focus-visible {outline:3px solid #3671be; outline-offset:2px;}
+.ocr-typeset .ocr-case button:disabled {cursor:default; opacity:.65;}
 .ocr-decision {border:1px solid #e5c99c; padding:12px; background:#fff8e9; color:#795318; font-size:14px; line-height:1.6; border-radius:10px;}
 .ocr-decision .picture-actions {margin-top:8px;}
 .handwriting .ink-problem {font-size:14px; color:#99451a; line-height:1.6;}

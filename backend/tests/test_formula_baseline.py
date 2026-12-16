@@ -29,6 +29,12 @@ def test_new_cases_and_prior_failures_do_not_count_as_regressions():
     assert not result['baseline_regressions'] and not result['baseline_fixture_changes']
 
 
+def test_full_baseline_protects_guards_and_aliases_even_on_prior_failures():
+    old = dict(row(match=False), must_abstain=True, accepted=[])
+    for rows in ([], [dict(old, must_abstain=False)], [dict(old, accepted=['wrong'])]):
+        assert compare(rows, [old])['baseline_fixture_changes'] == ['a']
+
+
 def test_new_notation_rule_also_rechecks_old_outputs_and_protects_them():
     old={**row(match=False,expected=r'\frac{x_1^2}{2}'),'actual':r'{\frac{x_{1}^{2}}{2}}'}
     result=compare([row(match=False,expected=r'\frac{x_1^2}{2}')],[old])

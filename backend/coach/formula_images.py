@@ -40,15 +40,43 @@ def normalize_formula_image(image):
                         'matrix_like': matrix_like, 'glyph_height': glyph_height}
 
 
+def _decode(model, tensor, limit):
+    # The ONNX sessions are shared. Only the request-local wrapper receives
+    # a shorter token budget. A partial sequence is never a valid candidate.
+    from copy import copy
+    decoder = model.encoder_decoder
+    bounded = getattr(decoder, 'max_seq_len', 0) > limit
+    if bounded:
+        decoder = copy(decoder)
+        decoder.max_seq_len = limit
+    tokens = decoder(tensor, temperature=model.temperature)
+    if bounded and tokens.shape[-1] >= limit and tokens[0, -1] != decoder.eos_token:
+        return ''
+    return model.post_process(model.tokenizer.token2str(tokens)[0]).strip()
+
+
 def single_formula(model, image):
     import numpy as np
     started = time.perf_counter()
     raw = io.BytesIO(); image.save(raw, format='PNG')
-    original, _ = model(raw.getvalue())
-    original = original.strip()
+    # Small sparse expressions can otherwise generate hundreds of repetitions.
+    # Keep the full budget on dense inputs and for alternate model adapters.
+    limit = 512
+    if hasattr(model, 'loop_image_resizer') and image.width <= 1100 and image.height <= 520:
+        import cv2
+        glyphs = cv2.connectedComponents((np.asarray(image.convert('L')) < 200).astype('uint8'))[0]-1
+        if 0 < glyphs <= 40:
+            limit = 160
+    if limit < 512:
+        original = _decode(model, model.loop_image_resizer(model.load_img(raw.getvalue())), limit)
+    else:
+        original, _ = model(raw.getvalue())
+        original = original.strip()
     normalized, metadata = normalize_formula_image(image)
     selected = original
     warnings = []
+    if not original:
+        warnings.append('整图没有得到完整公式，请核对原图，必要时分行裁剪。')
     if metadata.get('glyph_height', 10) < 10:
         warnings.append('原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。')
     if metadata['applied']:
@@ -58,8 +86,7 @@ def single_formula(model, image):
             pre = model.pre_pro
             padded = pre.pad(pre.minmax_size(pre.pad(normalized))).convert('RGB')
             tensor = pre.transpose_and_four_dim(pre.normalize(pre.to_gray(np.array(padded)))).astype(np.float32)
-            tokens = model.encoder_decoder(tensor, temperature=model.temperature)
-            candidate = model.post_process(model.tokenizer.token2str(tokens)[0]).strip()
+            candidate = _decode(model, tensor, limit)
             if candidate:
                 selected = candidate
         except Exception:
@@ -67,7 +94,7 @@ def single_formula(model, image):
     if metadata['matrix_like'] or any(token in selected for token in ('\\begin{', '\\binom', '\\atop')):
         warnings.append('检测到矩阵或多行结构：逐项核对括号、行列数、零元素和增广竖线，当前模型可能漏列。')
     alternatives = []
-    if selected != original:
+    if original and selected != original:
         alternatives.append({'label': '原模型识别（未调整字符尺寸）', 'text': original})
         warnings.append('两种尺寸下的识别结果不同，请对照原图选择；备选结果也可能有误。')
     note = '公式识别没有可靠的置信分数。请核对负号、小数点、上下标、转置 T、逆矩阵 −1、λ 与 I/1；矩阵和方程组请保留完整括号及全部行列，其他多行推导请逐行裁剪。'
@@ -156,24 +183,70 @@ def large_equation(image, reader, single):
     return result
 
 
-def recognize_formula(model, image, text_reader=None):
+def recognize_formula(model, image, text_reader=None, *, isolated=False):
     started = time.perf_counter()
+    from .formula_photo import correct_lighting
+    corrected = correct_lighting(image)
+    result = _recognize(model, corrected, text_reader, isolated)
+    if corrected is not image:
+        result.setdefault('preprocessing', {})['lighting_corrected'] = True
+        result['warnings'].append('已均衡纸面光照，请对照原图检查浅色笔画和分数线。')
+    result['elapsed'] = time.perf_counter() - started
+    return result
+
+
+def _structural_result(structure):
+    result = {'text': structure['text'], 'previous_text': structure['text'], 'steps': [structure['text']],
+              'structure': structure, 'lines': [], 'raw_text': '', 'alternatives': [],
+              'engine': 'RapidOCR (structure)', 'preprocessing': {'structure_first': True},
+              'needs_confirmation': True, 'note': '请按原图逐项确认后使用。',
+              'warnings': ['已结合布局与多次识别核对。请检查符号、数字及行列是否完整。']}
+    if 'case_alternative' in structure:
+        result['warnings'] = ['手写 x 和 X 容易混淆，请核对大小写、上下标和乘号。']
+        result['case_alternative'] = structure['case_alternative']
+        result['alternatives'] = [{'label': '另一种大小写', 'text': structure['case_alternative']}]
+    elif structure['method'] == 'ink-fractions':
+        result['warnings'] = ['已按横线分开读取，请逐项核对分子、分母和运算符。']
+    return result
+
+
+def _recognize(model, image, text_reader, isolated):
+    attempted_structure = False
     if text_reader is not None:
         try:
+            from .formula_ink import large_ink
+            ink = large_ink(image, text_reader)
+            if ink:
+                return _structural_result(ink)
             recovered = large_equation(image, text_reader, lambda crop: single_formula(model, crop))
         except Exception:
             # This optional path must not disable the original recognizer.
             recovered = None
         if recovered:
             recovered['previous_text'] = recovered['text']
-            recovered['elapsed'] = time.perf_counter() - started
             return recovered
+    if isolated and text_reader is not None:
+        # A single-use worker can avoid loading the large decoder entirely
+        # for validated numeric matrices and simple baseline text.
+        from .formula_structure import recognize_structure
+        try:
+            fast = recognize_structure(image, lambda c: single_formula(model, c), text_reader)
+            attempted_structure = True
+            if fast is None:
+                from .formula_print import printed_matrix
+                from .formula_scripts import packed_fractions
+                fast = printed_matrix(image, text_reader) or packed_fractions(image, text_reader)
+        except Exception:
+            fast = None
+        if fast:
+            return _structural_result(fast)
     result = single_formula(model,image)
     result['previous_text'] = result['text']
     if text_reader is not None:
         from .formula_structure import recognize_structure
         try:
-            structure = recognize_structure(image,lambda crop:single_formula(model,crop),text_reader)
+            structure = None if attempted_structure else recognize_structure(
+                image, lambda crop: single_formula(model, crop), text_reader)
             if structure is None:
                 from .formula_complex import recognize_complex
                 structure = recognize_complex(image,lambda crop:single_formula(model,crop),text_reader,result['text'])
@@ -183,6 +256,20 @@ def recognize_formula(model, image, text_reader=None):
             if structure is None:
                 from .formula_tiny import recognize_tiny
                 structure = recognize_tiny(image,lambda crop:single_formula(model,crop),text_reader,result['text'])
+            if not isolated and (structure is None or structure['method'] == 'source-context-matrix'):
+                from .formula_print import printed_matrix
+                printed = printed_matrix(image, text_reader)
+                if structure is None:
+                    structure = printed
+                elif (printed and r'\mathrm{O}' in printed['text']
+                      and printed['text'].replace(r'\mathrm{O}', 'O') == structure['text']):
+                    structure = printed
+            if structure is None:
+                from .formula_scripts import packed_fractions, scripted_equation
+                if not isolated:
+                    structure = packed_fractions(image, text_reader)
+                if not structure:
+                    structure = scripted_equation(image, text_reader, (result['text'], result['raw_text']))
         except Exception as exc:
             import logging
             logging.getLogger('coach.ocr').warning('Supplemental formula OCR unavailable: %s',type(exc).__name__)
@@ -190,19 +277,18 @@ def recognize_formula(model, image, text_reader=None):
             structure = None
         if structure and structure['text'] != result['text']:
             previous = result['text']
-            if not any(a['text']==previous for a in result['alternatives']):
+            if previous and not any(a['text']==previous for a in result['alternatives']):
                 result['alternatives'].append({'label':'整图公式识别（供对照）','text':previous})
             result['text'] = structure['text']
             result['steps'] = [structure['text']]
             result['structure'] = structure
             result['engine'] += ' + RapidOCR (structure)'
             result['warnings'].append('已结合原图布局与文字通道读取。请逐格核对行列、大小写、负号、小数点及分数的分子分母；识别结果仍需人工确认。' if 'matrix' in structure['method'] else '已结合分行或文字通道读取，请对照原图核对每一项；识别一致不代表数学正确。')
-    from .formula_notation import normalize_fraction_groups
-    formatted=normalize_fraction_groups(result['text'])
+    from .formula_notation import canonical_matrix, normalize_fraction_groups
+    formatted=canonical_matrix(normalize_fraction_groups(result['text']))
     if formatted!=result['text']:
-        result['alternatives'].append({'label':'分组规范前（数学内容相同）','text':result['text']})
+        result['alternatives'].append({'label':'排版规范前（数学内容相同）','text':result['text']})
         result['text']=formatted
         result['steps']=[formatted]
         result['notation_normalized']=True
-    result['elapsed'] = time.perf_counter()-started
     return result

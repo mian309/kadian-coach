@@ -25,6 +25,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
   const [format, setFormat] = useState<'text' | 'formula'>('text');
   const [preview, setPreview] = useState('');
   const [original, setOriginal] = useState('');
+  const [caseAlternative, setCaseAlternative] = useState<string>();
   const [isFormula, setIsFormula] = useState(false);
   const [decision, setDecision] = useState<'read' | 'draw' | 'clear'>();
   const [note, setNote] = useState('');
@@ -79,6 +80,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
       if (!alive.current || !result) return;
       const text = result.steps.join('\n') || result.text;
       if (text.trim()) {
+        setCaseAlternative(result.case_alternative);
         setOriginal(text);
         setPreview(text);
         setIsFormula(format === 'formula');
@@ -114,6 +116,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
   }
   function clear(resumeInk = false) {
     setDecision(undefined);
+    setCaseAlternative(undefined);
     setOriginal('');
     setIsFormula(false);
     setPicture(undefined);
@@ -232,7 +235,10 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
               继续手写
             </button>
           )}
-          {isFormula && <FormulaPreview text={preview} />}
+          {isFormula && (
+            <FormulaPreview text={preview} original={original} alternate={caseAlternative}
+              disabled={busy || !!decision} onChoose={setPreview} />
+          )}
           {decision && (
             <div className="ocr-decision" role="alert">
               <strong>

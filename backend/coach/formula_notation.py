@@ -62,3 +62,39 @@ def normalize_fraction_groups(value):
         return result if pos==len(value) else value
     except ValueError:
         return value
+
+
+def canonical_matrix(value):
+    """Convert a plain, rectangular array with matching delimiters. No script or rule re-association."""
+    if len(value) > 3000 or r'\begin{array}' not in value:
+        return value
+    # Only strip whitespace between known tokens. "1 2" must never become "12".
+    found = re.fullmatch(r'\\left([\[(])\s*\\begin\{array\}\{([clr ]{2,16})\}(.+?)'
+                         r'\\end\{array\}\s*\\right([\])])', value, flags=re.S)
+    if not found:
+        return value
+    left, align, body, right = found.groups()
+    env = {'[]': 'bmatrix', '()': 'pmatrix'}.get(left + right)
+    columns = len(align.replace(' ', ''))
+    if not env or not 2 <= columns <= 6:
+        return value
+    term = r'(?:[A-Za-z]|[0-9]{1,5})'
+    atom = rf'-?{term}(?:[+-]{term})*'
+    cell = rf'(?:{atom}|\\frac\{{{atom}\}}\{{{atom}\}})'
+    rows = []
+    for row in body.split(r'\\'):
+        items = []
+        for item in row.split('&'):
+            token = item.strip()
+            for _ in range(2):
+                if token.startswith('{') and token.endswith('}'):
+                    token = token[1:-1].strip()
+            if not re.fullmatch(cell, token):
+                return value
+            items.append(token)
+        if len(items) != columns:
+            return value
+        rows.append('&'.join(items))
+    if not 2 <= len(rows) <= 6:
+        return value
+    return r'\begin{' + env + '}' + r'\\'.join(rows) + r'\end{' + env + '}'

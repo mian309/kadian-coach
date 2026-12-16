@@ -1228,7 +1228,11 @@ export default function App() {
                           <span>原稿由当前学习服务器识别，仅自己可见，30 天后清理</span>
                         </div>
                       )}
-                      {ocr?.mode === "formula" && <FormulaPreview text={steps[0]} />}
+                      {ocr?.mode === "formula" && (
+                        <FormulaPreview text={steps[0]} original={ocr.text} alternate={ocr.case_alternative}
+                          disabled={!!busy || atRevisionLimit}
+                          onChoose={text => { updateStep(0, text); setConfirmed(false); }} />
+                      )}
                       {ocr && (
                         <div className="ocr-note">
                           <ScanLine size={16} />
@@ -1238,7 +1242,7 @@ export default function App() {
                             {ocr.warnings?.map((warning) => (
                               <p className="warning-text" key={warning}>{warning}</p>
                             ))}
-                            {!!ocr.alternatives?.length && (
+                            {!!ocr.alternatives?.length && !ocr.case_alternative && (
                               <details>
                                 <summary>对照备选识别结果</summary>
                                 <p>请以原图为准。需要采用备选内容时，可复制到下方步骤并修改。</p>

@@ -42,10 +42,15 @@ def read_image(stream):
     return Image.frombytes('RGB', (width, height), read_exact(stream, width * height * 3))
 
 
-def exchange(connection, image):
+def worker_image(image):
     if max(image.size) > SIDE:
         scale = SIDE / max(image.size)
         image = image.resize(tuple(max(1, round(v * scale)) for v in image.size), Image.Resampling.LANCZOS)
+    return image
+
+
+def exchange(connection, image):
+    image = worker_image(image)
     connection.sendall(struct.pack('!II', *image.size))
     connection.sendall(image.tobytes())
     with connection.makefile('rb') as stream:
@@ -77,12 +82,28 @@ def request(address, image):
         raise OCRInputError(FAILED) from exc
 
 
+class _FormulaDecoder:
+    """One per request. Do not import or load weights for simple text-only paths."""
+    def __init__(self):
+        self._model = None
+
+    def _get(self):
+        if self._model is None:
+            from rapid_latex_ocr import LaTeXOCR
+            self._model = LaTeXOCR()
+        return self._model
+
+    def __getattr__(self, name):
+        return getattr(self._get(), name)
+
+    def __call__(self, data):
+        return self._get()(data)
+
+
 def infer(image):
     # The worker has no network. All weights must already be staged.
     import cv2
     import numpy as np
-    from rapid_latex_ocr import LaTeXOCR
-    from rapidocr import RapidOCR
     from .formula_images import recognize_formula
 
     cv2.setNumThreads(1)
@@ -91,6 +112,7 @@ def infer(image):
     def read_text(crop, detect):
         nonlocal reader
         if reader is None:
+            from rapidocr import RapidOCR
             reader = RapidOCR(params={
                 'Det.limit_type': 'max', 'Det.limit_side_len': 1152,
                 'EngineConfig.onnxruntime.intra_op_num_threads': 1,
@@ -99,7 +121,7 @@ def infer(image):
         value = reader(np.asarray(crop), use_det=detect, use_cls=False, use_rec=True)
         return list(zip(value.txts or [], value.scores or []))
 
-    return recognize_formula(LaTeXOCR(), image, text_reader=read_text)
+    return recognize_formula(_FormulaDecoder(), image, text_reader=read_text, isolated=True)
 
 
 def serve_one(connection, recognize=infer):

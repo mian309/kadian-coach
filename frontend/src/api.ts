@@ -190,6 +190,7 @@ export type OCRResult = {
   note: string;
   warnings?: string[];
   alternatives?: { label: string; text: string }[];
+  case_alternative?: string;
 };
 export type Job = {
   id: string;
