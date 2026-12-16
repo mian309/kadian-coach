@@ -62,6 +62,10 @@ async (page,base='http://127.0.0.1:18717/')=>{
   const preview=dialog.locator('.paper-preview textarea');
   await preview.waitFor();await page.waitForFunction(()=>document.querySelector('.paper-preview textarea')?.value==='x=1');
   await preview.fill('取任意非零向量 x。');
+  await click('重新识别选区');await click('保留修改');
+  await click('继续手写');await click('保留修改');
+  await click('放弃图片');await click('保留修改');
+  check(await preview.inputValue()==='取任意非零向量 x。','lost manual corrections');
   await click('确认并追加');
   check(await copy.inputValue()==='我先说明必要性。\n取任意非零向量 x。','replaced essay with OCR');
   await click('拍照');

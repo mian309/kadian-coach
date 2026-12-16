@@ -98,6 +98,17 @@ def main():
     report['unexpected_promotions']=[r['id'] for r in results if r['must_abstain'] and r.get('structure')]
     if baseline:
         report.update(compare_baseline(results,baseline))
+    # Synthetic browser strokes are separate from the printed benchmark. Include
+    # deliberately false equations and a cross that could mean x, X, or times.
+    ink = []
+    for i, expected in enumerate(('1+2=3', '2+3=4', '2+3=5', '7-1=6', None, '3+2=6', '1+2=4')):
+        fixture = ROOT / f'evaluation/formula-ocr/ink/ink-{i}.png'
+        answer = providers.recognize(str(fixture), 'formula')
+        used = (answer.get('structure') or {}).get('method') == 'large-equation'
+        passed = not used if expected is None else used and answer['text'] == expected
+        ink.append({'id': fixture.stem, 'expected': expected, 'actual': answer['text'],
+                    'passed': passed and answer['needs_confirmation']})
+    report['synthetic_pen_checks'] = ink
     # RapidOCR flags persist between calls. A formula cell uses rec-only, while
     # an ordinary multi-line upload must still detect both separate lines.
     with Image.open(ROOT/'evaluation/formula-ocr/images/plain-det-clean.png') as line:
@@ -114,7 +125,7 @@ def main():
     target = ROOT/args.report; target.parent.mkdir(parents=True,exist_ok=True)
     target.write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
     print(json.dumps({k:v for k,v in report.items() if k!='results'},ensure_ascii=False))
-    if args.check and (any(r['required'] and not r['match'] for r in results) or report['unexpected_promotions'] or report.get('regressions') or report['previous_regressions'] or report.get('baseline_regressions') or report.get('baseline_fixture_changes') or not report['text_after_formula']['passed']):
+    if args.check and (not all(row['passed'] for row in ink) or any(r['required'] and not r['match'] for r in results) or report['unexpected_promotions'] or report.get('regressions') or report['previous_regressions'] or report.get('baseline_regressions') or report.get('baseline_fixture_changes') or not report['text_after_formula']['passed']):
         raise SystemExit('A required formula OCR regression failed; inspect the report.')
 
 

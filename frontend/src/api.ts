@@ -175,6 +175,7 @@ export type Health = {
   providers: {
     text_ocr_installed: boolean;
     formula_ocr_installed: boolean;
+    formula_ocr_isolated?: boolean;
     text_ocr_loaded: boolean;
     formula_ocr_loaded: boolean;
     semantic: { enabled: boolean; ready: boolean; model: string };

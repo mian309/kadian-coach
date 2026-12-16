@@ -77,8 +77,97 @@ def single_formula(model, image):
             'elapsed': time.perf_counter()-started, 'needs_confirmation': True, 'note': note}
 
 
+def _runs(projection):
+    import re
+    return [item.span() for item in re.finditer(b'\x01+', bytes(bool(p) for p in projection))]
+
+
+def large_equation(image, reader, single):
+    """Recover separated, oversized integer equations without ever evaluating them."""
+    import math
+    import re
+
+    if image.height < 72 or image.width < 150:
+        return None
+    mask = image.convert('L').point(lambda v: 255 if v < 160 else 0)
+    bounds = mask.getbbox()
+    if not bounds:
+        return None
+    mask = mask.crop(bounds)
+    if not (72 <= mask.height <= 420 and 2 <= mask.width / mask.height <= 14):
+        return None
+    columns = _runs(mask.getprojection()[0])
+    if not 5 <= len(columns) <= 28:
+        return None
+
+    # Require an explicit, separate pair of horizontal strokes and one column
+    # per symbol. A detached decimal point, second line, or script must not vanish.
+    shapes = []
+    for left, right in columns:
+        column = mask.crop((left, 0, right, mask.height))
+        rows = _runs(column.getprojection()[1])
+        if len(rows) == 2:
+            if any(end - start > .22 * mask.height for start, end in rows):
+                return None
+            if not (.1 * mask.height < rows[1][0] - rows[0][1] < .5 * mask.height):
+                return None
+            shapes.append('=')
+        elif len(rows) == 1:
+            top, bottom = rows[0]
+            h = bottom - top
+            if abs(top + bottom - mask.height) > .32 * mask.height:
+                return None
+            if h <= .2 * mask.height and column.width > 2 * h:
+                shapes.append('-')
+            elif h >= .48 * mask.height:
+                shapes.append('tall')
+            else:
+                return None
+        else:
+            return None
+    if shapes.count('=') != 1:
+        return None
+
+    padded = ImageOps.expand(image.crop(bounds), 20, fill='white')
+    scaled = ImageOps.expand(padded.resize((round(padded.width * 64 / padded.height), 64)), 8, fill='white')
+    values = []
+    for view in (padded, scaled):
+        readings = reader(view, False)
+        if len(readings) != 1:
+            return None
+        text, score = readings[0]
+        value = ''.join(text.split()).replace('−', '-')
+        if not math.isfinite(score) or score < .95 or len(value) != len(columns):
+            return None
+        if not re.fullmatch(r'-?[0-9]+(?:[+-][0-9]+)+=-?[0-9]+', value):
+            return None
+        for char, shape in zip(value, shapes):
+            if shape != (char if char in '=-' else 'tall'):
+                return None
+        values.append(value)
+    if values[0] != values[1]:
+        return None
+    result = single(scaled)
+    if ''.join(result['text'].split()) != values[0]:
+        return None
+    result['needs_confirmation'] = True
+    result['structure'] = {'method': 'large-equation', 'text': result['text']}
+    result['warnings'].append('已按单行算式核对两种尺寸的笔迹。请检查每个数字和运算符，识别不判断等式对错。')
+    return result
+
+
 def recognize_formula(model, image, text_reader=None):
     started = time.perf_counter()
+    if text_reader is not None:
+        try:
+            recovered = large_equation(image, text_reader, lambda crop: single_formula(model, crop))
+        except Exception:
+            # This optional path must not disable the original recognizer.
+            recovered = None
+        if recovered:
+            recovered['previous_text'] = recovered['text']
+            recovered['elapsed'] = time.perf_counter() - started
+            return recovered
     result = single_formula(model,image)
     result['previous_text'] = result['text']
     if text_reader is not None:

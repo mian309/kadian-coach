@@ -1,0 +1,7 @@
+# Optional overlay for CPython 3.12 / x86_64 Linux, used only by kadian-formula.service.
+# Use with --no-deps --only-binary=:all: --require-hashes --target (see deploy/prepare-formula.sh).
+rapid-latex-ocr==0.0.9 --hash=sha256:241c51047618c2bf90d94165499f8afcb75b0057dd5623337a833fefa4ea8fb4
+chardet==7.7.0 --hash=sha256:feb66c96264e3e6a9ff0c7318ce0028800b6c18ad07c8000d2404a108d1ef767
+tokenizers==0.23.3 --hash=sha256:376851d22bcf9d650a5c3090bb83e6cf9e895fbf0595369fa4cd43c1f69b5f87
+numpy==1.26.4 --hash=sha256:675d61ffbfa78604709862923189bad94014bef562cc35cf61d3a07bba02a7ed
+opencv-python-headless==4.11.0.86 --hash=sha256:0e0a27c19dd1f40ddff94976cfe43066fbbe9dfbb2ec1907d66c19caef42a57b

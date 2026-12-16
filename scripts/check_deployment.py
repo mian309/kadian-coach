@@ -1,11 +1,15 @@
 """Run real HTTPS workflow checks with a temporary account; remove it afterward."""
 import json
-import sys
+import argparse
 import time
 from pathlib import Path
 import httpx
 
-base = sys.argv[1] if len(sys.argv) > 1 else 'https://112.126.95.49/kadian'
+parser = argparse.ArgumentParser(description=__doc__)
+parser.add_argument('base', nargs='?', default='https://112.126.95.49/kadian')
+parser.add_argument('--require-formula', action='store_true')
+args = parser.parse_args()
+base = args.base.rstrip('/')
 with httpx.Client(base_url=base + '/', timeout=60, trust_env=False) as client:
     def call(method, path, **kwargs):
         response = client.request(method, path, **kwargs)
@@ -42,18 +46,32 @@ with httpx.Client(base_url=base + '/', timeout=60, trust_env=False) as client:
         assert (report['earned'],report['manual'],report['total'])==(6,12,100)
         saved = call('PUT',path+'/self-check',json={'version':result['version'],'checks':[0]})
         assert saved['self_checks']==[0] and saved['report']==report
-        fixture = Path(__file__).resolve().parents[1]/'output/ocr-printed-fixture.png'
-        with fixture.open('rb') as image:
-            upload = call('POST','api/uploads',files={'file':('fixture.png',image,'image/png')})
-        job = call('POST','api/uploads/'+upload['id']+'/recognize',json={'mode':'text'})
-        deadline = time.monotonic()+150
-        while time.monotonic() < deadline:
-            status = call('GET','api/jobs/'+job['id'])
-            if status['status'] in ('done','failed'): break
-            time.sleep(2)
-        assert status['status']=='done', status
-        assert status['result']['text'].strip(), status
+        folder = Path(__file__).resolve().parents[1] / 'evaluation/formula-ocr'
+
+        def recognize(name, mode, crop=None):
+            with (folder / name).open('rb') as image:
+                upload = call('POST', 'api/uploads', files={'file': ('fixture.png', image, 'image/png')})
+            job = call('POST', 'api/uploads/' + upload['id'] + '/recognize', json={'mode': mode, 'crop': crop})
+            deadline = time.monotonic() + 150
+            while time.monotonic() < deadline:
+                status = call('GET', 'api/jobs/' + job['id'])
+                if status['status'] in ('done', 'failed'):
+                    break
+                time.sleep(2)
+            assert status['status'] == 'done', status.get('error')
+            answer = status['result']
+            assert answer['needs_confirmation'] and answer['text'].strip()
+            return answer['text']
+
+        if args.require_formula:
+            assert health['providers']['formula_ocr_installed']
+            fraction = recognize('images/structure-fractions-clean.png', 'formula', [.05, .05, .95, .95])
+            assert fraction == r'\begin{pmatrix}\frac{1}{2}&0\\0&\frac{3}{4}\end{pmatrix}', fraction
+            ink = recognize('ink/ink-1.png', 'formula')
+            assert ink == '2+3=4', ink
+        text = recognize('images/plain-det-clean.png', 'text')
+        assert 'det(A)' in text.replace(' ', ''), text
         print(json.dumps({'health':health,'first_issue':1,'revision':'verified','variant_created':True,'assessment_resume_and_self_check':True,
-                          'cloud_review_available':ai['available'],'ocr_text':status['result']['text']},ensure_ascii=False))
+                          'cloud_review_available':ai['available'],'ocr_text':text,'formula_checks':args.require_formula},ensure_ascii=False))
     finally:
         call('DELETE','api/account',json={'account_id':auth['user']['id']})

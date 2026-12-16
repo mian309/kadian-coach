@@ -136,8 +136,6 @@ body:has(.paper-dialog[open]) {overflow:hidden;}
 .answer-process .segmented button.active {background:var(--accent); color:white;}
 .answer-process .process-copy,.paper-preview label {display:block; margin-top:12px; font-size:14px; color:var(--quiet);}
 .paper-preview {background:#f0f8f4; padding:12px; border-radius:12px;}
-.paper-format {display:flex; gap:8px; align-items:center; margin-block:9px;}
-.paper-format select {flex:1;}
 .answer-process .handwriting {padding:10px 0;}
 .paper-dialog .modal,.assessment-shelf .modal {color:var(--deep); text-align:left;}
 .paper-confirm p,.answer-card p {margin:10px 0;}

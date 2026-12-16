@@ -1,0 +1,13 @@
+[Unit]
+Description=Local Kadian formula recognition requests
+
+[Socket]
+ListenStream=/run/kadian-formula.sock
+SocketUser=kadian
+SocketMode=0600
+Accept=no
+Backlog=2
+RemoveOnStop=yes
+
+[Install]
+WantedBy=sockets.target

@@ -4,6 +4,8 @@ import { api, type Health } from './api';
 import { fields, size, type Answer, type Question } from './assessment';
 import { CropImage, Handwriting, type Stroke } from './components';
 import { MathKeys } from './MathKeys';
+import { editedPreview, preparePhoto } from './photo';
+import { OCRControls, FormulaPreview } from './OCRControls';
 import { recognizeSteps } from './recognition';
 import { choosePhoto } from './writing';
 import { useResource } from './useResource';
@@ -22,13 +24,16 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
   const [crop, setCrop] = useState<number[] | null>(null);
   const [format, setFormat] = useState<'text' | 'formula'>('text');
   const [preview, setPreview] = useState('');
+  const [original, setOriginal] = useState('');
+  const [isFormula, setIsFormula] = useState(false);
+  const [decision, setDecision] = useState<'read' | 'draw' | 'clear'>();
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const input = useRef<HTMLInputElement>(null);
   const strokes = useRef<Stroke[]>([]);
   const alive = useRef(false);
   const health = useResource<Health>('/health', method !== 'text');
-  const hasFormula = health.data?.providers.formula_ocr_installed === true;
+  const hasFormula = health.data?.providers.formula_ocr_installed;
   const combined = [value.work, preview.trim()].filter(Boolean).join('\n');
   const pendingInk = () => busy || !!picture || strokes.current.length > 0;
   useImperativeHandle(pending, () => pendingInk);
@@ -59,7 +64,8 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
     try {
       let id = picture?.id;
       if (file) {
-        if (file.size > 10 * 1024 * 1024) throw new Error('请选择 10 MB 以内的图片。');
+        if (method === 'photo') file = await preparePhoto(file);
+        if (!alive.current) return;
         const data = new FormData();
         data.append('file', file);
         const uploaded = await api<{ id: string }>('/uploads', 'POST', data);
@@ -72,7 +78,11 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
       const result = await recognizeSteps(id, format, file ? null : crop, () => alive.current);
       if (!alive.current || !result) return;
       const text = result.steps.join('\n') || result.text;
-      setPreview(text);
+      if (text.trim()) {
+        setOriginal(text);
+        setPreview(text);
+        setIsFormula(format === 'formula');
+      }
       setNote(
         text
           ? '请对照原稿，特别检查负号、下标、分数和矩阵行列。'
@@ -93,13 +103,25 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
     setNote('');
     setMethod(next);
   }
-  function clear() {
+  function request(action: NonNullable<typeof decision>) {
+    if (editedPreview(preview, original)) setDecision(action);
+    else proceed(action);
+  }
+  function proceed(action: NonNullable<typeof decision>) {
+    setDecision(undefined);
+    if (action === 'read') void read();
+    else clear(action === 'draw');
+  }
+  function clear(resumeInk = false) {
+    setDecision(undefined);
+    setOriginal('');
+    setIsFormula(false);
     setPicture(undefined);
     setPreview('');
     setNote('');
     setCrop(null);
-    setMethod('text');
-    strokes.current = [];
+    setMethod(resumeInk ? 'handwriting' : 'text');
+    if (!resumeInk) strokes.current = [];
   }
   return (
     <section className="answer-process" aria-label={proof ? '证明过程' : '计算过程'}>
@@ -134,19 +156,13 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
             图片在本站识别，30 天内清理。核对后再加入过程，
             {proof ? '请写清推理依据。' : '结果请另填上方得分格。'}
           </p>
-          {hasFormula && (
-            <label className="paper-format">
-              识别方式
-              <select
-                value={format}
-                disabled={busy}
-                onChange={(e) => setFormat(e.target.value as typeof format)}
-              >
-                <option value="text">多行文字</option>
-                <option value="formula">公式 / 矩阵</option>
-              </select>
-            </label>
-          )}
+          <OCRControls
+            mode={format}
+            onChange={setFormat}
+            enabled={hasFormula}
+            busy={busy || !!decision}
+            picture={!!picture}
+          />
           {!picture && method === 'photo' && (
             <div className="picture-actions">
               <button
@@ -189,16 +205,56 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
       )}
       {picture && (
         <div className="paper-preview">
-          <CropImage src={picture.url} onChange={setCrop} />
-          <button type="button" className="text-button" disabled={busy} onClick={() => void read()}>
+          <CropImage
+            key={picture.url}
+            src={picture.url}
+            crop={crop}
+            busy={busy || !!decision}
+            onChange={setCrop}
+          />
+          <button
+            type="button"
+            className="text-button"
+            disabled={busy || !!decision}
+            onClick={() => request('read')}
+          >
             <ScanLine size={16} />
             重新识别选区
           </button>
+          {method === 'handwriting' && (
+            <button
+              type="button"
+              className="text-button"
+              disabled={busy || !!decision}
+              onClick={() => request('draw')}
+            >
+              <PenLine size={16} />
+              继续手写
+            </button>
+          )}
+          {isFormula && <FormulaPreview text={preview} />}
+          {decision && (
+            <div className="ocr-decision" role="alert">
+              <strong>
+                {decision === 'read'
+                  ? '识别成功后会替换你改过的文字。'
+                  : '改过的文字还没有加入过程，确定要丢弃吗？'}
+              </strong>
+              <div className="picture-actions">
+                <button type="button" className="button secondary" onClick={() => setDecision(undefined)}>
+                  保留修改
+                </button>
+                <button type="button" className="button primary" onClick={() => proceed(decision)}>
+                  {decision === 'read' ? '重新识别' : decision === 'draw' ? '回手写板' : '丢弃修改'}
+                </button>
+              </div>
+            </div>
+          )}
           <label>
             核对识别文字
             <textarea
               value={preview}
-              disabled={busy}
+              disabled={busy || !!decision}
               rows={4}
               maxLength={3000}
               placeholder="请对照图片修正后再加入"
@@ -207,13 +263,18 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
           </label>
           {combined.length > 3000 && <p role="alert">合并后超过 3000 字，请缩短文字。</p>}
           <div className="picture-actions">
-            <button type="button" className="button secondary" disabled={busy} onClick={clear}>
+            <button
+              type="button"
+              className="button secondary"
+              disabled={busy || !!decision}
+              onClick={() => request('clear')}
+            >
               放弃图片
             </button>
             <button
               type="button"
               className="button primary"
-              disabled={busy || !preview.trim() || combined.length > 3000}
+              disabled={busy || !!decision || !preview.trim() || combined.length > 3000}
               onClick={() => {
                 onChange({ ...value, work: combined });
                 clear();
@@ -226,7 +287,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
       )}
       {(note || busy) && (
         <p className="paper-note" role="status">
-          {busy ? '正在识别，请稍候…' : note}
+          {busy ? (format === 'formula' ? '公式识别中，请保留页面…' : '正在识别，请稍候…') : note}
         </p>
       )}
       <label className="process-copy">

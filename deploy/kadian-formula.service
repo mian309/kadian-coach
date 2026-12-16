@@ -1,0 +1,35 @@
+[Unit]
+Description=Kadian formula recognition (one image, then exit)
+Requires=kadian-formula.socket
+After=kadian-formula.socket
+
+[Service]
+Type=exec
+DynamicUser=yes
+SupplementaryGroups=kadian
+WorkingDirectory=/opt/kadian/app/backend
+Environment=PYTHONPATH=/opt/kadian/formula/1161
+Environment=OMP_NUM_THREADS=1
+Environment=OPENBLAS_NUM_THREADS=1
+Environment=MALLOC_ARENA_MAX=2
+Environment=HOME=/tmp
+ExecStart=/opt/kadian/venv/bin/python -B -m coach.formula_socket
+RuntimeMaxSec=65
+TimeoutStopSec=3
+MemoryMax=432M
+MemorySwapMax=0
+CPUQuota=45%
+Nice=12
+IOWeight=25
+TasksMax=24
+LimitCORE=0
+NoNewPrivileges=true
+PrivateNetwork=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectProc=invisible
+RestrictAddressFamilies=AF_UNIX
+InaccessiblePaths=/opt/kadian/data -/etc/kadian -/opt/kadian/backups
+UMask=0077

@@ -25,7 +25,12 @@ def provider_status():
             semantic['ready'] = any(m['name'] == config['model'] for m in response.json().get('models', []))
         except Exception:
             pass
-    return {'text_ocr_installed': importlib.util.find_spec('rapidocr') is not None, 'formula_ocr_installed': importlib.util.find_spec('rapid_latex_ocr') is not None, 'text_ocr_loaded': _text_model is not None, 'formula_ocr_loaded': _formula_model is not None, 'semantic': semantic}
+    address = os.getenv('KADIAN_FORMULA_SOCKET')
+    formula_ready = Path(address).is_socket() if address else importlib.util.find_spec('rapid_latex_ocr') is not None
+    return {'text_ocr_installed': importlib.util.find_spec('rapidocr') is not None,
+            'formula_ocr_installed': formula_ready, 'formula_ocr_isolated': bool(address),
+            'text_ocr_loaded': _text_model is not None, 'formula_ocr_loaded': _formula_model is not None,
+            'semantic': semantic}
 
 
 def assess(exercise, steps, testing=False):
@@ -94,6 +99,15 @@ def _read_formula_text(crop, detect):
 
 def recognize(path: str, mode='text', crop=None):
     global _formula_model
+    address = os.getenv('KADIAN_FORMULA_SOCKET')
+    if mode == 'formula' and address:
+        from .formula_images import validate_formula_image
+        from .formula_socket import request
+        with image_work_lock:
+            image = _ocr_image(path, crop)
+            validate_formula_image(image)
+        # Only the single local job thread waits here. Don't block photo or avatar uploads.
+        return request(address, image)
     with image_work_lock:
         image = _ocr_image(path, crop)
         if mode == 'formula':

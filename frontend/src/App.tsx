@@ -89,6 +89,8 @@ import type { ExamAction } from "./exam";
 import { CHAPTERS } from "./course";
 import { inputCue } from "./guideSteps";
 import { choosePhoto, writingCue } from "./writing";
+import { preparePhoto } from "./photo";
+import { FormulaPreview, OCRControls } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
 import { MathKeys } from "./MathKeys";
 
@@ -160,6 +162,7 @@ export default function App() {
   const variantDrafts = useRef(new Map<string,string>());
   const variantEdit = useRef<DraftEdit<string> | null>(null);
   const ink = useRef<Stroke[]>([]);
+  const uploadedInk = useRef<Stroke[]>([]);
   const [lessonReturn, setLessonReturn] = useState<Page | null>(null);
   const [examReturn, setExamReturn] = useState(false);
   const [user, setUser] = useState<User | null>(null);
@@ -198,7 +201,7 @@ export default function App() {
   const [image, setImage] = useState("");
   const [crop, setCrop] = useState<number[] | null>(null);
   const [ocrMode, setOCRMode] = useState<"text" | "formula">("text");
-  const [ocr, setOCR] = useState<OCRResult | null>(null);
+  const [ocr, setOCR] = useState<(OCRResult & {mode: "text" | "formula"}) | null>(null);
   const [confirmed, setConfirmed] = useState(false);
   const [citation, setCitation] = useState<Citation | null>(null);
   const [activeVariant, setActiveVariant] = useState<Variant | null>(null);
@@ -418,6 +421,7 @@ export default function App() {
     setGuideVisit(n => n + 1);
     setSelected(id);
     ink.current = [];
+    uploadedInk.current = [];
     setSession(null);
     const saved = restore ? scratch.restore(id) : undefined;
     if (!restore) scratch.clear();
@@ -641,13 +645,13 @@ export default function App() {
   ) => {
     const result = await recognizeSteps(id, mode, region, () => version === workVersion.current);
     if (!result || version !== workVersion.current) return;
-    setOCR(result);
+    setOCR({...result, mode});
     setConfirmed(false);
     if (result.steps.length) {
       setSteps(result.steps.slice(0, 30));
       setDirty(true);
     } else {
-      setNotice("图片中没有读到清晰的公式。请框选完整公式、矩阵或方程组重试，或对照原稿手动录入。");
+      setNotice("没有读到清晰内容。请框选完整的步骤或公式重试，也可以对照原稿手动输入。");
     }
   };
   const hasOwnSteps = steps.some(s => s.trim()) &&
@@ -664,24 +668,26 @@ export default function App() {
   const uploadPhoto = (file: File, mode: "photo" | "handwriting", replace = false):Promise<void> =>
     run("ocr", async () => {
       const version = workVersion.current;
-      if (file.size > 10 * 1024 * 1024) throw new Error("图片不能超过 10 MB。");
       if (!replace && (hasOwnSteps || scratch.started || (mode === "photo" && ink.current.length))) {
         setConfirm({title:"用图片识别结果替换当前内容？", localSwitch:true,
           text:"上传成功后会清空编辑区的文字和未识别笔迹，再填入新图片的识别结果。取消可继续原来的推导。",
           action:() => uploadPhoto(file,mode,true)});
         return;
       }
+      const original = mode === "photo" ? await preparePhoto(file) : file;
+      if (version !== workVersion.current) return;
       const form = new FormData();
-      form.append("file", file);
+      form.append("file", original);
       const uploaded = await api<{ id: string }>("/uploads", "POST", form);
       if (version !== workVersion.current) return;
       setSession(null);
       scratch.setForm({first:'',entries:{},choice:null,width:0,panel:null});
       // Never pair a new original with stale steps if recognition fails or returns no lines.
       setSteps(["", ""]);
+      uploadedInk.current = mode === "handwriting" ? ink.current : [];
       ink.current = [];
       setUploadId(uploaded.id);
-      setImage(URL.createObjectURL(file));
+      setImage(URL.createObjectURL(original));
       setCrop(null);
       setInputMode(mode);
       setOCR(null);
@@ -1128,9 +1134,13 @@ export default function App() {
                           </button>
                         ))}
                       </div>
+                      {!session && (image || inputMode === "photo" || inputMode === "handwriting") && (
+                        <OCRControls mode={ocrMode} onChange={setOCRMode} busy={!!busy} picture={!!image}
+                          enabled={health?.providers.formula_ocr_installed} />
+                      )}
                       {image ? (
                         <div className="image-input">
-                          <CropImage src={image} onChange={setCrop} />
+                          <CropImage key={image} src={image} crop={crop} busy={!!busy} onChange={setCrop} />
                           <button
                             className="text-button full"
                             disabled={!!busy}
@@ -1148,21 +1158,6 @@ export default function App() {
                             <Download size={13} />
                             保存原稿
                           </button>
-                          <label className="field-label" htmlFor="ocr-mode">
-                            识别方式
-                          </label>
-                          <select
-                            id="ocr-mode"
-                            value={ocrMode}
-                            onChange={(e) =>
-                              setOCRMode(e.target.value as typeof ocrMode)
-                            }
-                          >
-                            <option value="text">文字与多行步骤</option>
-                            <option value="formula" disabled={health?.providers.formula_ocr_installed === false}>
-                              {health?.providers.formula_ocr_installed === false ? "公式 / 矩阵 · 当前服务未启用" : "公式 / 矩阵 · 建议框选"}
-                            </option>
-                          </select>
                           <button
                             className="button secondary full"
                             disabled={!!busy || !!session}
@@ -1172,13 +1167,25 @@ export default function App() {
                             {busy === "ocr" ? "正在识别…" : "重新识别选区"}
                           </button>
                           {!session && (
-                            <button
-                              className="text-button full"
-                              disabled={!!busy}
-                              onClick={() => choosePhoto(photoInput.current, false)}
-                            >
-                              更换原稿
-                            </button>
+                            <div className="picture-actions">
+                              {inputMode === "handwriting" && uploadedInk.current.length > 0 ? (
+                                <button type="button" className="text-button" disabled={!!busy}
+                                  onClick={() => {
+                                    const restore = async () => {
+                                      ink.current = uploadedInk.current;
+                                      uploadedInk.current = [];
+                                      setImage(""); setUploadId(null); setOCR(null); setCrop(null);
+                                      setConfirmed(false); setSteps(["", ""]); setDirty(true);
+                                    };
+                                    if (hasOwnSteps) setConfirm({title:"回到手写板？", localSwitch:true,
+                                      text:"笔迹会保留，手动改过的识别步骤会移除。", action:restore});
+                                    else void restore();
+                                  }}>继续手写</button>
+                              ) : <button type="button" className="text-button" disabled={!!busy}
+                                onClick={() => choosePhoto(photoInput.current, true)}>重新拍照</button>}
+                              <button type="button" className="text-button" disabled={!!busy}
+                                onClick={() => choosePhoto(photoInput.current, false)}>更换原稿</button>
+                            </div>
                           )}
                         </div>
                       ) : inputMode === "handwriting" ? (
@@ -1202,7 +1209,7 @@ export default function App() {
                               <Upload size={17} /> 从相册选
                             </button>
                           </div>
-                          <small>PNG、JPEG 或 WebP，10 MB 以内。识别后请核对文字。</small>
+                          <small>支持 JPEG、PNG、WebP。大图会在本机缩小后上传。</small>
                         </div>
                       ) : null}
                       <input
@@ -1221,11 +1228,12 @@ export default function App() {
                           <span>原稿由当前学习服务器识别，仅自己可见，30 天后清理</span>
                         </div>
                       )}
+                      {ocr?.mode === "formula" && <FormulaPreview text={steps[0]} />}
                       {ocr && (
                         <div className="ocr-note">
                           <ScanLine size={16} />
                           <div>
-                            <strong>识别完成，请先核对</strong>
+                            <strong>{ocr.steps.length ? (ocr.mode === "formula" ? "公式识别完成，请先核对" : "文字识别完成，请先核对") : "未读到内容，请重新框选或手动输入"}</strong>
                             <p>{ocr.note}</p>
                             {ocr.warnings?.map((warning) => (
                               <p className="warning-text" key={warning}>{warning}</p>
@@ -2186,7 +2194,7 @@ export default function App() {
         <div className="activity-pill" role="status">
           <LoaderCircle size={15} className="spin" />
           {busy === "ocr"
-            ? "正在识别，请稍候…"
+            ? (ocrMode === "formula" ? "公式识别中，请保留页面…" : "正在识别，请稍候…")
             : busy === "diagnose"
               ? "正在核对步骤…"
               : "正在处理…"}
@@ -2371,8 +2379,8 @@ export default function App() {
                 公式 OCR{" "}
                 <b>
                   {health?.providers.formula_ocr_installed
-                    ? "已安装"
-                    : "未安装"}
+                    ? (health.providers.formula_ocr_isolated ? "按需启动" : "已安装")
+                    : "未启用"}
                 </b>
               </span>
               <span>

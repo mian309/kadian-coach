@@ -128,10 +128,25 @@ public class MainActivity extends Activity {
     @Override protected void onActivityResult(int request, int result, Intent data) {
         super.onActivityResult(request, result, data);
         if (request == PICK_FILE && pendingFile != null) {
-            Uri uri = data != null ? data.getData() : null;
-            if (uri == null && result == RESULT_OK) uri = cameraUri;
-            pendingFile.onReceiveValue(result == RESULT_OK && uri != null ? new Uri[]{uri} : null);
+            Uri uri = null;
+            if (result == RESULT_OK) {
+                // Prefer the full-size OUTPUT. Some cameras return a different thumbnail URI.
+                if (cameraUri != null) {
+                    File photo = new File(new File(getCacheDir(), "shared"), cameraUri.getLastPathSegment());
+                    if (photo.isFile() && photo.length() > 0) uri = cameraUri;
+                }
+                if (uri == null && data != null) {
+                    uri = data.getData();
+                    ClipData clips = data.getClipData();
+                    if (uri == null && clips != null && clips.getItemCount() > 0) {
+                        uri = clips.getItemAt(0).getUri();
+                    }
+                }
+                if (uri == null) Toast.makeText(this, "没有读取到原图，请重拍或从相册选择", Toast.LENGTH_SHORT).show();
+            }
+            ValueCallback<Uri[]> callback = pendingFile;
             pendingFile = null; cameraUri = null;
+            callback.onReceiveValue(uri != null ? new Uri[]{uri} : null);
         }
     }
     public class ExportBridge {

@@ -19,6 +19,7 @@ export default function RenderedMath({
             trust: false,
             strict: false,
             maxExpand: 100,
+            maxSize: 12,
           }),
         }}
       />
