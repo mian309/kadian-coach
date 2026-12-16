@@ -39,7 +39,7 @@ export function OCRControls({
         {enabled === false
           ? '公式识别暂未启用，可用文字识别或手动输入。'
           : mode === 'formula'
-            ? '一次只识别一个公式、一个矩阵或一组方程。保留括号、负号和上下标。'
+            ? '保留完整括号、分数线和上下标。简单手写等式可写 2–5 行，每步一行，行间留白。'
             : '适合分行的推导和说明。单个算式、矩阵可切换到公式识别。'}
         {mode === 'formula' && enabled && ' 手写请留出间隔，识别可能需要十几秒。'}
         {picture && ' 切换后点「重新识别选区」。'}
@@ -66,7 +66,9 @@ export function ReviewPrompt({
       <p>{prompt}</p>
       {candidate && (
         <div className="review-math">
-          <MathBlock value={candidate} />
+          {candidate.split('\n').map((line, i) => (
+            <MathBlock value={line} key={i} />
+          ))}
         </div>
       )}
       <div className="review-options">
@@ -103,8 +105,8 @@ export function FormulaPreview({ text, original, alternate, onChoose, disabled }
     const area = container.current;
     if (!area) return;
     const check = () => {
-      const math = area.querySelector<HTMLElement>('.math-block');
-      showHint(!!math && math.scrollWidth > math.clientWidth + 2);
+      const math = area.querySelectorAll<HTMLElement>('.math-block');
+      showHint(Array.from(math).some((el) => el.scrollWidth > el.clientWidth + 2));
     };
     check();
     const size = new ResizeObserver(check);
@@ -125,7 +127,7 @@ export function FormulaPreview({ text, original, alternate, onChoose, disabled }
   return (
     <div className="ocr-typeset" ref={container}>
       <span>公式预览 · {wide ? '左右滑动查看完整公式' : '请与原稿核对'}</span>
-      <MathBlock value={text} />
+      {text.split('\n').map((line, i) => line.trim() && <MathBlock value={line} key={i} />)}
       {onChoose && options.length > 0 && (
         <div className="ocr-case" role="group" aria-label="核对手写字母大小写">
           {options.map((value) => (

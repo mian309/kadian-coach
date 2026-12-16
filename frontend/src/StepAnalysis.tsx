@@ -1,0 +1,211 @@
+import { useRef, useState } from 'react';
+import { ArrowUpRight, ChevronDown, LoaderCircle, Sparkles } from 'lucide-react';
+import { api } from './api';
+import './ai-review.css';
+
+export type ReviewOptions = {
+  available: boolean;
+  provider: string;
+  model: string;
+  remaining: number;
+  daily_limit: number;
+};
+type Step = { number: number; text: string; state: string };
+export type Analysis = {
+  step: number;
+  finding: 'error' | 'gap' | 'clear' | 'uncertain' | 'continue' | 'possible';
+  steps: Step[];
+  basis: string;
+  paper: boolean;
+};
+export type Reply = {
+  provider: string;
+  model: string;
+  feedback: Record<'strength' | 'issue' | 'next_step' | 'explanation', string>;
+  analysis?: Analysis;
+};
+
+export type PendingAnalysis = { id: string; version: number; task: Promise<Reply | Error> };
+
+export function startAnalysis(id: string, version: number): PendingAnalysis {
+  // Only called from a confirmed submission, never from an effect or render.
+  const task = api<Reply>('/ai-review', 'POST', {
+    source: 'session',
+    id,
+    version,
+    question: 0,
+    consent: true,
+    analyze_steps: true,
+  }).catch((e: unknown) => (e instanceof Error ? e : new Error('分析暂不可用，请先查看规则核验。')));
+  return { id, version, task };
+}
+
+export function AnalyzeOnSubmit({
+  steps,
+  disabled,
+  onConfirm,
+}: {
+  steps: string[];
+  disabled: boolean;
+  onConfirm: () => Promise<void>;
+}) {
+  const [open, setOpen] = useState(false);
+  const [options, setOptions] = useState<ReviewOptions>();
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
+  const sending = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
+  const lines = steps.map((s) => s.trim()).filter(Boolean);
+  async function show() {
+    if (loading || sending.current) return;
+    setOpen(true);
+    setOptions(undefined);
+    setError('');
+    setLoading(true);
+    try {
+      setOptions(await api<ReviewOptions>('/ai-review'));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : '暂时无法查询服务状态。');
+    } finally {
+      setLoading(false);
+      requestAnimationFrame(() => box.current?.scrollIntoView({ block: 'nearest' }));
+    }
+  }
+  async function submit() {
+    if (sending.current || disabled || !options?.remaining || !options.available) return;
+    sending.current = true;
+    try {
+      await onConfirm();
+    } finally {
+      sending.current = false;
+    }
+  }
+  return (
+    <div className="analysis-opt" ref={box}>
+      <button
+        type="button"
+        className="analysis-trigger"
+        aria-expanded={open}
+        disabled={disabled || loading}
+        onClick={() => (open ? setOpen(false) : void show())}
+      >
+        {loading ? <LoaderCircle size={17} className="spin" /> : <Sparkles size={17} />}
+        <span>核验并分析思路</span>
+        <small>可选 AI</small>
+        <ChevronDown size={16} />
+      </button>
+      {open && (
+        <div className="ai-message" aria-live="polite">
+          {loading && <p>正在查看服务状态，尚未发送作答。</p>}
+          {error && (
+            <p role="alert">
+              {error}{' '}
+              <button className="text-button" type="button" onClick={() => void show()}>
+                重试
+              </button>
+            </p>
+          )}
+          {options && !options.available && <p>云端 AI 暂未开启。上方普通核验仍可使用。</p>}
+          {options?.available && (
+            <>
+              <strong>仅本次核验后自动分析</strong>
+              <ol className="analysis-preview">
+                {lines.map((s, i) => (
+                  <li key={i}>{s}</li>
+                ))}
+              </ol>
+              <p>
+                核验后将本题题干、这些文字步骤、规则结果和核对依据发送至 {options.provider} 的{' '}
+                {options.model}，不发送原图和账号信息。请先删去姓名、学号等隐私。
+              </p>
+              <p>
+                AI 意见可能有误，不计分，离开后不保存。今天还可请求 {options.remaining} 次，失败也可能计次。
+              </p>
+              <div className="ai-consent">
+                <button
+                  type="button"
+                  className="button secondary"
+                  disabled={disabled}
+                  onClick={() => setOpen(false)}
+                >
+                  取消
+                </button>
+                <button
+                  type="button"
+                  className="button primary"
+                  disabled={disabled || !options.remaining || !lines.length}
+                  onClick={() => void submit()}
+                >
+                  {options.remaining ? '确认核验并分析' : '今日次数已用完'}
+                </button>
+              </div>
+            </>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+const labels = {
+  error: '规则核验发现错误',
+  gap: '需要补充依据',
+  clear: '已写的步骤有依据',
+  uncertain: '需要核对原稿',
+  continue: '还可以继续推导',
+  possible: 'AI 提示可能有误',
+};
+const stateNames: Record<string, string> = {
+  verified: '已核验',
+  narration: '思路说明',
+  dependent: '暂缓核对',
+  unverified: '仅供对照',
+  incorrect: '核验未通过',
+  uncertain: '待核对',
+};
+
+export function StepFocus({
+  analysis: a,
+  onLocate,
+}: {
+  analysis: Analysis;
+  onLocate?: (index: number) => void;
+}) {
+  const target = a.steps.find((s) => s.number === a.step);
+  return (
+    <div className="analysis-focus" data-finding={a.finding}>
+      <div className="analysis-target">
+        <strong>
+          {target && '第 ' + target.number + ' 步 · '}
+          {labels[a.finding]}
+        </strong>
+        {target && <blockquote>{target.text}</blockquote>}
+        {target && onLocate && (
+          <button type="button" className="text-button" onClick={() => onLocate(target.number - 1)}>
+            回到第 {target.number} 步修改 <ArrowUpRight size={16} />
+          </button>
+        )}
+      </div>
+      {a.paper && <p>按交卷原文的非空行编号。以下疑点需人工核对，不改变卷面分。</p>}
+      {!a.paper && a.basis && (
+        <p className="analysis-basis">
+          <b>系统核对依据</b> {a.basis}
+        </p>
+      )}
+      <details className="analysis-trace">
+        <summary>对照全部 {a.steps.length} 步原稿</summary>
+        <ol>
+          {a.steps.map((s) => (
+            <li key={s.number} aria-current={s.number === a.step ? 'step' : undefined}>
+              <span>{s.number}</span>
+              <div>
+                {s.text}
+                <small>{stateNames[s.state] ?? '待核对'}</small>
+              </div>
+            </li>
+          ))}
+        </ol>
+      </details>
+    </div>
+  );
+}

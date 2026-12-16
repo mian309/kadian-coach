@@ -51,10 +51,12 @@ def prepare(root, download):
             raise SystemExit('Invalid checksum: ' + name)
 
 
-def handwritten_cases(archive):
+def handwritten_cases(archive, *, split='test', indices=None):
     with tarfile.open(archive) as dataset:
-        test = sorted(item for item in dataset.getnames() if '/test/' in item and item.endswith('.inkml'))
-        for index in [3,10,12,21,31,48,54,55,58,59,66,68,69,71,72,74,76,77,81,83,85,90,98,99]:
+        test = sorted(item for item in dataset.getnames() if '/'+split+'/' in item and item.endswith('.inkml'))
+        if indices is None:
+            indices = [3,10,12,21,31,48,54,55,58,59,66,68,69,71,72,74,76,77,81,83,85,90,98,99]
+        for index in indices:
             key = test[index]
             ink = ET.fromstring(dataset.extractfile(key).read())
             meta = {n.attrib['type']: n.text for n in ink.findall('{*}annotation')}

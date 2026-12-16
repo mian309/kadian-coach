@@ -208,7 +208,7 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
           {formula === false
             ? '公式识别未启用，可尝试文字识别或手动输入。'
             : mode === 'formula'
-              ? '一次只识别一个算式、矩阵或方程组，请留出符号间距。'
+              ? '可拍单个公式、矩阵或方程组。手写多行简单等式时，请每步一行，行间留白。'
               : '适合分行书写的解题步骤和题干。'}
         </p>
         {draw && (

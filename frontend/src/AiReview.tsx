@@ -1,20 +1,10 @@
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 import { LoaderCircle, Sparkles } from 'lucide-react';
 import { api } from './api';
 import './ai-review.css';
 
-type Options = {
-  available: boolean;
-  provider: string;
-  model: string;
-  remaining: number;
-  daily_limit: number;
-};
-type Reply = {
-  provider: string;
-  model: string;
-  feedback: Record<'strength' | 'issue' | 'next_step' | 'explanation', string>;
-};
+import { StepFocus, type PendingAnalysis, type Reply, type ReviewOptions as Options } from './StepAnalysis';
+
 export type ReviewCache = Map<number, Reply>;
 
 type Props = {
@@ -22,15 +12,51 @@ type Props = {
   id: string;
   version: number;
   question?: number;
+  analyzeSteps?: boolean;
+  pending?: PendingAnalysis;
+  onLocate?: (index: number) => void;
   cache?: RefObject<ReviewCache>;
 };
 
-export default function AiReview({ source, id, version, question = 0, cache }: Props) {
+export default function AiReview({
+  source,
+  id,
+  version,
+  question = 0,
+  cache,
+  analyzeSteps = source === 'session',
+  pending,
+  onLocate,
+}: Props) {
+  const area = useRef<HTMLElement>(null);
   const [options, setOptions] = useState<Options>();
   const [reply, setReply] = useState<Reply | undefined>(() => cache?.current.get(question));
-  const [busy, setBusy] = useState<'options' | 'send'>();
+  const [busy, setBusy] = useState<'options' | 'send' | undefined>(pending ? 'send' : undefined);
   const [error, setError] = useState('');
-  const [open, setOpen] = useState(!!reply);
+  const [open, setOpen] = useState(!!reply || !!pending);
+  useEffect(() => {
+    if (!pending) return;
+    let active = true;
+    area.current?.scrollIntoView({ block: 'center' });
+    void pending.task.then((result) => {
+      if (!active) return;
+      if (result instanceof Error) setError(result.message);
+      else setReply(result);
+      setBusy(undefined);
+    });
+    return () => {
+      active = false;
+    };
+  }, [pending]);
+  useEffect(() => {
+    if (!reply?.analysis) return;
+    const card = area.current;
+    const bounds = card?.getBoundingClientRect();
+    // Keep the original line in view after the short loader expands.
+    // Don't pull students back if they have scrolled away to work.
+    if (card && bounds && bounds.top >= 0 && bounds.top < window.innerHeight - 70)
+      card.scrollIntoView({ block: 'start' });
+  }, [reply]);
   async function request(send: boolean) {
     if (busy) return;
     setBusy(send ? 'send' : 'options');
@@ -46,6 +72,7 @@ export default function AiReview({ source, id, version, question = 0, cache }: P
           version,
           question,
           consent: true,
+          analyze_steps: analyzeSteps,
         });
         cache?.current.set(question, result);
         setReply(result);
@@ -58,7 +85,7 @@ export default function AiReview({ source, id, version, question = 0, cache }: P
     }
   }
   return (
-    <section className="ai-review" aria-label="AI 辅助讲解">
+    <section ref={area} className="ai-review" aria-label="AI 辅助讲解">
       <button
         className="ai-toggle"
         type="button"
@@ -67,11 +94,14 @@ export default function AiReview({ source, id, version, question = 0, cache }: P
         onClick={() => (open || reply ? setOpen(!open) : void request(false))}
       >
         {busy ? <LoaderCircle className="spin" size={19} /> : <Sparkles size={19} />}
-        <span>{busy === 'send' ? 'DeepSeek 正在分析本题…' : 'AI 辅助批改与讲解'}</span>
+        <span>
+          {busy === 'send' ? '正在逐步分析…' : analyzeSteps ? 'AI 分析解题思路' : 'AI 辅助批改与讲解'}
+        </span>
         <small>{open ? '收起' : '可选'}</small>
       </button>
       {open && (
         <div className="ai-message" aria-live="polite">
+          {busy === 'send' && <p>已提交本题。可以先看上方核验结果。</p>}
           {busy === 'options' && <p>正在读取服务状态，尚未发送作答。</p>}
           {error && (
             <p role="alert">
@@ -82,9 +112,9 @@ export default function AiReview({ source, id, version, question = 0, cache }: P
             </p>
           )}
           {options && !options.available && <p>当前未开启云端 AI。你可以继续查看系统核验和题目解析。</p>}
-          {options?.available && !reply && (
+          {options?.available && !reply && busy !== 'send' && (
             <>
-              <strong>参考意见，不参与判分</strong>
+              <strong>{analyzeSteps ? '逐步对照原稿，解释最早的疑点' : '参考意见，不参与判分'}</strong>
               <p>
                 确认后，本题题干、
                 {source === 'session'
@@ -118,6 +148,7 @@ export default function AiReview({ source, id, version, question = 0, cache }: P
           )}
           {reply && (
             <>
+              {reply.analysis && <StepFocus analysis={reply.analysis} onLocate={onLocate} />}
               <strong>AI 参考意见 · 不计分</strong>
               <p>
                 由 {reply.provider} · {reply.model} 生成，可能有误。请对照系统核验或评分点检查。
@@ -125,10 +156,10 @@ export default function AiReview({ source, id, version, question = 0, cache }: P
               <dl>
                 {(
                   [
-                    ['strength', '已有依据'],
-                    ['issue', '再核对一下'],
-                    ['next_step', '接下来怎么写'],
+                    ['issue', reply.analysis?.finding === 'error' ? '哪里出错' : '核对重点'],
                     ['explanation', '为什么'],
+                    ['next_step', '接下来怎么写'],
+                    ['strength', '已有依据'],
                   ] as const
                 ).map(([key, label]) => (
                   <div key={key}>

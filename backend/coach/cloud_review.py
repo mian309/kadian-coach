@@ -40,6 +40,7 @@ class ReviewRequest(StrictBody):
     version: int = Field(ge=0)
     question: int = Field(ge=0, le=17)
     consent: StrictBool
+    analyze_steps: StrictBool = False
 
 
 def configuration():
@@ -126,6 +127,7 @@ def _lesson(db, user, body):
             '已提交的步骤': row.steps,
             '规则核验': [s['status'] for s in row.diagnosis['steps']],
             '过程核对依据': row.diagnosis.get('coach', {}).get('detail', ''),
+            **({'过程类型': row.diagnosis.get('coach', {}).get('process', '')} if body.analyze_steps else {}),
         }
     row = find(db, user.id, body.id)
     if not row.report or body.version != row.version:
@@ -224,10 +226,15 @@ def install(app, current_user, db_session):
         if not settings:
             raise HTTPException(503, '当前未启用云端 AI 辅助讲解。')
         lesson = _lesson(db, user, body)
+        if body.analyze_steps:
+            from . import step_analysis
+            material = step_analysis.prepare(lesson)
         if not slots.acquire(blocking=False):
             raise HTTPException(429, '当前讲解请求较多，请稍后再试。')
         try:
             _reserve(db, user)
+            if body.analyze_steps:
+                return step_analysis.analyze(settings, material)
             return {'feedback': explain(settings, lesson), 'model': settings[1], 'provider': 'UniPortAI'}
         finally:
             slots.release()

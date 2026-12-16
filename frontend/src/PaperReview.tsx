@@ -168,6 +168,7 @@ export function PaperReview({ attempt, index, onCheck, onLearn, busy, cache }: R
         <AiReview
           id={attempt.id}
           source="assessment"
+          analyzeSteps={!!answer.work?.trim()}
           question={index}
           version={attempt.version}
           cache={cache}

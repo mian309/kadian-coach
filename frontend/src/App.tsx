@@ -92,6 +92,7 @@ import { choosePhoto, writingCue } from "./writing";
 import { preparePhoto } from "./photo";
 import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
+import { AnalyzeOnSubmit, startAnalysis, type PendingAnalysis } from "./StepAnalysis";
 import { MethodCheck, LearningEvidence, OfflineCards, FixSymbol, NetworkNotice, type CoachAction } from "./ProcessCoach";
 import { preferenceKey } from "./coachTools";
 import { MathKeys } from "./MathKeys";
@@ -197,6 +198,7 @@ export default function App() {
   const [selected, setSelected] = useState("det-01");
   const [session, setSession] = useState<Session | null>(null);
   const [guideVisit, setGuideVisit] = useState(0);
+  const [analysis, setAnalysis] = useState<PendingAnalysis>();
   const [steps, setSteps] = useState(["", ""]);
   const [dirty, setDirty] = useState(false);
   const [inputMode, setInputMode] = useState<
@@ -302,6 +304,7 @@ export default function App() {
   useEffect(() => watchIdentityChanges(() => {
     workVersion.current += 1;
     drafts.clean(true);
+    setAnalysis(undefined);
     setSession(null); setImage(""); setUser(null); setReady(false);
     setConfirm(null); setSettings(false); setCitation(null); setInspect(null);
     window.location.reload();
@@ -423,6 +426,7 @@ export default function App() {
   };
   const resetWork = (id = selected, restore = true) => {
     workVersion.current += 1;
+    setAnalysis(undefined);
     setGuideVisit(n => n + 1);
     setSelected(id);
     ink.current = [];
@@ -468,7 +472,7 @@ export default function App() {
     setDirty(true);
     focusStep(steps.length);
   };
-  const diagnose = (textOnlyConfirmed = false): Promise<void> =>
+  const diagnose = (textOnlyConfirmed = false, withAnalysis = false): Promise<void> =>
     run("diagnose", async () => {
       const version = workVersion.current;
       const nonempty = steps.map((s) => s.trim()).filter(Boolean);
@@ -479,7 +483,7 @@ export default function App() {
           title: "仅核验文字步骤？",
           text: "本题还有未识别的手写笔迹。确认后仅提交文字，核验成功后会清除笔迹。取消后可回到手写区保存并识别。",
           localSwitch: true,
-          action: () => diagnose(true),
+          action: () => diagnose(true, withAnalysis),
         });
         return;
       }
@@ -504,12 +508,14 @@ export default function App() {
         ink.current = [];
         setInputMode("text");
       }
+      setAnalysis(withAnalysis ? startAnalysis(result.id, result.revision_count) : undefined);
       setSession(result);
       setSteps(result.steps);
       setDirty(false);
       const firstIssue = result.diagnosis.first_issue;
       requestAnimationFrame(() => {
         if (version !== workVersion.current) return;
+        if (withAnalysis) return;
         if (firstIssue === null) {
           document.querySelector(".method-check")?.scrollIntoView({block:"center", behavior:"instant"});
           return;
@@ -1280,15 +1286,17 @@ export default function App() {
                         <ReviewPrompt review={ocr.review} disabled={!!busy || atRevisionLimit}
                           onManual={() => { setOCR(null); setConfirmed(false); focusStep(0); }}
                           onChoose={value => {
-                            updateStep(0, value);
+                            const lines = value.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+                            setSteps(lines);
+                            setDirty(true);
                             setConfirmed(false);
-                            setOCR({...ocr, review: undefined, steps: [value], text: value,
+                            setOCR({...ocr, review: undefined, steps: lines, text: value,
                               note: "已采用候选，请对照原图修改后再确认。"});
                             focusStep(0);
                           }} />
                       )}
                       {ocr?.mode === "formula" && (
-                        <FormulaPreview text={steps[0]} original={ocr.text} alternate={ocr.case_alternative}
+                        <FormulaPreview text={ocr.steps.length > 1 ? steps.join("\n") : steps[0]} original={ocr.text} alternate={ocr.case_alternative}
                           disabled={!!busy || atRevisionLimit}
                           onChoose={text => { updateStep(0, text); setConfirmed(false); }} />
                       )}
@@ -1469,6 +1477,9 @@ export default function App() {
                           </button>
                         )}
                       </div>
+                      {(!session || dirty) && inputMode !== "sample" && !atRevisionLimit &&
+                        steps.some(s => s.trim()) && (!uploadId || confirmed) &&
+                        <AnalyzeOnSubmit steps={steps} disabled={!!busy} onConfirm={() => diagnose(false,true)} />}
                       {session?.diagnosis.coach && !dirty && <MethodCheck key={session.id+":"+session.revision_count}
                         session={session} coach={session.diagnosis.coach} busy={!!busy} onAction={respond}
                         edit={()=>focusStep(Math.max(0,steps.length-1))}/>}
@@ -1493,7 +1504,9 @@ export default function App() {
                       )}
                       {session && !dirty && inputMode !== "sample" && (
                         <LazyContent><AiReview source="session" key={session.id + ':' + session.revision_count}
-                          id={session.id} version={session.revision_count}/></LazyContent>
+                          id={session.id} version={session.revision_count}
+                          onLocate={atRevisionLimit ? undefined : focusStep}
+                          pending={analysis?.id === session.id && analysis.version === session.revision_count ? analysis : undefined}/></LazyContent>
                       )}
                       {!session && (inputMode === "text" || inputMode === "sample") && (
                         <div className="writing-example">

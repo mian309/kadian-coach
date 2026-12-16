@@ -181,3 +181,133 @@ def test_atomic_global_quota(setup, monkeypatch):
     with ThreadPoolExecutor(max_workers=2) as pool:
         assert sorted(pool.map(ask, range(2))) == [200, 429]
     assert len(calls) == 1 and c.get(PATH, headers=other).json()['remaining'] == 0
+
+
+def _analysis_mock(monkeypatch, **overrides):
+    from coach import cloud_review
+
+    sent = []
+
+    def complete(settings, payload):
+        material = json.loads(payload['messages'][1]['content'])
+        sent.append(material)
+        data = dict(
+            FEEDBACK,
+            step=material.get('核对步号', 1),
+            finding=material.get('规则结论', 'error'),
+            score=0,
+            text='伪造原文',
+        )
+        data.update(overrides)
+        return json.dumps({'choices': [{'message': {'content': json.dumps(data)}}]})
+
+    monkeypatch.setattr(cloud_review, '_completion', complete)
+    return sent
+
+
+def _practice(client, steps):
+    session = client.post('/api/sessions', json={'exercise_id': 'det-01', 'steps': steps}).json()
+    return session, dict(
+        source='session', id=session['id'], version=0, consent=True, question=0, analyze_steps=True
+    )
+
+
+def test_step_analysis_consent_owner_version_and_first_error(setup, monkeypatch):
+    c, _, _, _, guest = setup
+    sent = _analysis_mock(monkeypatch)
+    lines = ['2*4=8', 'det(A)=8+3*1', 'det(A)=11']
+    session, body = _practice(c, lines)
+    limit = c.get(PATH).json()['remaining']
+    assert c.post(PATH, json=dict(body, consent=False)).status_code == 422
+    assert c.post(PATH, json=dict(body, analyze_steps='true')).status_code == 422
+    assert c.post(PATH, json=body, headers=guest()).status_code == 404
+    assert c.post(PATH, json=dict(body, version=1)).status_code == 409
+    assert not sent
+    answer = c.post(PATH, json=body)
+    answer.raise_for_status()
+    analysis = answer.json()['analysis']
+    assert analysis['step'] == 2 and analysis['finding'] == 'error'
+    assert [s['text'] for s in analysis['steps']] == lines
+    assert [s['state'] for s in analysis['steps']] == ['verified', 'incorrect', 'dependent']
+    assert 'score' not in answer.text and '伪造' not in answer.text
+    assert len(sent) == 1 and sent[0]['原稿'] == analysis['steps']
+    assert not any(word in str(sent) for word in ['upload_id', 'image', '用户名', 'first_correct'])
+    assert c.get(PATH).json()['remaining'] == limit - 1
+    assert c.get('/api/sessions/' + session['id']).json()['diagnosis'] == session['diagnosis']
+
+
+@pytest.mark.parametrize(
+    'lines,step,finding',
+    [
+        (['det(A)=5'], 1, 'gap'),
+        (['2*4=8'], 0, 'continue'),
+        (['det(A)=2*4-3*1=5'], 0, 'clear'),
+        (['先展开第一行', 'det(A)=11'], 2, 'error'),
+        (['det(A)=?'], 1, 'uncertain'),
+    ],
+)
+def test_step_classification_does_not_invent_an_error(setup, monkeypatch, lines, step, finding):
+    client = setup[0]
+    _analysis_mock(monkeypatch)
+    _, body = _practice(client, lines)
+    response = client.post(PATH, json=body)
+    response.raise_for_status()
+    result = response.json()['analysis']
+    assert (result['step'], result['finding']) == (step, finding)
+
+
+@pytest.mark.parametrize(
+    'bad',
+    [
+        dict(step=0),
+        dict(step=True),
+        dict(step=2),
+        dict(step='1'),
+        dict(finding='clear'),
+        dict(issue='第3步错了'),
+        dict(next_step='得20分'),
+        dict(issue=''),
+        dict(explanation='https://example.org'),
+    ],
+)
+def test_model_cannot_reassign_wrong_step_or_grade(setup, monkeypatch, bad):
+    c = setup[0]
+    _analysis_mock(monkeypatch, **bad)
+    record, body = _practice(c, ['det(A)=11'])
+    assert c.post(PATH, json=body).status_code == 502
+    assert c.get('/api/sessions/' + record['id']).json()['diagnosis'] == record['diagnosis']
+
+
+def test_submitted_paper_observations_are_tentative(setup, monkeypatch):
+    c, body, url, _, _ = setup
+    before = c.get(url).json()['report']
+    sent = _analysis_mock(monkeypatch)
+    body = dict(body, analyze_steps=True)
+    assert c.post(PATH, json=dict(body, version=1)).status_code == 409 and not sent
+    result = c.post(PATH, json=body).json()['analysis']
+    assert result['paper'] and result['step'] == 1 and result['finding'] == 'possible'
+    assert result['steps'] == [dict(text='学生证明片段', number=1, state='unverified')]
+    assert '其他题目草稿' not in str(sent) and 'work' not in sent[0]['已提交的作答']
+    assert c.get(url).json()['report'] == before
+
+
+def test_paper_rejects_number_past_end(setup, monkeypatch):
+    c, body, url, _, _ = setup
+    before = c.get(url).json()['report']
+    _analysis_mock(monkeypatch, step=2)
+    assert c.post(PATH, json=dict(body, analyze_steps=True)).status_code == 502
+    assert c.get(url).json()['report'] == before
+
+
+def test_paper_line_mapping_and_limits():
+    from coach.step_analysis import prepare
+    from fastapi import HTTPException
+
+    def parse(work):
+        return prepare({'已提交的作答': {'work': work}})['原稿']
+
+    assert [s['number'] for s in parse(' 先设 x \n \n y=2')] == [1, 2]
+    for work in ('  ', 'a\n' * 61, 'x' * 3001):
+        with pytest.raises(HTTPException) as error:
+            parse(work)
+        assert error.value.status_code == 422

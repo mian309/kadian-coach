@@ -196,7 +196,10 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
         try:
             from .formula_handwriting import handwritten_line
             from .formula_review import review_result
-            reading = handwritten_line(image, text_reader)
+            from .formula_pen import pen_layout
+            from .pen_expressions import ink_expressions
+            reading = (pen_layout(image, text_reader) or handwritten_line(image, text_reader)
+                       or ink_expressions(image, text_reader))
             if reading:
                 result = review_result(reading) if 'kind' in reading else _structural_result(reading)
                 result['elapsed'] = time.perf_counter() - started
