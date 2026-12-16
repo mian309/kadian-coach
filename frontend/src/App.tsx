@@ -96,6 +96,7 @@ import { MethodCheck, LearningEvidence, OfflineCards, FixSymbol, NetworkNotice, 
 import { preferenceKey } from "./coachTools";
 import { MathKeys } from "./MathKeys";
 import { TutorDock } from "./TutorDock";
+import { ChatSyncProvider } from "./ChatSyncProvider";
 import { exerciseTopic } from "./aiChat";
 
 import { StudyDrafts, workKey } from "./studyDrafts";
@@ -860,6 +861,7 @@ export default function App() {
   );
 
   return (
+    <ChatSyncProvider prefix={drafts.chatPrefix} owner={ready && user?.username ? user.id : undefined}>
     <div className={ready ? "app-shell" : "app-shell is-connecting"}>
       <a inert={sidebar} className="skip-content" href="#learning-content">跳到学习内容</a>
       {sidebar && (
@@ -2323,7 +2325,7 @@ export default function App() {
                 <div>
                   <strong>{user.name}</strong>
                   <small>@{user.username}</small>
-                  <small>退出后将清除本机草稿与 AI 对话</small>
+                  <small>退出会清除本机草稿与 AI 对话，已同步的云端记录保留</small>
                 </div>
                 <button
                   className="button secondary"
@@ -2479,7 +2481,8 @@ export default function App() {
               <p className="subtle">
                 「AI 辅助讲解」需单题确认。「AI 答疑」可自由提问或附带题目和文字步骤。
                 主动发送时，所选内容和最近最多 4 轮问答会交给 UniPortAI 的 DeepSeek。
-                不附原图，请先移除姓名、学号等信息。对话仅在当前页面暂存，刷新后清除。
+                不附原图，请先移除姓名、学号等信息。对话和输入草稿默认保存在本机，退出会清除本机副本。
+                注册后可在「AI 答疑 → 历史对话」开启云同步。同步记录保留 30 天，可导出、删除或关闭并清空云端。
                 第三方按其服务条款处理收到的文字。
               </p>
               <div className="button-row">
@@ -2632,5 +2635,6 @@ export default function App() {
         </Modal>
       )}
     </div>
+    </ChatSyncProvider>
   );
 }

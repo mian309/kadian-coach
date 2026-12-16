@@ -41,6 +41,7 @@ import {
   type SavedChat,
   type Thread,
 } from './chatHistory';
+import { useChatSync } from './ChatSyncProvider';
 import { ChatHistoryPanel } from './ChatHistoryPanel';
 import { ChatCapture } from './ChatCapture';
 import { choosePhoto } from './writing';
@@ -308,6 +309,15 @@ export function TutorDock({
   const [panel, show] = useState<'consent' | 'preview' | 'clear' | 'history'>();
   const [sending, setSending] = useState<Mode>();
   const [unread, setUnread] = useState<Mode>();
+  const sync = useChatSync();
+  useEffect(() => {
+    if (!open || sending) return;
+    sync.run();
+    const poll = window.setInterval(() => {
+      if (!document.hidden) sync.run();
+    }, 15000);
+    return () => window.clearInterval(poll);
+  }, [open, sending, sync.run, panel === 'history']);
   const request = useRef(0);
   const readingId = useRef(0);
   const visible = useRef(false);
@@ -344,7 +354,8 @@ export function TutorDock({
   function edit(fields: Partial<Thread>) {
     const original = recalled ?? threads[mode];
     const row = archive.save({ ...original, topic: original.topic ?? snapshot(mode, topic), ...fields });
-    put(row);
+    if (row.id !== original.id && !recalled) setThreads((prev) => ({ ...prev, [mode]: row }));
+    else put(row);
   }
   function resume(row: SavedChat) {
     archive.focus(row.id);
@@ -386,14 +397,36 @@ export function TutorDock({
       const { key, id } = (e as CustomEvent<{ key: string; id: string }>).detail;
       if (key === archiveKey) removed(id);
     }
+    function updated(id: string) {
+      const row = archive.list().chats.find((c) => c.id === id);
+      if (!row) return;
+      if (thread.id === id) {
+        request.current++;
+        setSending(undefined);
+        show((old) => (old === 'history' ? old : undefined));
+      }
+      setThreads((prev) => (prev[row.mode].id === id ? { ...prev, [row.mode]: row } : prev));
+      recall((prev) => (prev?.id === id ? row : prev));
+    }
+    function imported(e: Event) {
+      const { key, id } = (e as CustomEvent).detail;
+      if (key === archiveKey) updated(id);
+    }
     function elsewhere(e: StorageEvent) {
-      if (e.storageArea !== localStorage || e.newValue !== null) return;
+      if (e.storageArea !== localStorage) return;
+      if (e.newValue !== null) {
+        if (e.key?.startsWith(archiveKey) && /^[0-9a-f]{32}$/.test(e.key.slice(archiveKey.length)))
+          updated(e.key.slice(archiveKey.length));
+        return;
+      }
       if (e.key === null) removed('all');
       else if (e.key.startsWith(archiveKey)) removed(e.key.slice(archiveKey.length));
     }
+    window.addEventListener('coach-chat-updated', imported);
     window.addEventListener('coach-chat-removed', local);
     window.addEventListener('storage', elsewhere);
     return () => {
+      window.removeEventListener('coach-chat-updated', imported);
       window.removeEventListener('coach-chat-removed', local);
       window.removeEventListener('storage', elsewhere);
     };
@@ -549,6 +582,10 @@ export function TutorDock({
             select(target);
             setUnread(undefined);
           }
+          if (!currentTopic && !recalled && !target && !thread.modified && !thread.draft) {
+            const latest = archive.resume();
+            if (latest) resume(latest);
+          }
           visible.current = true;
           setOpen(true);
         }}
@@ -682,7 +719,7 @@ export function TutorDock({
                     <p>
                       {thread.warning
                         ? '当前记录保存失败，继续会丢失未保存内容，请先复制。'
-                        : '旧对话会留在本机历史中，新对话从空白开始。'}
+                        : '旧对话仍可在历史中查看，新对话从空白开始。'}
                       不影响作答原稿。
                     </p>
                   </div>
@@ -718,7 +755,10 @@ export function TutorDock({
                     )}
                     <p>不附带原图、账号或其他题目。请先去掉姓名、学号等隐私信息。</p>
                     <p>
-                      问答与已确认的步骤在本机保留最多 30 天，可在历史中删除。服务商按其条款处理文字。AI
+                      {sync.enabled
+                        ? '问答、输入草稿和已确认的步骤会同步到学习服务器。'
+                        : '对话保存在本机。'}
+                      可在历史中删除。服务商按其条款处理文字。AI
                       回答仅供参考，不参与判分。发送失败也可能计次。
                     </p>
                   </div>
@@ -888,9 +928,17 @@ export function TutorDock({
                       className="chat-saved"
                       disabled={!!sending}
                       onClick={() => show('history')}
-                      aria-label="查看本机历史"
+                      aria-label="查看答疑历史"
                     >
-                      {thread.warning ? '未保存' : thread.modified ? '已存本机' : '本机历史'}
+                      {thread.warning
+                        ? '未保存'
+                        : sync.enabled
+                          ? sync.status === 'synced'
+                            ? '已同步'
+                            : '待同步'
+                          : thread.modified
+                            ? '已存本机'
+                            : '本机历史'}
                       <ChevronRight size={14} />
                     </button>
                   </div>

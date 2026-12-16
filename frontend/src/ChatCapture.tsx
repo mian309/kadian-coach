@@ -32,6 +32,29 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
   const preview = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const strokes = useRef<Stroke[]>([]);
+  const [restorable, allowRestore] = useState('');
+  function correct() {
+    const box = input.current;
+    if (!box) return;
+    allowRestore(text);
+    edit(original);
+    box.focus({ preventScroll: true });
+  }
+  function insertMark(mark: string) {
+    const box = input.current;
+    if (!box) return;
+    const start = box.selectionStart;
+    const end = box.selectionEnd;
+    const script = mark === '_' || mark === '^';
+    const addition = script ? mark + '{' + text.slice(start, end) + '}' : mark;
+    edit(text.slice(0, start) + addition + text.slice(end));
+    box.focus({ preventScroll: true });
+    requestAnimationFrame(() => {
+      const cursor = start + addition.length - (script && start === end ? 1 : 0);
+      box.setSelectionRange(cursor, cursor);
+      box.scrollIntoView({ block: 'nearest' });
+    });
+  }
   const alive = useRef(false);
   const upload = useRef('');
   const localRead = result?.engine === 'local-strokes';
@@ -80,6 +103,7 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
     if (showEditor && !busy) preview.current?.scrollIntoView({ block: 'nearest' });
   }, [result, error, busy, showEditor]);
   async function read(file?: File) {
+    allowRestore('');
     const image = file || photo;
     if (!image || busy) return;
     if (file) {
@@ -237,10 +261,57 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
                 rows={3}
                 disabled={disabled}
                 value={text}
-                onChange={(e) => edit(e.target.value)}
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                onChange={(e) => {
+                  allowRestore('');
+                  edit(e.target.value);
+                }}
                 placeholder="对照原图修改，或直接手动填写"
               />
             </label>
+            {mode === 'formula' && (
+              <div className="chat-math-tools" role="group" aria-label="公式快捷纠错">
+                {[
+                  ['−', '-', '插入负号'],
+                  ['x²', '^', '插入上标'],
+                  ['x₂', '_', '插入下标'],
+                  ['=', '=', '插入等号'],
+                ].map(([label, mark, name]) => (
+                  <button
+                    type="button"
+                    key={name}
+                    disabled={disabled}
+                    aria-label={name}
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => {
+                      allowRestore('');
+                      insertMark(mark);
+                    }}
+                  >
+                    {label}
+                  </button>
+                ))}
+                {text !== original && original && (
+                  <button type="button" disabled={disabled} onClick={correct}>
+                    还原
+                  </button>
+                )}
+                {text === original && restorable && (
+                  <button
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => {
+                      edit(restorable);
+                      allowRestore('');
+                    }}
+                  >
+                    撤销
+                  </button>
+                )}
+              </div>
+            )}
             {mode === 'formula' && (
               <FormulaPreview
                 text={text}

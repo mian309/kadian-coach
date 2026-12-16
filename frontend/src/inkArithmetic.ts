@@ -48,6 +48,7 @@ const shapes = [
   ['1', '0,30 32,0 32,100'],
   ['2', '0,24 9,7 32,0 52,12 54,31 1,100 64,100'],
   ['3', '0,9 23,0 50,8 51,27 24,46 50,52 58,74 46,94 21,100 0,88'],
+  ['4', '46,0 0,62 68,62 48,62 48,17 48,100'],
   ['5', '55,0 8,0 4,45 29,36 53,44 59,73 44,96 21,100 0,90'],
   ['6', '51,0 23,14 2,55 8,88 25,100 48,96 59,72 49,51 33,45 3,56'],
   ['7', '0,0 62,0 20,100'],
@@ -80,8 +81,75 @@ function digit(points: Point[]) {
   return best.symbol;
 }
 
-// This suggestion is never sent directly. It is restricted to one baseline,
-// non-overlapping digits and simple operators, without erasures or extra marks.
+type Line = ReturnType<typeof bounds> & { points: Point[] };
+
+// One centered digit on each side of a continuous, nearly horizontal
+// fraction bar. Require generous gaps, with no stray dots or crossed strokes.
+function stacked(lines: Line[]) {
+  if (lines.length !== 3) return;
+  const [num, bar, den] = [...lines].sort((a, b) => a.y - b.y);
+  if (
+    bar.w < 55 ||
+    bar.h > bar.w * 0.07 ||
+    num.bottom + 6 > bar.top ||
+    den.top < bar.bottom + 6 ||
+    Math.min(num.h, den.h) < 40 ||
+    num.h / den.h < 0.72 ||
+    num.h / den.h > 1.4 ||
+    Math.abs(bar.points[0].x - bar.points.at(-1)!.x) < 0.95 * bar.w
+  )
+    return;
+  for (const mark of [num, den]) {
+    if (
+      mark.w > bar.w * 0.86 ||
+      mark.h > bar.w * 1.65 ||
+      mark.h < bar.w * 0.38 ||
+      Math.abs(mark.x - bar.x) > bar.w * 0.17 ||
+      Math.abs(mark.y - bar.y) > mark.h * 1.15
+    )
+      return;
+  }
+  const a = digit(num.points),
+    b = digit(den.points);
+  if (a && b && b !== '0') return '\\frac{' + a + '}{' + b + '}';
+}
+
+// The open 4 has an angled stroke that turns sharply into a shelf.
+// An ordinary + lacks that initial diagonal.
+function openFour(a: Line, b: Line, base: number) {
+  if (
+    a.points.length < 3 ||
+    a.w < 0.37 * base ||
+    a.w > 0.95 * base ||
+    a.h < 0.42 * base ||
+    a.h > 0.8 * base ||
+    b.w > 0.14 * base ||
+    b.h < 0.75 * base ||
+    b.top > a.top + base * 0.25 ||
+    b.bottom < a.bottom + base * 0.16 ||
+    b.x < a.left + 0.52 * a.w ||
+    b.x > a.left + 0.92 * a.w
+  )
+    return false;
+  const points = a.points[0].y < a.points.at(-1)!.y ? a.points : [...a.points].reverse();
+  const bend = points.findIndex((p) => p.x === a.left);
+  if (
+    bend <= 0 ||
+    bend === points.length - 1 ||
+    points[0].x < a.left + 0.42 * a.w ||
+    points[0].y > a.top + 0.08 * base ||
+    points.at(-1)!.x < a.right - 0.06 * base
+  )
+    return false;
+  return (
+    points.slice(bend).every((p) => p.y > a.bottom - 0.08 * base) &&
+    points
+      .slice(0, bend)
+      .every((p) => Math.abs((p.y - a.top) / a.h + (p.x - a.left) / (points[0].x - a.left) - 1) < 0.2)
+  );
+}
+
+// Suggestions are shown in the editor and always require confirmation.
 export function inkArithmetic(strokes: Stroke[]): string | undefined {
   if (
     strokes.length < 3 ||
@@ -93,6 +161,8 @@ export function inkArithmetic(strokes: Stroke[]): string | undefined {
     .map(({ points }) => ({ ...bounds(points), points }))
     .sort((a, b) => a.left - b.left);
   const box = bounds(strokes.flatMap((s) => s.points));
+  const fraction = stacked(lines);
+  if (fraction) return fraction;
   if (box.h < 45 || box.w < box.h) return;
   const groups: (typeof lines)[] = [];
   for (const line of lines) {
@@ -116,6 +186,10 @@ export function inkArithmetic(strokes: Stroke[]): string | undefined {
       if (!symbol) return;
       text += symbol;
     } else if (group.length === 2) {
+      if (openFour(a, b, base)) {
+        text += '4';
+        continue;
+      }
       const [h, v] = bar(a) ? [a, b] : [b, a];
       if (!bar(h) || Math.abs(h.x - v.x) > h.w * 0.2 || !centered(h) || !centered(v)) return;
       if (bar(v) && Math.abs(h.w - v.w) < h.w * 0.22 && Math.abs(h.y - v.y) > base * 0.08) text += '=';

@@ -31,7 +31,7 @@ from .knowledge_guides import GUIDES
 from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
-from . import assessments, cloud_review, exam, process_coach
+from . import assessments, chat_history, cloud_review, exam, process_coach
 from .storage import AssessmentAttempt, ReviewQuota
 from .practice_selection import can_answer_variant, can_revise_session, last_submission_at
 from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
@@ -171,6 +171,7 @@ def create_app(data_dir=None, testing=False):
                     if hasattr(row, 'path'): Path(row.path).unlink(missing_ok=True)
                     db.delete(row)
                 db.flush()
+            db.execute(delete(chat_history.CloudChat).where(chat_history.CloudChat.updated_at <= cutoff))
             db.execute(delete(VisualProgress).where(VisualProgress.updated_at < cutoff))
             db.execute(delete(WorkshopProgress).where(WorkshopProgress.updated_at < cutoff))
             db.execute(delete(StudyPlan).where(StudyPlan.updated_at < cutoff))
@@ -413,6 +414,7 @@ def create_app(data_dir=None, testing=False):
 
     assessments.install(app, current_user, db_session)
     cloud_review.install(app, current_user, db_session)
+    chat_history.install(app, current_user, db_session)
 
     @app.get('/api/exam')
     def exam_dashboard(user=Depends(current_user), db=Depends(db_session)):
@@ -782,7 +784,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/export')
     def export(user=Depends(current_user), db=Depends(db_session)):
-        return {'user': user_json(user, db), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'visual_study': [visual_study.export(r) for r in visual_study.records(db, user.id).values()], 'exam_review': exam.export_exam(db, user.id), 'assessments': assessments.export(db, user.id)}
+        return {'user': user_json(user, db), 'exported_at': stamp(now()), 'sessions': [session_json(r) for r in db.scalars(select(LearningSession).where(LearningSession.owner_id == user.id))], 'variants': [{**variant_json(r), 'submissions': r.submissions} for r in db.scalars(select(Variant).where(Variant.owner_id == user.id))], 'documents': [{'id': r.id, 'name': r.name, 'pages': r.pages} for r in db.scalars(select(Document).where(Document.owner_id == user.id))], 'workshop_progress': [snapshot(r, r.task_id, r.mode) for r in db.scalars(select(WorkshopProgress).where(WorkshopProgress.owner_id == user.id))], 'visual_study': [visual_study.export(r) for r in visual_study.records(db, user.id).values()], 'exam_review': exam.export_exam(db, user.id), 'assessments': assessments.export(db, user.id), 'chat_history': chat_history.export(db, user.id)}
 
     @app.delete('/api/account')
     def delete_account(body: DeleteAccountBody, user=Depends(current_user), db=Depends(db_session)):

@@ -1044,3 +1044,76 @@ dialog.tutor-window[data-compact='true'] {
 .tutor-window .chat-quote {
   white-space: pre-wrap;
 }
+.tutor-window .chat-cloud {
+  border-radius: 14px;
+  background: #edf8f5;
+  color: #126256;
+  padding: 5px 12px 9px;
+  margin-bottom: 12px;
+}
+.tutor-window .chat-cloud[data-error='true'] {
+  background: #fff6e6;
+  color: #875016;
+}
+.tutor-window .chat-cloud-row,
+.tutor-window .chat-cloud-row strong,
+.tutor-window .chat-cloud-row button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tutor-window .chat-cloud-row {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  font-size: 12px;
+  line-height: 1.55;
+}
+.tutor-window .chat-cloud-row strong {
+  min-height: 38px;
+  font-size: 14px;
+}
+.tutor-window .chat-cloud-row button {
+  min-height: 42px;
+  color: var(--chat-teal);
+  padding: 0 3px;
+  font-size: 13px;
+  font-weight: 650;
+}
+.tutor-window .chat-cloud-row:last-child button {
+  font-weight: 500;
+  color: var(--chat-faint);
+}
+.tutor-window .chat-cloud p {
+  margin: 3px 0 8px;
+  line-height: 1.6;
+  color: inherit;
+  font-size: 13px;
+}
+.chat-math-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin: 7px 0;
+}
+.tutor-window .chat-math-tools button {
+  min-height: 41px;
+  min-width: 42px;
+  padding: 0 9px;
+  border: 1px solid #d2e4e1;
+  border-radius: 10px;
+  font-size: 16px;
+  color: var(--chat-teal);
+  background: #fff;
+  touch-action: manipulation;
+}
+.tutor-window .chat-math-tools button:active {
+  background: #e3f5ef;
+}
+.tutor-window .chat-math-tools button:not([aria-label]) {
+  margin-left: auto;
+  font-size: 14px;
+}
+.tutor-window .chat-correction textarea {
+  scroll-margin-block: 10px;
+}

@@ -105,7 +105,11 @@ function cleanThread(raw: string | null, id: string): SavedChat | undefined {
   }
 }
 export const saveError = '未能保存到本机，请先复制重要内容，再清理存储空间。';
-const age = 30 * 86400000;
+export const age = 30 * 86400000;
+function signal(prefix: string, deleted?: string) {
+  if (typeof window !== 'undefined' && window.dispatchEvent)
+    window.dispatchEvent(new CustomEvent('coach-chat-edit', { detail: { prefix, deleted } }));
+}
 export class ChatArchive {
   readonly prefix: string;
   constructor(prefix: string) {
@@ -116,7 +120,8 @@ export class ChatArchive {
     if (this.prefix)
       for (let i = 0; i < localStorage.length; i++) {
         const k = localStorage.key(i);
-        if (k?.startsWith(this.prefix)) keys.push(k.slice(this.prefix.length));
+        if (k?.startsWith(this.prefix) && /^[a-f0-9]{32}$/.test(k.slice(this.prefix.length)))
+          keys.push(k.slice(this.prefix.length));
       }
     return keys;
   }
@@ -132,6 +137,23 @@ export class ChatArchive {
     }
     chats = chats.sort((a, b) => b.modified - a.modified);
     return { chats, error: '' };
+  }
+  // Changes from the server must never be enqueued as edits.
+  receive(id: string, value?: SavedChat, expires = Date.now() + age) {
+    const key = this.prefix + id;
+    if (value) {
+      const until = Math.min(Date.now() + age, expires);
+      const raw = JSON.stringify({ until, value });
+      const row = cleanThread(raw, id);
+      if (!row) throw new Error('invalid remote chat');
+      localStorage.setItem(key, JSON.stringify({ until, value: row }));
+    } else localStorage.removeItem(key);
+    if (typeof window !== 'undefined' && window.dispatchEvent)
+      window.dispatchEvent(
+        new CustomEvent(value ? 'coach-chat-updated' : 'coach-chat-removed', {
+          detail: { key: this.prefix, id },
+        }),
+      );
   }
   focus(id: string) {
     try {
@@ -170,7 +192,8 @@ export class ChatArchive {
       if (!turns.length && !draft.trim()) {
         localStorage.removeItem(key);
         this.focus('');
-        return { ...thread, modified: 0, warning: undefined };
+        if (prev) signal(this.prefix, id);
+        return { ...thread, id: prev ? empty(mode).id : id, modified: 0, warning: undefined };
       }
       const modified = Math.max(Date.now(), thread.modified + 1);
       const value: SavedChat = { id, modified, mode, turns, draft, topic: snapshot(mode, topic, true) };
@@ -182,14 +205,15 @@ export class ChatArchive {
         const older = this.list()
           .chats.filter((t) => t.id !== id)
           .slice(29);
-        for (const row of older) this.remove(row);
+        for (const row of older) this.remove(row, false);
       }
+      signal(this.prefix);
       return { ...thread, modified, warning: undefined };
     } catch {
       return { ...thread, warning: saveError };
     }
   }
-  remove(row: SavedChat | 'all') {
+  remove(row: SavedChat | 'all', explicit = true) {
     if (!this.prefix) return false;
     try {
       if (row === 'all') {
@@ -200,6 +224,7 @@ export class ChatArchive {
         if (cleanThread(localStorage.getItem(key), row.id)?.modified !== row.modified) return false;
         localStorage.removeItem(key);
       }
+      if (explicit) signal(this.prefix, row === 'all' ? 'all' : row.id);
       return true;
     } catch {
       return false;

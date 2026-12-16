@@ -60,6 +60,18 @@ try:
     assert session['diagnosis']['status']=='verified'
     assert client.get('sessions/'+session['id'],headers={'Authorization':'Bearer '+other['token']}).status_code==404
     evidence['account_isolation']=True
+    # Opt-in history must work across logins even with cloud AI disabled.
+    history='ai-chat/history'
+    assert client.get(history).status_code==403
+    login={'username':'compose_student','password':'compose-test-only'}
+    owner=call('POST','auth/register',json=login)['id']
+    second={'Authorization':'Bearer '+call('POST','auth/login',json=login)['token']}
+    assert call('PUT',history,json=dict(op='enable',revision=0,owner=owner))['enabled']
+    chat=dict(id='c'*32,mode='free',draft='矩阵的秩',turns=[])
+    change=dict(op='sync',revision=1,owner=owner,save=[chat])
+    assert call('PUT',history,json=change)['revision']==2
+    assert client.put(history,headers=second,json=change).status_code==409
+    assert call('GET',history,headers=second)['entries'][0]['chat']==chat
     # Cloud feedback is opt-in and the OCR worker has no reason to receive the credential.
     assert call('GET','ai-review') == {'available':False}
     compose('exec','-T','worker','python','-c',"import os; assert 'UNIPORT_API_KEY' not in os.environ")
@@ -102,6 +114,8 @@ try:
     assert call('GET','sessions/'+session['id'])['id']==session['id']
     assert call('GET','jobs/'+job['id'])['status']=='done'
     assert (call('GET','export')['sessions'][0]['id'])==session['id']
+    assert call('GET',history,headers=second)['entries'][0]['chat']==chat
+    evidence['cross_device_history_after_restart']=True
     assert call('GET','visual-study')[0]['result']==retry
     evidence['visual_progress_private_and_persistent']=True
     resumed=call('POST','assessments',json={'pack_id':'mock-a'})
@@ -181,7 +195,7 @@ try:
     assert client.get('sessions').status_code==401
     client.headers['Authorization']='Bearer '+other['token']
     call('DELETE','account',json={'account_id':other['user']['id']})
-    for table in ['users','tokens','uploads','learning_sessions','jobs','visual_progress','assessment_attempts','review_quotas']:
+    for table in ['users','tokens','uploads','learning_sessions','jobs','visual_progress','assessment_attempts','review_quotas','chat_shelves','cloud_chats']:
         assert int(compose('exec','-T','db','psql','-U','coach','-d','coach','-tAc',f'SELECT count(*) FROM {table}'))==0,table
     evidence['postgres_account_cascades']=True
     print(json.dumps(evidence,ensure_ascii=False,indent=2))

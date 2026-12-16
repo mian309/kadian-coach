@@ -9,7 +9,7 @@ from PIL import Image, ImageOps
 from .formula_structure import compact, tight_crop
 
 
-def _read_views(crop, reader, heights=(48, 68, 86)):
+def _read_views(crop, reader, heights=(48, 68, 86), minimum=.75):
     readings = []
     for height in heights:
         width = round(height * crop.width / crop.height)
@@ -20,7 +20,7 @@ def _read_views(crop, reader, heights=(48, 68, 86)):
         if len(found) != 1:
             return []
         text, score = found[0]
-        if not math.isfinite(score) or not .75 <= score <= 1:
+        if not math.isfinite(score) or not minimum <= score <= 1:
             return []
         readings.append((compact(text), float(score)))
     return readings
@@ -131,7 +131,7 @@ def handwritten_line(image, reader):
         return None
     if light_ink and .65 < core.width/core.height < 1.45:
         return _board_fraction(gray, reader)
-    if not 1.15 <= core.width/core.height <= 8:
+    if not .90 <= core.width/core.height <= 8:
         return None
     mask = (np.asarray(core) < 118).astype('uint8')
     if not .012 < mask.mean() < .30:
@@ -145,8 +145,19 @@ def handwritten_line(image, reader):
         from .formula_layout import detect_layout
         if detect_layout(image):
             return None
+    if core.width/core.height < 1.15 and not 6 <= len(boxes) <= 8:
+        return None
     readings = _read_views(core, reader)
-    if not readings:
+    if len(boxes) >= 6:
+        from .formula_marks import notation
+
+        def read(crop, heights=(48, 68, 86), minimum=.75):
+            return _read_views(crop, reader, heights, minimum)
+
+        checked = notation(core, boxes, readings, read)
+        if checked:
+            return checked
+    if not readings or core.width/core.height < 1.15:
         return None
     texts, scores = zip(*readings)
     bars = _paired_bars(texts, boxes, core.height)

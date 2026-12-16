@@ -40,6 +40,23 @@ class User(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=now)
 
 
+class ChatShelf(Base):
+    __tablename__ = 'chat_shelves'
+    owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean)
+    revision: Mapped[int] = mapped_column(Integer)
+    epoch: Mapped[int] = mapped_column(Integer)
+
+
+class CloudChat(Base):
+    __tablename__ = 'cloud_chats'
+    owner_id: Mapped[str] = mapped_column(ForeignKey('users.id', ondelete='CASCADE'), primary_key=True)
+    id: Mapped[str] = mapped_column(String(32), primary_key=True)
+    version: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, index=True)
+    content: Mapped[dict] = mapped_column(JSON)
+
+
 class Token(Base):
     __tablename__ = 'tokens'
     id: Mapped[str] = mapped_column(String(64), primary_key=True)

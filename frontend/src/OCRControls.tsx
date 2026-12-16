@@ -1,4 +1,4 @@
-import { useId } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { OCRReview } from './api';
 import { MathBlock } from './components';
 
@@ -48,7 +48,12 @@ export function OCRControls({
   );
 }
 
-export function ReviewPrompt({ review, disabled, onChoose, onManual }: {
+export function ReviewPrompt({
+  review,
+  disabled,
+  onChoose,
+  onManual,
+}: {
   review: OCRReview;
   disabled: boolean;
   onChoose: (value: string) => void;
@@ -59,14 +64,25 @@ export function ReviewPrompt({ review, disabled, onChoose, onManual }: {
     <section className="ocr-review" aria-label="识别待核对" aria-live="polite">
       <strong>{candidate ? '待核对 · 尚未填入' : '分母不清楚 · 请补写'}</strong>
       <p>{prompt}</p>
-      {candidate && <div className="review-math"><MathBlock value={candidate} /></div>}
+      {candidate && (
+        <div className="review-math">
+          <MathBlock value={candidate} />
+        </div>
+      )}
       <div className="review-options">
         {candidate && (
-          <button type="button" className="button primary" disabled={disabled}
-            onClick={() => onChoose(candidate)}>采用候选并编辑</button>
+          <button
+            type="button"
+            className="button primary"
+            disabled={disabled}
+            onClick={() => onChoose(candidate)}
+          >
+            采用候选并编辑
+          </button>
         )}
-        <button type="button" className="button secondary" disabled={disabled}
-          onClick={onManual}>手动填写</button>
+        <button type="button" className="button secondary" disabled={disabled} onClick={onManual}>
+          手动填写
+        </button>
       </div>
     </section>
   );
@@ -81,20 +97,47 @@ type PreviewProps = {
 };
 
 export function FormulaPreview({ text, original, alternate, onChoose, disabled }: PreviewProps) {
+  const container = useRef<HTMLDivElement>(null);
+  const [wide, showHint] = useState(false);
+  useEffect(() => {
+    const area = container.current;
+    if (!area) return;
+    const check = () => {
+      const math = area.querySelector<HTMLElement>('.math-block');
+      showHint(!!math && math.scrollWidth > math.clientWidth + 2);
+    };
+    check();
+    const size = new ResizeObserver(check);
+    const changes = new MutationObserver(check);
+    size.observe(area);
+    changes.observe(area, { childList: true, subtree: true });
+    return () => {
+      size.disconnect();
+      changes.disconnect();
+    };
+  }, [text]);
   if (!text?.trim()) return null;
   // A case choice may only replace the untouched, single OCR expression.
-  const options = original && alternate && (text === original || text === alternate)
-    ? [original, alternate].sort((a, b) => Number(a.startsWith('X')) - Number(b.startsWith('X')))
-    : [];
+  const options =
+    original && alternate && (text === original || text === alternate)
+      ? [original, alternate].sort((a, b) => Number(a.startsWith('X')) - Number(b.startsWith('X')))
+      : [];
   return (
-    <div className="ocr-typeset">
-      <span>公式预览 · 请与原稿核对</span>
+    <div className="ocr-typeset" ref={container}>
+      <span>公式预览 · {wide ? '左右滑动查看完整公式' : '请与原稿核对'}</span>
       <MathBlock value={text} />
       {onChoose && options.length > 0 && (
         <div className="ocr-case" role="group" aria-label="核对手写字母大小写">
-          {options.map(value => (
-            <button type="button" key={value} aria-pressed={text === value} disabled={disabled}
-              onClick={() => { if (value !== text) onChoose(value); }}>
+          {options.map((value) => (
+            <button
+              type="button"
+              key={value}
+              aria-pressed={text === value}
+              disabled={disabled}
+              onClick={() => {
+                if (value !== text) onChoose(value);
+              }}
+            >
               {text === value && <b aria-hidden="true">✓</b>}
               {value.startsWith('x') ? '小写 x' : '大写 X'}
             </button>
