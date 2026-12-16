@@ -1,11 +1,11 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Camera, Keyboard, PenLine, ScanLine, Upload } from 'lucide-react';
-import { api, type Health } from './api';
+import { api, type Health, type OCRReview } from './api';
 import { fields, size, type Answer, type Question } from './assessment';
 import { CropImage, Handwriting, type Stroke } from './components';
 import { MathKeys } from './MathKeys';
 import { editedPreview, preparePhoto } from './photo';
-import { OCRControls, FormulaPreview } from './OCRControls';
+import { OCRControls, FormulaPreview, ReviewPrompt } from './OCRControls';
 import { recognizeSteps } from './recognition';
 import { choosePhoto } from './writing';
 import { useResource } from './useResource';
@@ -23,6 +23,8 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
   const [picture, setPicture] = useState<{ id: string; url: string }>();
   const [crop, setCrop] = useState<number[] | null>(null);
   const [format, setFormat] = useState<'text' | 'formula'>('text');
+  const [review, setReview] = useState<OCRReview>();
+  const editor = useRef<HTMLTextAreaElement>(null);
   const [preview, setPreview] = useState('');
   const [original, setOriginal] = useState('');
   const [caseAlternative, setCaseAlternative] = useState<string>();
@@ -61,6 +63,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
   async function read(file?: File) {
     if (busy) return;
     setBusy(true);
+    setReview(undefined);
     setNote('');
     try {
       let id = picture?.id;
@@ -79,7 +82,20 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
       const result = await recognizeSteps(id, format, file ? null : crop, () => alive.current);
       if (!alive.current || !result) return;
       const text = result.steps.join('\n') || result.text;
-      if (text.trim()) {
+      if (!text.trim()) {
+        setCaseAlternative(undefined);
+        setIsFormula(format === 'formula');
+        if (editedPreview(preview, original)) {
+          setNote('新选区未得到可直接填入的内容，已保留你修改过的文字。');
+          return;
+        }
+        setPreview('');
+        setOriginal('');
+        if (result.review) {
+          setReview(result.review);
+          return;
+        }
+      } else {
         setCaseAlternative(result.case_alternative);
         setOriginal(text);
         setPreview(text);
@@ -119,6 +135,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
     setCaseAlternative(undefined);
     setOriginal('');
     setIsFormula(false);
+    setReview(undefined);
     setPicture(undefined);
     setPreview('');
     setNote('');
@@ -161,7 +178,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
           </p>
           <OCRControls
             mode={format}
-            onChange={setFormat}
+            onChange={next => { setFormat(next); setReview(undefined); }}
             enabled={hasFormula}
             busy={busy || !!decision}
             picture={!!picture}
@@ -213,7 +230,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
             src={picture.url}
             crop={crop}
             busy={busy || !!decision}
-            onChange={setCrop}
+            onChange={area => { setCrop(area); setReview(undefined); }}
           />
           <button
             type="button"
@@ -234,6 +251,16 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
               <PenLine size={16} />
               继续手写
             </button>
+          )}
+          {review && !preview.trim() && (
+            <ReviewPrompt review={review} disabled={busy || !!decision}
+              onManual={() => { setReview(undefined); editor.current?.focus(); }}
+              onChoose={text => {
+                setPreview(text);
+                setReview(undefined);
+                setNote('请对照原图修改后，再确认追加到过程。');
+                editor.current?.focus();
+              }} />
           )}
           {isFormula && (
             <FormulaPreview text={preview} original={original} alternate={caseAlternative}
@@ -259,12 +286,13 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
           <label>
             核对识别文字
             <textarea
+              ref={editor}
               value={preview}
               disabled={busy || !!decision}
               rows={4}
               maxLength={3000}
               placeholder="请对照图片修正后再加入"
-              onChange={(e) => setPreview(e.target.value)}
+              onChange={(e) => { setReview(undefined); setPreview(e.target.value); }}
             />
           </label>
           {combined.length > 3000 && <p role="alert">合并后超过 3000 字，请缩短文字。</p>}

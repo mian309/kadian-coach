@@ -234,3 +234,21 @@
 .answer-sheet .ocr-note {font-size:14px; line-height:1.6; overflow-wrap:anywhere; color:#365865;}
 .answer-sheet .ocr-note p {font-size:13px; margin:5px 0;}
 .answer-sheet .ocr-note > div {min-width:0;}
+
+.ocr-review {
+  display:grid; gap:10px; margin:12px 0; padding:14px; min-width:0;
+  grid-template-columns:minmax(0,1fr); border:1px solid #e6c881;
+  border-radius:12px; background:#fff9eb; color:#6a4312;
+}
+.ocr-review > strong {font-size:15px; line-height:1.45;}
+.ocr-review > p {margin:0; color:#614716; font-size:14px; line-height:1.6;}
+.ocr-review .review-math {
+  overflow-x:auto; padding:8px; border-radius:8px; background:#fff;
+  color:#152e3e; text-align:center; font-size:17px;
+}
+.review-options {display:flex; gap:8px; flex-wrap:wrap;}
+.review-options .button {min-height:44px; flex:1 0 auto; padding:10px; font-size:14px;}
+@media(max-width:360px) {
+  .ocr-review {padding:10px;}
+  .review-options .button {flex-basis:100%;}
+}

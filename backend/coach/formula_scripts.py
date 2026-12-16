@@ -94,7 +94,7 @@ def _parts(image):
     return result
 
 
-def _expression(parts, variable, reader):
+def _expression(parts, variable, reader, *, index_reader=_digit):
     # Require every source column to be consumed. Never trim an unmatched
     # trailing digit (e.g. a second index) or an incomplete product.
     values = []
@@ -122,7 +122,7 @@ def _expression(parts, variable, reader):
             lo, bottom, sub = scripts[-1]
             if lo <= y+.10*h or bottom < t-.15*h:
                 return None
-            index = _digit(sub, reader)
+            index = index_reader(sub, reader)
             if not index:
                 return None
             term = variable + '_{' + index + '}'
@@ -146,6 +146,62 @@ def _expression(parts, variable, reader):
             return None
     return ''.join(values) if prior != 'start' else None
 
+
+
+def _verified_index(image, reader):
+    from .formula_evidence import source_digit
+    digit = _digit(image, reader)
+    if digit or image.height > 12:
+        return digit
+    # A narrow index can lose its serifs. Require independent nearest-neighbour
+    # and bicubic readings before checking the full expression at other sizes.
+    a, b = source_digit(image, reader), _read_token(image, reader)
+    if a and b and a[0] == b[0] and min(b[1]) >= .94:
+        return a[0]
+    return None
+
+
+def column_polynomial(image, sides, reader):
+    """Read a fully segmented assignment without loading the LaTeX decoder."""
+    from PIL import Image
+    from .formula_polynomial import text_supports_polynomial, polynomial_ink_support
+    from .formula_structure import read_consensus
+    from .formula_tiny import polynomial_expression
+
+    left, right = (tight_crop(image.crop(b)) for b in sides)
+    if left is None or right is None or unsupported_faint_marks(image):
+        return None
+    parts = _parts(right)
+    if not 5 <= len(parts) <= 24 or not any(len(col) == 2 for col in parts):
+        return None
+    label = _read_token(left, reader)
+    if not label or min(label[1]) < .94 or not re.fullmatch(r'[A-Za-z]\([A-Za-z]\)', label[0]):
+        return None
+    # Text OCR cannot distinguish a bold vector from an italic variable.
+    # Only bypass the full decoder for positively matched italic glyphs.
+    heading_parts = _parts(left)
+    if len(heading_parts) != 4 or any(len(p) != 1 for p in heading_parts):
+        return None
+    if _glyph(heading_parts[2][0][2], .78) != label[0][2]:
+        return None
+    sign = ''
+    if len(parts[0]) == 1 and operator_matches(parts[0][0][2], '-'):
+        sign, parts = '-', parts[1:]
+    expression = _expression(parts, label[0][2], reader, index_reader=_verified_index)
+    if not expression or not polynomial_expression(sign + expression):
+        return None
+    value = sign + expression
+    for scale in (2, 3):
+        lhs, rhs = (crop.resize((crop.width*scale, crop.height*scale), Image.Resampling.LANCZOS)
+                    for crop in (left, right))
+        heading = read_consensus(lhs, reader, minimum=.9)
+        reading = read_consensus(rhs, reader, minimum=.9)
+        if not heading or heading[0] != label[0] or not reading or not text_supports_polynomial(reading[0], value):
+            return None
+        if not polynomial_ink_support(rhs, value, reader, verify_symbols=True,
+                                      allow_cubic=True, original_image=right):
+            return None
+    return {'text': label[0] + '=' + value, 'method': 'column-polynomial', 'scales': [2, 3]}
 
 def _powered_fraction(rhs, bar, variable, reader):
     left, y, width, height, _ = map(int, bar)

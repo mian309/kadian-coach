@@ -159,6 +159,34 @@ async (page, base = 'http://127.0.0.1:8765/') => {
       String.raw`\left[\begin{array}{ccc|c}1&0&-2&5\\0&1&3&-4\end{array}\right]`,
     );
     await recognize(() => photo.setInputFiles('evaluation/formula-ocr/ink/ink-1.png'), '2+3=4');
+    const review = page.getByRole('region', { name: '识别待核对' });
+    for (const name of ['tiny-nested-missing-small', 'four-wide-zero-small', 'four-y-double-tiny']) {
+      await photo.setInputFiles('evaluation/formula-ocr/images/' + name + '.png');
+      await review.waitFor({ timeout: 90000 });
+      check(!(await first.inputValue()) && await button('找到我的卡点').isDisabled(), 'automatic promotion');
+      if (name.includes('missing')) {
+        check((await review.innerText()).includes('内层') && !(await button('采用候选并编辑').count()),
+          'invented denominator');
+        await click('手动填写');
+      } else {
+        await review.locator('.katex').first().waitFor();
+        check(!await review.locator('.katex-error').count(), 'review math rendering');
+        check(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), 'review width');
+        if (name.includes('zero')) {
+          await first.fill('保留手动修改');
+          check(!await review.count(), 'stale candidate');
+          await first.fill('');
+        } else {
+          await click('采用候选并编辑');
+          check(await first.inputValue() === 'g(y)=y_{11}^2+y_{12}^2', 'small index');
+          check(!(await confirm.isChecked()) && await button('找到我的卡点').isDisabled(), 'missing review gate');
+          await confirm.check();
+          await first.fill('修改下标');
+          check(!(await confirm.isChecked()), 'old confirmation');
+        }
+      }
+      await review.waitFor({ state: 'hidden' });
+    }
     check(
       await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
       'mobile overflow',

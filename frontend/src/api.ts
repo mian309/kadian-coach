@@ -182,7 +182,14 @@ export type Health = {
   };
   retention_days: number;
 };
+export type OCRReview = {
+  kind: 'lookalikes' | 'double-index' | 'missing-denominator' | 'handwriting';
+  prompt: string;
+  candidate?: string;
+};
+
 export type OCRResult = {
+  review?: OCRReview;
   text: string;
   steps: string[];
   lines: { text: string; confidence: number; uncertain: boolean }[];

@@ -82,6 +82,31 @@ def request(address, image):
         raise OCRInputError(FAILED) from exc
 
 
+def _worker_model():
+    """Constrain the three ONNX sessions only in the one-shot worker.
+
+    RapidLaTeXOCR 0.0.9 builds its sessions internally, with no options
+    argument. Restore the factory even if a weight fails to load. Never call
+    this adapter in the threaded API process.
+    """
+    from rapid_latex_ocr import LaTeXOCR, utils_load
+    factory = utils_load.SessionOptions
+
+    def low_memory_options():
+        options = factory()
+        options.intra_op_num_threads = 1
+        options.inter_op_num_threads = 1
+        options.enable_mem_pattern = False
+        options.add_session_config_entry('session.intra_op.allow_spinning', '0')
+        return options
+
+    try:
+        utils_load.SessionOptions = low_memory_options
+        return LaTeXOCR()
+    finally:
+        utils_load.SessionOptions = factory
+
+
 class _FormulaDecoder:
     """One per request. Do not import or load weights for simple text-only paths."""
     def __init__(self):
@@ -89,8 +114,7 @@ class _FormulaDecoder:
 
     def _get(self):
         if self._model is None:
-            from rapid_latex_ocr import LaTeXOCR
-            self._model = LaTeXOCR()
+            self._model = _worker_model()
         return self._model
 
     def __getattr__(self, name):

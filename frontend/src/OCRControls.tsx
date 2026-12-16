@@ -1,4 +1,5 @@
 import { useId } from 'react';
+import type { OCRReview } from './api';
 import { MathBlock } from './components';
 
 type Mode = 'text' | 'formula';
@@ -44,6 +45,30 @@ export function OCRControls({
         {picture && ' 切换后点「重新识别选区」。'}
       </p>
     </div>
+  );
+}
+
+export function ReviewPrompt({ review, disabled, onChoose, onManual }: {
+  review: OCRReview;
+  disabled: boolean;
+  onChoose: (value: string) => void;
+  onManual: () => void;
+}) {
+  const { candidate, prompt } = review;
+  return (
+    <section className="ocr-review" aria-label="识别待核对" aria-live="polite">
+      <strong>{candidate ? '待核对 · 尚未填入' : '分母不清楚 · 请补写'}</strong>
+      <p>{prompt}</p>
+      {candidate && <div className="review-math"><MathBlock value={candidate} /></div>}
+      <div className="review-options">
+        {candidate && (
+          <button type="button" className="button primary" disabled={disabled}
+            onClick={() => onChoose(candidate)}>采用候选并编辑</button>
+        )}
+        <button type="button" className="button secondary" disabled={disabled}
+          onClick={onManual}>手动填写</button>
+      </div>
+    </section>
   );
 }
 

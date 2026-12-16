@@ -156,6 +156,21 @@ try:
         else:
             assert recognized['raw_text'] and recognized['alternatives'],recognized
         evidence['structured_formula_jobs'].append({'id':sample_id,'text':recognized['text'],'method':method})
+    evidence['review_jobs'] = []
+    for name, kind in [('four-wide-zero-small', 'lookalikes'), ('four-y-double-tiny', 'double-index'),
+                       ('tiny-nested-missing-small', 'missing-denominator')]:
+        sample = next(r for r in manifest if r['id'] == name)
+        data = (root/'evaluation/formula-ocr'/sample['image']).read_bytes()
+        upload = call('POST', 'uploads', files={'file': (name+'.png', data, 'image/png')})
+        job = call('POST', 'uploads/'+upload['id']+'/recognize', json={'mode': 'formula'})
+        result = wait_job(job['id'])['result']
+        assert result['review']['kind'] == kind and result['needs_confirmation']
+        assert not result['steps'] and not result['text'] and not result['alternatives']
+        if kind == 'missing-denominator':
+            assert not result['review'].get('candidate')
+        else:
+            assert matches(result['review']['candidate'], sample)
+        evidence['review_jobs'].append(name)
     call('DELETE','account',json={'account_id':auth['user']['id']})
     assert client.get('sessions').status_code==401
     client.headers['Authorization']='Bearer '+other['token']

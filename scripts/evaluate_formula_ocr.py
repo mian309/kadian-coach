@@ -77,10 +77,9 @@ def main():
         if not args.isolated:
             return providers.recognize(str(path), 'formula')
         from coach.formula_images import recognize_formula
-        from rapid_latex_ocr import LaTeXOCR
+        from coach.formula_socket import _FormulaDecoder, worker_image
         if providers._formula_model is None:
-            providers._formula_model = LaTeXOCR()
-        from coach.formula_socket import worker_image
+            providers._formula_model = _FormulaDecoder()
         image = worker_image(providers._ocr_image(str(path), None))
         return recognize_formula(providers._formula_model, image, providers._read_formula_text,
                                  isolated=True)
@@ -110,6 +109,14 @@ def main():
             record.update(previous=result.get('previous_text',result['text']),
                           previous_match=matches(result.get('previous_text',result['text']),row),
                           structure=result.get('structure'))
+            review = result.get('review', {})
+            if review:
+                record['review'] = review
+                record['review_match'] = matches(review.get('candidate', ''), row)
+            if row.get('must_abstain'):
+                record['withheld'] = (result['needs_confirmation'] and not result['text']
+                                      and not result['steps'] and not result['raw_text']
+                                      and not result['alternatives'] and not result.get('structure'))
             record['notation_normalized']=result.get('notation_normalized',False)
         except Exception as exc:
             record.update(error=type(exc).__name__, match=False)
@@ -122,7 +129,17 @@ def main():
               'matches': sum(r['match'] for r in results), 'results': results,
               'previous_matches': sum(r.get('previous_match',False) for r in results),
               'previous_regressions': [r['id'] for r in results if r.get('previous_match') and not r['match']]}
-    report['unexpected_promotions']=[r['id'] for r in results if r['must_abstain'] and r.get('structure')]
+    guarded = [r for r in results if r['must_abstain']]
+    report['unexpected_promotions'] = [r['id'] for r in guarded if not r.get('withheld')]
+    report['review_matches'] = sum(r.get('review_match', False) for r in guarded)
+    report['review_failures'] = []
+    for r in guarded:
+        review = r.get('review', {})
+        complete = '{}' not in r['expected']
+        valid = (r.get('review_match') and review.get('kind') in ('lookalikes', 'double-index')
+                 if complete else review.get('kind') == 'missing-denominator' and not review.get('candidate'))
+        if not valid or not review.get('prompt'):
+            report['review_failures'].append(r['id'])
     if baseline:
         report.update(compare_baseline(results, baseline, historical=True))
     frozen = json.loads((ROOT/'evaluation/formula-ocr/baseline-v1.16.1.json').read_bytes())
@@ -184,7 +201,7 @@ def main():
     if args.check and (
             not all(row['passed'] for row in ink + camera + freehand) or len(camera) != 30 or len(freehand) != 8
             or any('error' in r or (r['required'] and not r['match']) for r in results)
-            or report['missed_targets'] or report['unexpected_promotions'] or report.get('regressions') or report['previous_regressions']
+            or report['review_failures'] or report['missed_targets'] or report['unexpected_promotions'] or report.get('regressions') or report['previous_regressions']
             or any(data.get(k) for data in [report, report['v1.16.1']]
                    for k in ('baseline_regressions', 'baseline_fixture_changes'))
             or not report['text_after_formula']['passed']):

@@ -192,6 +192,18 @@ def large_equation(image, reader, single):
 def recognize_formula(model, image, text_reader=None, *, isolated=False):
     started = time.perf_counter()
     from .formula_photo import correct_lighting
+    if text_reader is not None and min(image.size) >= 115:
+        try:
+            from .formula_handwriting import handwritten_line
+            from .formula_review import review_result
+            reading = handwritten_line(image, text_reader)
+            if reading:
+                result = review_result(reading) if 'kind' in reading else _structural_result(reading)
+                result['elapsed'] = time.perf_counter() - started
+                return result
+        except Exception as exc:
+            import logging
+            logging.getLogger('coach.ocr').warning('Handwriting fallback unavailable: %s', type(exc).__name__)
     corrected = correct_lighting(image)
     result = _recognize(model, corrected, text_reader, isolated)
     if corrected is not image:
@@ -211,6 +223,8 @@ def _structural_result(structure):
         result['warnings'] = ['手写 x 和 X 容易混淆，请核对大小写、上下标和乘号。']
         result['case_alternative'] = structure['case_alternative']
         result['alternatives'] = [{'label': '另一种大小写', 'text': structure['case_alternative']}]
+    elif structure['method'] == 'handwritten-line':
+        result['warnings'] = ['已按三个尺寸核对单行笔迹。请检查字母大小写、乘号和正负号。']
     elif structure['method'] == 'ink-fractions':
         result['warnings'] = ['已按横线分开读取，请逐项核对分子、分母和运算符。']
     return result
@@ -219,6 +233,14 @@ def _structural_result(structure):
 def _recognize(model, image, text_reader, isolated):
     attempted_structure = False
     if text_reader is not None:
+        try:
+            from .formula_review import review_formula
+            review = review_formula(image, text_reader)
+            if review:
+                return review
+        except Exception as exc:
+            import logging
+            logging.getLogger('coach.ocr').warning('Formula review unavailable: %s', type(exc).__name__)
         try:
             from .formula_ink import large_ink
             ink = large_ink(image, text_reader)
@@ -242,6 +264,20 @@ def _recognize(model, image, text_reader, isolated):
                 from .formula_print import printed_matrix
                 from .formula_scripts import packed_fractions
                 fast = printed_matrix(image, text_reader) or packed_fractions(image, text_reader)
+            if fast is None:
+                from .formula_complex import fraction_matrix_layout, fraction_matrix
+                grid = fraction_matrix_layout(image)
+                if grid:
+                    fast = fraction_matrix(image, grid, lambda c: single_formula(model, c), text_reader)
+            if fast is None and image.height <= 180 and image.width <= 960:
+                # A small scripted function can otherwise spend most of its
+                # budget on a repetitive whole-image decode. Require typeface
+                # and independent symbol/position checks at two more scales.
+                from .formula_tiny_layout import local_equation_sides
+                from .formula_scripts import _parts, column_polynomial
+                sides = local_equation_sides(image)
+                if sides and any(len(col) == 2 for col in _parts(image.crop(sides[1]))):
+                    fast = column_polynomial(image, sides, text_reader)
         except Exception:
             fast = None
         if fast:

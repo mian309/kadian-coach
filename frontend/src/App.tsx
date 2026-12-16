@@ -90,7 +90,7 @@ import { CHAPTERS } from "./course";
 import { inputCue } from "./guideSteps";
 import { choosePhoto, writingCue } from "./writing";
 import { preparePhoto } from "./photo";
-import { FormulaPreview, OCRControls } from "./OCRControls";
+import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
 import { MathKeys } from "./MathKeys";
 
@@ -452,6 +452,8 @@ export default function App() {
     navigate("workspace");
   }, true);
   const updateStep = (index: number, text: string) => {
+    if (ocr?.review) setOCR(null);
+    if (uploadId) setConfirmed(false);
     setSteps((old) => old.map((s, i) => (i === index ? text : s)));
     setDirty(true);
   };
@@ -650,6 +652,10 @@ export default function App() {
     if (result.steps.length) {
       setSteps(result.steps.slice(0, 30));
       setDirty(true);
+    } else if (result.review) {
+      // A review never replaces a typed step. Clear only an untouched old OCR result.
+      if (!hasOwnSteps) setSteps(["", ""]);
+      else setNotice("新选区需要核对，已保留你修改过的步骤。");
     } else {
       setNotice("没有读到清晰内容。请框选完整的步骤或公式重试，也可以对照原稿手动输入。");
     }
@@ -1135,12 +1141,12 @@ export default function App() {
                         ))}
                       </div>
                       {!session && (image || inputMode === "photo" || inputMode === "handwriting") && (
-                        <OCRControls mode={ocrMode} onChange={setOCRMode} busy={!!busy} picture={!!image}
+                        <OCRControls mode={ocrMode} onChange={mode => { setOCRMode(mode); if (ocr?.review) setOCR(null); }} busy={!!busy} picture={!!image}
                           enabled={health?.providers.formula_ocr_installed} />
                       )}
                       {image ? (
                         <div className="image-input">
-                          <CropImage key={image} src={image} crop={crop} busy={!!busy} onChange={setCrop} />
+                          <CropImage key={image} src={image} crop={crop} busy={!!busy} onChange={region => { setCrop(region); if (ocr?.review) setOCR(null); }} />
                           <button
                             className="text-button full"
                             disabled={!!busy}
@@ -1228,12 +1234,23 @@ export default function App() {
                           <span>原稿由当前学习服务器识别，仅自己可见，30 天后清理</span>
                         </div>
                       )}
+                      {ocr?.review && !steps.some(s => s.trim()) && (
+                        <ReviewPrompt review={ocr.review} disabled={!!busy || atRevisionLimit}
+                          onManual={() => { setOCR(null); setConfirmed(false); focusStep(0); }}
+                          onChoose={value => {
+                            updateStep(0, value);
+                            setConfirmed(false);
+                            setOCR({...ocr, review: undefined, steps: [value], text: value,
+                              note: "已采用候选，请对照原图修改后再确认。"});
+                            focusStep(0);
+                          }} />
+                      )}
                       {ocr?.mode === "formula" && (
                         <FormulaPreview text={steps[0]} original={ocr.text} alternate={ocr.case_alternative}
                           disabled={!!busy || atRevisionLimit}
                           onChoose={text => { updateStep(0, text); setConfirmed(false); }} />
                       )}
-                      {ocr && (
+                      {ocr && !ocr.review && (
                         <div className="ocr-note">
                           <ScanLine size={16} />
                           <div>
