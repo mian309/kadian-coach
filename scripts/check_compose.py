@@ -29,13 +29,21 @@ def call(method,path,**kwargs):
     response.raise_for_status()
     return response.json()
 
-def wait_job(job_id):
+def wait_job(job_id, *, review_kind=None):
     deadline=time.monotonic()+175
     while time.monotonic()<deadline:
         value=call('GET','jobs/'+job_id)
         if value['status'] in ('done','failed'):
             assert value['status']=='done',value
-            assert value['result']['text'].strip(),value
+            result = value['result']
+            if review_kind is None:
+                assert result['text'].strip() and not result.get('review'), value
+            else:
+                review = result['review']
+                assert review['kind'] == review_kind and review['prompt'].strip(), value
+                assert result['needs_confirmation'] and result['preprocessing']['review_only'], value
+                assert not any(result[k] for k in ('text', 'raw_text', 'steps', 'alternatives')), value
+                assert not result.get('structure'), value
             return value
         time.sleep(2)
     raise AssertionError('OCR task did not finish before its deadline')
@@ -163,9 +171,7 @@ try:
         data = (root/'evaluation/formula-ocr'/sample['image']).read_bytes()
         upload = call('POST', 'uploads', files={'file': (name+'.png', data, 'image/png')})
         job = call('POST', 'uploads/'+upload['id']+'/recognize', json={'mode': 'formula'})
-        result = wait_job(job['id'])['result']
-        assert result['review']['kind'] == kind and result['needs_confirmation']
-        assert not result['steps'] and not result['text'] and not result['alternatives']
+        result = wait_job(job['id'], review_kind=kind)['result']
         if kind == 'missing-denominator':
             assert not result['review'].get('candidate')
         else:
