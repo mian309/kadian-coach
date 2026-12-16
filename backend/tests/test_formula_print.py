@@ -130,8 +130,12 @@ def test_limited_generation_never_returns_partial_answer_or_changes_shared_decod
 
     model = SimpleNamespace(encoder_decoder=Decoder(), temperature=.001,
                             tokenizer=SimpleNamespace(token2str=lambda _: ['OK']), post_process=str)
-    assert _decode(model, 7, 160) == ''
-    assert _decode(model, 2, 160) == 'OK'
+    metadata = {}
+    assert _decode(model, 7, 160, metadata) == ''
+    assert metadata == {'raw_sequence_truncated': True}
+    metadata = {}
+    assert _decode(model, 2, 160, metadata) == 'OK'
+    assert metadata == {}
     assert model.encoder_decoder.max_seq_len == 512
 
 

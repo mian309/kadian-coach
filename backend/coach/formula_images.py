@@ -40,7 +40,7 @@ def normalize_formula_image(image):
                         'matrix_like': matrix_like, 'glyph_height': glyph_height}
 
 
-def _decode(model, tensor, limit):
+def _decode(model, tensor, limit, raw_metadata=None):
     # The ONNX sessions are shared. Only the request-local wrapper receives
     # a shorter token budget. A partial sequence is never a valid candidate.
     from copy import copy
@@ -51,6 +51,8 @@ def _decode(model, tensor, limit):
         decoder.max_seq_len = limit
     tokens = decoder(tensor, temperature=model.temperature)
     if bounded and tokens.shape[-1] >= limit and tokens[0, -1] != decoder.eos_token:
+        if raw_metadata is not None:
+            raw_metadata['raw_sequence_truncated'] = True
         return ''
     return model.post_process(model.tokenizer.token2str(tokens)[0]).strip()
 
@@ -67,17 +69,21 @@ def single_formula(model, image):
         glyphs = cv2.connectedComponents((np.asarray(image.convert('L')) < 200).astype('uint8'))[0]-1
         if 0 < glyphs <= 40:
             limit = 160
+    raw_metadata = {}
     if limit < 512:
-        original = _decode(model, model.loop_image_resizer(model.load_img(raw.getvalue())), limit)
+        original = _decode(model, model.loop_image_resizer(model.load_img(raw.getvalue())), limit, raw_metadata)
     else:
         original, _ = model(raw.getvalue())
         original = original.strip()
     normalized, metadata = normalize_formula_image(image)
+    metadata.update(raw_metadata)
     selected = original
     warnings = []
-    if not original:
+    if metadata.get('raw_sequence_truncated'):
+        warnings.append('整图识别超出长度限制，已丢弃不完整的内容。请对照原稿核对，必要时分行裁剪。')
+    elif not original:
         warnings.append('整图没有得到完整公式，请核对原图，必要时分行裁剪。')
-    if metadata.get('glyph_height', 10) < 10:
+    if original and metadata.get('glyph_height', 10) < 10:
         warnings.append('原图字符较小，已保留原模型结果；建议上传更清晰的原图，不要仅放大模糊图片。')
     if metadata['applied']:
         try:

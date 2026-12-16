@@ -146,7 +146,15 @@ try:
         else:
             assert recognized['structure']['method']==method,recognized
         assert recognized['needs_confirmation'] is True,recognized
-        assert recognized['raw_text'] and recognized['alternatives'],recognized
+        if recognized['preprocessing'].get('raw_sequence_truncated'):
+            # A capped whole-image prediction is not a selectable alternative.
+            # Check the independently verified recovery after Redis and SQL.
+            assert sample_id == 'complex-quadratic-negative-small', recognized
+            assert recognized['raw_text'] == '' and recognized['alternatives'] == [], recognized
+            assert recognized['steps'] == [recognized['text']] and recognized['warnings'], recognized
+            assert len(set(recognized['structure']['scales'])) >= 2, recognized
+        else:
+            assert recognized['raw_text'] and recognized['alternatives'],recognized
         evidence['structured_formula_jobs'].append({'id':sample_id,'text':recognized['text'],'method':method})
     call('DELETE','account',json={'account_id':auth['user']['id']})
     assert client.get('sessions').status_code==401
