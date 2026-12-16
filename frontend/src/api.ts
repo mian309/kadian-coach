@@ -33,7 +33,17 @@ export type Step = {
   channel: string;
   concept_id: string;
 };
+export type ProcessCoach = {
+  version: number;
+  process: 'supported'|'gap'|'coincidence'|'result_only'|'uncertain'|'error'|'in_progress';
+  kind: string;
+  label: string;
+  detail: string;
+  feedback?: string;
+  probe?: {question:string; attempts:number; first_correct:boolean|null; solved:boolean};
+};
 export type Diagnosis = {
+  coach?: ProcessCoach;
   status: string;
   first_issue: number | null;
   steps: Step[];
@@ -70,12 +80,13 @@ export type Session = {
   steps: string[];
   diagnosis: Diagnosis;
   max_hint: number;
+  total_hints?: number;
   hints: Hint[];
   created_at: string;
   updated_at: string;
   last_submitted_at?: string;
   revision_count: number;
-  revisions: { steps: string[]; diagnosis: Diagnosis; at: string }[];
+  revisions: { steps: string[]; diagnosis: Diagnosis; hints?: Hint[]; at: string }[];
   appeals: { reason: string; at: string; status: string }[];
 };
 export type Variant = {
@@ -94,6 +105,8 @@ export type Variant = {
   is_retest: boolean;
 };
 export type Progress = {
+  learning?: { supported:number; result_only:number; hint_attempted:number; hint_repaired:number;
+    probe_attempted:number; probe_first:number };
   excludes_samples?: boolean;
   sessions: number;
   corrected: number;

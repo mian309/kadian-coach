@@ -3,7 +3,7 @@ import type { ExamAction } from './exam';
 
 export const stageLabel = {
   unpracticed: '尚未练习', in_progress: '练习中', needs_repair: '待补强',
-  verified: '推导通过', independent: '独立答对', retained: '复测通过',
+  verified: '结果已核对', independent: '独立答对', retained: '复测通过',
 } as const;
 export type Stage = keyof typeof stageLabel;
 export type TopicProgress = {
@@ -13,7 +13,7 @@ export type TopicProgress = {
 };
 export type Mistake = {
   id: string; concept_id: string; source: 'session' | 'variant' | 'retest' | 'exam';
-  category: string; title: string; step: number | null; reason: string; advice: string;
+  feedback?: string | null; category: string; title: string; step: number | null; reason: string; advice: string;
   at: string; corrected_at: string | null; recovered_by_retry?: boolean; count: number; action: ExamAction;
 };
 export type LearningInsights = {

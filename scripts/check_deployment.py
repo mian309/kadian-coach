@@ -28,6 +28,23 @@ with httpx.Client(base_url=base + '/', timeout=60, trust_env=False) as client:
         assert hint['level'] == 1
         fixed = call('POST', route+'/revise', json={'steps':['det(A)=5'],'expected_revision':0})
         assert fixed['diagnosis']['status'] == 'verified'
+        assert fixed['diagnosis']['coach']['process'] == 'result_only'
+        ambiguity = call('POST', 'api/sessions', json={'exercise_id':'det-04','steps':['det(A)=4*3+2*0=12']})
+        assert ambiguity['diagnosis']['coach']['process'] == 'coincidence'
+        followup = 'api/sessions/' + ambiguity['id'] + '/coach'
+        for version, reply in enumerate(('14', '10')):
+            checked = call('POST', followup, json={'version':version,'revision':0,'reply':reply})
+            probe = checked['diagnosis']['coach']['probe']
+            assert probe['first_correct'] is False and probe['solved'] == bool(version)
+        progress = call('GET', 'api/progress')
+        assert progress['learning']['probe_attempted'] == 1 and progress['independent_attempted'] == 0
+        date = call('GET', 'api/exam')['today']
+        plan = call('POST','api/exam/plan',json={'exam_date':date,'scope':['determinant'],
+                                                 'daily_minutes':30,'expected_version':0})['plan']
+        for paused in (True, False):
+            plan = call('PUT','api/exam/plan/adjustment',json={'paused':paused,
+                                                              'expected_version':plan['version']})['plan']
+            assert plan['paused'] is paused
         variant = call('POST', route+'/variant', json={})
         assert 'answer' not in variant
         # Confirm the deployed grading path without contacting the optional cloud provider.
@@ -72,6 +89,6 @@ with httpx.Client(base_url=base + '/', timeout=60, trust_env=False) as client:
         text = recognize('images/plain-det-clean.png', 'text')
         assert 'det(A)' in text.replace(' ', ''), text
         print(json.dumps({'health':health,'first_issue':1,'revision':'verified','variant_created':True,'assessment_resume_and_self_check':True,
-                          'cloud_review_available':ai['available'],'ocr_text':text,'formula_checks':args.require_formula},ensure_ascii=False))
+                          'coach_probe_and_pause':True,'cloud_review_available':ai['available'],'ocr_text':text,'formula_checks':args.require_formula},ensure_ascii=False))
     finally:
         call('DELETE','api/account',json={'account_id':auth['user']['id']})

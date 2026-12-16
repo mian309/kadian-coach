@@ -52,7 +52,17 @@ def _history(row):
         yield stamp(at), diagnosis
 
 
-def _category(exercise, item):
+def _category(exercise, item, diagnosis):
+    feedback = diagnosis.get('coach', {}).get('feedback')
+    if feedback == 'recognition':
+        return '自报识别有误'
+    if feedback == 'arithmetic':
+        return '自报计算错误'
+    if feedback == 'method':
+        return '其他解法待核对'
+    # Keep established course categories stable. The reason holds the more specific condition.
+    if item.get('issue_label') and exercise['kind'] != 'course':
+        return item['issue_label']
     if item['channel'] == 'rule':
         return '行变换不符' if exercise['kind'] == 'row' else '前提未满足'
     check = exercise.get('_check')
@@ -130,7 +140,7 @@ def _written(rows, archive, stats):
                 del unanswered[key]
         if issue and issue['status'] == 'incorrect':
             step = diagnosis['first_issue'] + 1
-            category = _category(exercise, issue)
+            category = _category(exercise, issue, diagnosis)
             key = f'session:{row.exercise_id}:{step}:{category}'
             if repeated and key in unanswered:
                 continue
@@ -140,9 +150,13 @@ def _written(rows, archive, stats):
             if not can_revise_session(row):
                 action = {'kind': 'exercise', 'id': row.exercise_id}
             elif (current['status'] == 'needs_revision' and current['first_issue'] == step - 1
-                  and _category(exercise, current['steps'][step - 1]) == category):
+                  and _category(exercise, current['steps'][step - 1], current) == category):
                 action['focusIssue'] = True
             _record(archive, key, topic, 'session', category, exercise['title'], issue['reason'], at, action, step)
+            archive[key]['feedback'] = diagnosis.get('coach', {}).get('feedback')
+            if category == '自报识别有误':
+                archive[key]['reason'] = '请先对照原稿，再核验修改后的这一行。'
+                archive[key]['advice'] = '先对照原稿修正识别结果。这里记录的是你的反馈，不代表概念没学会。'
     for at, row in latest.values():
         concept = _EXERCISES[row.exercise_id]['concept_id']
         stats[concept][row.diagnosis['status']].append((at, row.id))
@@ -228,8 +242,12 @@ def _exams(rows, archive, stats, exercises):
 
 
 def _topic(stat, items, generated, exercise):
-    unresolved = [item for item in items if not item['corrected_at']]
-    last_miss = max((item['at'] for item in items), default='')
+    pending = [item for item in items if not item['corrected_at']]
+    # Keep a route back to the scan, but don't treat a reported OCR problem as
+    # evidence against an earlier independent answer or a successful retest.
+    mistakes = [item for item in items if item.get('feedback') != 'recognition']
+    unresolved = [item for item in mistakes if not item['corrected_at']]
+    last_miss = max((item['at'] for item in mistakes), default='')
     last_retest = max(stat['retest'], default='')
     last_independent = max(stat['independent'], default='')
     partial = stat['uncertain'] + stat['in_progress']
@@ -240,8 +258,10 @@ def _topic(stat, items, generated, exercise):
         reason = '独立练习首答正确。' + ('已到三日复测时间。' if stat['due'] else '三日后再换题检验。')
     elif unresolved:
         status, reason = 'needs_repair', '还有未订正的记录。' + unresolved[0]['reason']
+    elif pending and not stat['verified']:
+        status, reason = 'in_progress', '有识别结果待核对，请对照原稿后再提交。'
     elif stat['verified']:
-        status, reason = 'verified', '推导已核验，可能用过提示。下一步尝试独立完成新题。'
+        status, reason = 'verified', '结果已核对，可能用过提示。请回看过程依据，再独立完成新题。'
     elif stat['times']:
         status = 'in_progress'
         if partial:
@@ -256,8 +276,10 @@ def _topic(stat, items, generated, exercise):
         reason += '另有旧题待订正。'
 
     action = exercise
-    if unresolved and not (stat['due'] and status in ('independent', 'retained')):
-        action = unresolved[0]['action']
+    if pending and not (stat['due'] and status in ('independent', 'retained')):
+        action = (unresolved or pending)[0]['action']
+        if not unresolved and status in ('verified', 'independent', 'retained'):
+            reason += '另有原稿待核对。'
     elif stat['due']:
         action = min(stat['due'])[2]
     else:
@@ -269,7 +291,7 @@ def _topic(stat, items, generated, exercise):
                 if session_id in stat['locked']:
                     continue
                 action = {'kind': 'session', 'id': session_id, 'focusIssue': True}
-                prefix = '本专题已有通过核验的推导。' if status == 'verified' else ''
+                prefix = '本专题已有核对正确的结果。' if status == 'verified' else ''
                 if status in ('independent', 'retained'):
                     prefix = reason
                 reason = prefix + ('有步骤暂时不能核验，请对照原稿或拆开重写。' if record in stat['uncertain']
@@ -288,7 +310,7 @@ def _topic(stat, items, generated, exercise):
         'independent': len(stat['independent']) + len(stat['undated_independent']),
         'retest': len(stat['retest']) + len(stat['undated_retest']),
         'uncertain': len(stat['uncertain']), 'exam_total': len(stat['quiz']), 'exam_correct': len(stat['correct']),
-        'mistakes': len(items), 'open': len(unresolved),
+        'mistakes': len(items), 'open': len(pending),
     }
 
 

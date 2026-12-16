@@ -31,7 +31,7 @@ from .knowledge_guides import GUIDES
 from .extensions import public_extension
 from .elimination import TASKS, CHALLENGES, EliminationBody, evaluate as evaluate_elimination
 from .workshop_progress import Mode, ProgressCommand, find_progress, snapshot, execute as execute_progress
-from . import assessments, cloud_review, exam
+from . import assessments, cloud_review, exam, process_coach
 from .storage import AssessmentAttempt, ReviewQuota
 from .practice_selection import can_answer_variant, can_revise_session, last_submission_at
 from .remediation_content import MISCONCEPTIONS, SYNTHESIS_CASES
@@ -95,7 +95,15 @@ class DeleteAccountBody(BaseModel):
     account_id: str = Field(min_length=32, max_length=32)
 
 
+class CoachBody(BaseModel):
+    revision: int = Field(ge=0)
+    version: int = Field(ge=0)
+    reply: str | None = Field(default=None, min_length=1, max_length=80)
+    feedback: Literal['agree', 'arithmetic', 'recognition', 'method', 'unsure'] | None = None
+
+
 class HintBody(BaseModel):
+    expected_revision: int | None = Field(default=None, ge=0)
     level: int = Field(ge=1, le=3)
 
 
@@ -134,6 +142,7 @@ def user_json(user, db=None):
 def session_json(row, full=True):
     data = {'id': row.id, 'exercise_id': row.exercise_id, 'title': get_exercise(row.exercise_id)['title'], 'input_mode': row.input_mode, 'upload_id': row.upload_id, 'diagnosis': row.diagnosis, 'max_hint': row.max_hint, 'created_at': stamp(row.created_at), 'updated_at': stamp(row.updated_at), 'revision_count': len(row.revisions)}
     data['last_submitted_at'] = stamp(last_submission_at(row), timespec='microseconds')
+    data['total_hints'] = process_coach.hint_count(row)
     if full:
         data.update(steps=row.steps, hints=row.hints, events=row.events, appeals=row.appeals, revisions=row.revisions)
     return data
@@ -425,6 +434,10 @@ def create_app(data_dir=None, testing=False):
     def exam_sprint(body: exam.PlanCommand, user=Depends(current_user), db=Depends(db_session)):
         return exam.preview_sprint(db, user.id, body)
 
+    @app.put('/api/exam/plan/adjustment')
+    def exam_adjustment(body: exam.Adjustment, user=Depends(current_user), db=Depends(db_session)):
+        return exam.set_adjustment(db, user.id, body)
+
     @app.post('/api/exam/plan')
     def exam_plan(body: exam.PlanCommand, user=Depends(current_user), db=Depends(db_session)):
         return exam.save_plan(db, user.id, body)
@@ -526,7 +539,7 @@ def create_app(data_dir=None, testing=False):
         if body.upload_id:
             owned(db, Upload, body.upload_id, user)
             if not body.ocr_confirmed: raise HTTPException(409, '请先对照原稿确认识别结果。')
-        diagnosis = assess(exercise, body.steps, testing)
+        diagnosis = process_coach.explain(exercise, assess(exercise, body.steps, testing))
         session = LearningSession(owner_id=user.id, exercise_id=body.exercise_id, upload_id=body.upload_id, steps=body.steps, diagnosis=diagnosis, input_mode=body.input_mode,
                                   events=[{'kind': 'verified', 'at': stamp(now(), timespec='microseconds')}] if diagnosis['status'] == 'verified' else [])
         db.add(session)
@@ -547,14 +560,15 @@ def create_app(data_dir=None, testing=False):
         if body.expected_revision != len(row.revisions):
             raise HTTPException(409, '这份练习已在其他窗口更新，请从学习记录重新打开后再修改。')
         if not can_revise_session(row): raise HTTPException(409, '本次练习已达到修订上限，请新建练习。')
-        diagnosis = assess(get_exercise(row.exercise_id), body.steps, testing)
+        exercise = get_exercise(row.exercise_id)
+        diagnosis = process_coach.explain(exercise, assess(exercise, body.steps, testing))
         revised_at = now()
         changed = db.execute(update(LearningSession).where(
             LearningSession.id == row.id, LearningSession.owner_id == user.id,
             LearningSession.updated_at == row.updated_at
-        ).values(revisions=[*row.revisions, {'steps': row.steps, 'diagnosis': row.diagnosis, 'at': stamp(row.updated_at),
+        ).values(revisions=[*row.revisions, {'steps': row.steps, 'diagnosis': row.diagnosis, 'at': stamp(row.updated_at), 'hints': row.hints,
                                              'revised_at': stamp(revised_at, timespec='microseconds')}],
-                 steps=body.steps, diagnosis=diagnosis, updated_at=revised_at,
+                 steps=body.steps, diagnosis=diagnosis, updated_at=revised_at, hints=[], max_hint=0,
                  events=[*row.events, {'kind': 'verified', 'at': stamp(revised_at, timespec='microseconds')}] if diagnosis['status'] == 'verified' else row.events
         ).execution_options(synchronize_session=False))
         if changed.rowcount != 1:
@@ -564,18 +578,47 @@ def create_app(data_dir=None, testing=False):
         db.refresh(row)
         return session_json(row)
 
+    def update_work(db, row, **values):
+        result = db.execute(update(LearningSession).where(
+            LearningSession.id == row.id, LearningSession.owner_id == row.owner_id,
+            LearningSession.updated_at == row.updated_at
+        ).values(**values, updated_at=now()).execution_options(synchronize_session=False))
+        if result.rowcount != 1:
+            db.rollback()
+            raise HTTPException(409, '作答已变动，请重新打开这份练习。')
+        db.commit()
+        db.refresh(row)
+
+    @app.post('/api/sessions/{session_id}/coach')
+    def coach_feedback(session_id: str, body: CoachBody, user=Depends(current_user), db=Depends(db_session)):
+        row = owned(db, LearningSession, session_id, user)
+        coach = row.diagnosis.get('coach')
+        if not coach or body.revision != len(row.revisions) or body.version != coach['version']:
+            raise HTTPException(409, '作答或追问已更新，请从学习记录重新打开。')
+        if (body.feedback is None) == (body.reply is None):
+            raise HTTPException(422, '一次只提交一条反馈或一个追问答案。')
+        try:
+            current = process_coach.next_coach(get_exercise(row.exercise_id), coach, body.feedback, body.reply)
+        except RuntimeError as exc:
+            raise HTTPException(409, str(exc)) from exc
+        except ValueError as exc:
+            raise HTTPException(422, '请填写一个数或简单算式，不用写等号。') from exc
+        update_work(db, row, diagnosis={**row.diagnosis, 'coach': current})
+        return session_json(row)
+
     @app.post('/api/sessions/{session_id}/hints')
     def hint(session_id: str, body: HintBody, user=Depends(current_user), db=Depends(db_session)):
         row = owned(db, LearningSession, session_id, user)
+        if body.expected_revision is not None and body.expected_revision != len(row.revisions):
+            raise HTTPException(409, '作答已更新，请重新打开练习再看提示。')
         if body.level > row.max_hint+1: raise HTTPException(409, '请先尝试上一层提示，再继续。')
         previous = next((h for h in row.hints if h['level'] == body.level), None)
         if previous: return previous
         concept = row.diagnosis['concept_id']
-        item = {'level': body.level, 'text': get_hints(concept, get_exercise(row.exercise_id))[body.level-1], 'citation': citation(db, user, concept), 'at': stamp(now())}
-        row.max_hint = max(row.max_hint, body.level)
-        row.hints = [*row.hints, item]
-        row.updated_at = now()
-        db.commit()
+        fallback = get_hints(concept, get_exercise(row.exercise_id))[body.level-1]
+        text = process_coach.contextual_hint(row.diagnosis.get('coach', {}), body.level, fallback, row.revisions)
+        item = {'level': body.level, 'text': text, 'citation': citation(db, user, concept), 'at': stamp(now())}
+        update_work(db, row, hints=[*row.hints, item], max_hint=body.level)
         return item
 
     @app.post('/api/sessions/{session_id}/events')
@@ -668,7 +711,7 @@ def create_app(data_dir=None, testing=False):
         for concept_id, card in KNOWLEDGE.items():
             related = [r for r in rows if r.diagnosis['concept_id'] == concept_id]
             tests = [v for v in initial if v.payload['concept_id'] == concept_id and v.first_correct is not None]
-            concepts.append({'id': concept_id, 'title': card['title'], 'sessions': len(related), 'issues': sum(bool(r.diagnosis['first_issue'] is not None or any(x['diagnosis']['first_issue'] is not None for x in r.revisions)) for r in related), 'hints': sum(r.max_hint for r in related), 'independent_correct': sum(v.first_correct is True for v in tests), 'independent_attempted': len(tests)})
+            concepts.append({'id': concept_id, 'title': card['title'], 'sessions': len(related), 'issues': sum(bool(r.diagnosis['first_issue'] is not None or any(x['diagnosis']['first_issue'] is not None for x in r.revisions)) for r in related), 'hints': sum(process_coach.hint_count(r) for r in related), 'independent_correct': sum(v.first_correct is True for v in tests), 'independent_attempted': len(tests)})
         today = exam.local_day()
         counts = Counter(exam.local_day(r.created_at) for r in rows)
         week = []
@@ -682,7 +725,8 @@ def create_app(data_dir=None, testing=False):
             'independent_attempted': sum(v.first_correct is not None for v in initial),
             'retest_correct': sum(v.first_correct is True for v in retests),
             'retest_attempted': sum(v.first_correct is not None for v in retests),
-            'due_count': len(exam.due_tasks(all_variants)), 'hint_count': sum(r.max_hint for r in rows),
+            'due_count': len(exam.due_tasks(all_variants)), 'hint_count': sum(process_coach.hint_count(r) for r in rows),
+            'learning': process_coach.metrics(rows),
             'concepts': concepts, 'week': week,
             'note': '统计本账号保留的自主练习。独立首答与三日复测分别记录。教学示例可在历史中查看，不计入学习进度。',
         }

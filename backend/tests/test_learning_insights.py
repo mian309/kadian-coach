@@ -163,6 +163,19 @@ def test_variant_retries_are_not_first_answer_mastery_and_do_not_disclose_inputs
     assert data['topics']['determinant']['independent'] == 0
 
 
+def test_recognition_report_does_not_erase_independent_evidence(client):
+    original = work(client, 'det(A)=5')
+    answer(client, generate(client, original))
+    photo = work(client, 'det(A)=11')
+    path = '/api/sessions/' + photo + '/coach'
+    client.post(path, json={'version':0, 'revision':0, 'feedback':'recognition'}).raise_for_status()
+    progress = view(client)['topics']['determinant']
+    assert progress['status'] == 'independent' and progress['action']['id'] == photo
+    assert '原稿' in progress['reason']
+    client.post(path, json={'version':1, 'revision':0, 'feedback':'arithmetic'}).raise_for_status()
+    assert view(client)['topics']['determinant']['status'] == 'needs_repair'
+
+
 def test_retest_and_a_later_mistake_change_status_even_within_one_second(client):
     original = work(client, 'det(A)=5')
     variant = generate(client, original)

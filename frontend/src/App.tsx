@@ -92,6 +92,8 @@ import { choosePhoto, writingCue } from "./writing";
 import { preparePhoto } from "./photo";
 import { FormulaPreview, OCRControls, ReviewPrompt } from "./OCRControls";
 import { recognizeSteps } from "./recognition";
+import { MethodCheck, LearningEvidence, OfflineCards, FixSymbol, NetworkNotice, type CoachAction } from "./ProcessCoach";
+import { preferenceKey } from "./coachTools";
 import { MathKeys } from "./MathKeys";
 
 import { StudyDrafts, workKey } from "./studyDrafts";
@@ -504,7 +506,11 @@ export default function App() {
       setDirty(false);
       const firstIssue = result.diagnosis.first_issue;
       requestAnimationFrame(() => {
-        if (version !== workVersion.current || firstIssue === null) return;
+        if (version !== workVersion.current) return;
+        if (firstIssue === null) {
+          document.querySelector(".method-check")?.scrollIntoView({block:"center", behavior:"instant"});
+          return;
+        }
         const verdict = document.querySelectorAll<HTMLElement>(".answer-sheet .step-verdict")[firstIssue];
         if (!verdict) return;
         const bounds = verdict.getBoundingClientRect();
@@ -514,12 +520,42 @@ export default function App() {
       });
       await refresh();
     });
+  async function respond(action:CoachAction) {
+    let saved=false;
+    await run("coach", async ()=>{
+      if (!session?.diagnosis.coach || dirty) return;
+      const version=workVersion.current;
+      const updated=await api<Session>('/sessions/'+session.id+'/coach',"POST",{
+        revision:session.revision_count,version:session.diagnosis.coach.version,...action,
+      });
+      if (workVersion.current !== version) return;
+      setSession(updated);
+      saved=true;
+      await refresh();
+    });
+    return saved;
+  }
+  async function readCrop(){
+    let value:string|undefined;
+    await run("crop",async()=>{
+      if(!uploadId||!crop) throw new Error('请先在原稿上框选要重读的小区域。');
+      const version=workVersion.current;
+      const read=await recognizeSteps(uploadId,ocrMode,crop,()=>version===workVersion.current);
+      if(!read || version!==workVersion.current)return;
+      if(read.review || read.steps.length!==1 || !read.steps[0].trim()){
+        throw new Error('这块区域没有得到唯一的清晰结果，请对照原稿手动修改。');
+      }
+      value=read.steps[0];
+      setNotice('已读出局部候选。核对预览后点「确认替换」，其他步骤保持不变。');
+    });
+    return value;
+  }
   const readHint = (level: number) =>
     run("hint", async () => {
       if (!session) return;
       const version = workVersion.current;
       const hint = await api<Hint>(`/sessions/${session.id}/hints`, "POST", {
-        level,
+        level, expected_revision: session.revision_count,
       });
       if (version !== workVersion.current) return;
       setSession((old) =>
@@ -950,6 +986,7 @@ export default function App() {
                   <circle cx="15" cy="49" r="3" fill="#0a665b"/>
                 </svg>
               </div>
+              <OfflineCards/>
               {startupFailure || needsServer ? (
                 <>
                   <h1>连接你的学习空间</h1>
@@ -1001,6 +1038,7 @@ export default function App() {
             </div>
           ) : (
             <>
+              <NetworkNotice/>
               {examReturn && (page === "workspace" || page === "practice") && <div className="exam-return-bar"><span><CalendarDays size={16} />正在执行复习任务</span><button className="text-button" onClick={() => { setExamReturn(false); navigate("exam", returnToExam.current); }}>返回复习安排 <ArrowRight size={15} /></button></div>}
               {needsKnowledge && !course.data && <div className="module-status" role="status">
                 {course.error ? <>讲义暂时无法加载。<button className="text-button" onClick={course.reload}>重试加载讲义</button></> : "正在读取课程…"}
@@ -1036,7 +1074,7 @@ export default function App() {
                     navigate("workspace");
                   } else start(item.exercise);
                 }} onVariant={item=>{setExamReturn(false); openVariant(item);}}/>}
-              {page === "overview" && stats && <StudyOverview key={user?.id} name={user?.name || "同学"}
+              {page === "overview" && stats && <StudyOverview key={user?.id} preference={preferenceKey(user?.id??"",backend()||location.origin+location.pathname)} name={user?.name || "同学"}
                 questions={questions} issue={visual.error} reload={visual.reload}
                 records={records} exercises={exercises} variants={variants} stats={stats}
                 onOpen={setVisualFocus} onStart={start}
@@ -1343,6 +1381,9 @@ export default function App() {
                                     </button>
                                   )}
                                 </div>
+                                {uploadId && !atRevisionLimit && !!step && <FixSymbol key={step} value={step} disabled={!!busy}
+                                  readCrop={session ? undefined : readCrop}
+                                  onChange={value=>{updateStep(index,value);focusStep(index);}}/>}
                                 {valid && (
                                   <div className={"step-verdict " + state} role="status">
                                     {state === "verified" ? (
@@ -1424,6 +1465,9 @@ export default function App() {
                           </button>
                         )}
                       </div>
+                      {session?.diagnosis.coach && !dirty && <MethodCheck key={session.id+":"+session.revision_count}
+                        session={session} coach={session.diagnosis.coach} busy={!!busy} onAction={respond}
+                        edit={()=>focusStep(Math.max(0,steps.length-1))}/>}
                       {session && (
                         <div className="diagnosis-foot">
                           <span>
@@ -1506,7 +1550,7 @@ export default function App() {
                             : dirty
                               ? "新思路，值得再核验"
                               : session.diagnosis.status === "verified"
-                                ? "这次，你走通了"
+                                ? (session.diagnosis.coach?.process==="supported" ? "关键步骤已核对" : "结果已核对")
                                 : session.diagnosis.status === "in_progress" ? (session.diagnosis.steps.some((s) => s.status === "verified") ? "这一步成立" : "还有推导没写") : "先关注这一步"}
                         </span>
                         <h3>
@@ -1905,6 +1949,7 @@ export default function App() {
                       导出记录
                     </button>
                   </div>
+                  {stats && <LearningEvidence stats={stats}/>}
                   <div className="history-summary">
                     <section className="panel weekly-panel">
                       <div className="section-heading">
@@ -2011,7 +2056,7 @@ export default function App() {
                               {LABELS[record.diagnosis.status]}
                             </span>
                             <span className="record-count">
-                              {record.max_hint} 层 / {record.revision_count} 次
+                              {record.total_hints ?? record.max_hint} 次 / {record.revision_count} 次
                             </span>
                             <div className="record-actions">
                               <button

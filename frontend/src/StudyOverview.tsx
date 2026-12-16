@@ -11,8 +11,10 @@ import { recommended, sequence, todayRows, type ExamLink, type TodayRow, type Vi
 import { ChapterGlyph } from './StudyDiagram';
 import { Comparison, type OpenVisual } from './VisualStudy';
 import { useResource } from './useResource';
+import { OfflineCards } from './ProcessCoach';
 
 type Props = {
+  preference:string;
   name: string; questions: VisualQuestion[]; issue: string; reload: () => void;
   records: Session[]; variants: Variant[]; exercises: Exercise[]; stats: Progress;
   onStart: (id?: string) => void; onLearn: (id: string) => void; onOpen: OpenVisual;
@@ -56,7 +58,7 @@ function Spotlight({ questions, onOpen, onStart, issue, reload }: Pick<Props, 'q
 const rowIcons = { due: RotateCcw, draft: ClipboardCheck, task: PenLine, resume: PenLine,
   variant: Target, check: ClipboardCheck, schedule: CalendarDays, library: BookOpen, repair: Focus };
 
-function Today({ records, variants, onAction, onExam, onPage }: Pick<Props, 'records' | 'variants' | 'onAction' | 'onExam' | 'onPage'>) {
+function Today({ records, variants, onAction, onExam, onPage, hide }: Pick<Props, 'records' | 'variants' | 'onAction' | 'onExam' | 'onPage'> & {hide:()=>void}) {
   const { data, error, reload } = useResource<ExamDashboard>('/exam');
   const rows = data ? todayRows(data, records, variants) : [];
   const plan = data?.plan;
@@ -72,6 +74,10 @@ function Today({ records, variants, onAction, onExam, onPage }: Pick<Props, 'rec
   return <section className="today-box" aria-label="今日安排">
     <header><h2>今日安排</h2><span>{days === null ? '建议从这里开始' : days < 0 ? '待更新' : days ? '距考试 '+days+' 天' : '今天考试'}</span></header>
     {!data && <div role="status">{error ? <button className="text-button" onClick={reload}>重新加载复习安排</button> : '正在读取复习安排…'}</div>}
+    <details className="today-why"><summary>为什么这样安排？</summary>
+      <p>根据最近作答、未交答卷、已到期的三日复测和当天可用时间安排。打开页面时更新，具体原因见各项说明。{plan?.paused?'当前计划的日期和顺序已暂停调整。':''}</p>
+      <button className="text-button" onClick={hide}>关闭今日推荐</button>
+    </details>
     <div className="today-list">
       {rows.map((row,i) => {
         const Icon = rowIcons[row.kind];
@@ -119,6 +125,15 @@ function Activity({stats, onPage}: Pick<Props, 'stats' | 'onPage'>) {
 
 export function StudyOverview(props: Props) {
   const { exercises, records, questions, name, onOpen, onLearn, onStart, onPage } = props;
+  const [hidden, setHidden]=useState(()=>{try{return localStorage.getItem(props.preference)==='1'}catch{return false}});
+  const [temporary,setTemporary]=useState(false);
+  function switchToday(next:boolean){
+    setHidden(next);
+    try {
+      if(next)localStorage.setItem(props.preference,'1');else localStorage.removeItem(props.preference);
+      setTemporary(false);
+    } catch { setTemporary(true); }
+  }
   const latest = latestAttempts(records);
   const verified = new Set(latest.filter(r=>r.diagnosis.status==='verified').map(r=>r.exercise_id));
   return <div className="study-home page-enter">
@@ -126,8 +141,13 @@ export function StudyOverview(props: Props) {
       <div><h1>你好，{name}</h1><p>先看图想一想，再动笔写出每一步。</p></div>
       <button className="button primary" onClick={()=>onStart()}><PenLine size={17}/>开始一次练习</button>
     </header>
+    <div className="home-tools"><OfflineCards/>{temporary && <small>浏览器未允许保存本次偏好。</small>}</div>
     <div className="study-columns">
-      <Spotlight key={questions.reduce((n,q)=>n+(q.result?.attempts??0),0)} {...props}/><Today {...props}/>
+      <Spotlight key={questions.reduce((n,q)=>n+(q.result?.attempts??0),0)} {...props}/>{hidden?
+        <section className="today-box"><h2>今日推荐已关闭</h2><p>本机当前账号不展示今日推荐。可以在期末复习里查看自己的日程。</p>
+          <button className="text-button" onClick={()=>props.onExam({tab:'schedule'})}>查看复习日程</button>
+          <button className="text-button" onClick={()=>switchToday(false)}>恢复今日推荐</button>
+        </section>:<Today {...props} hide={()=>switchToday(true)}/>}
       <section className="chapter-area">
         <header><h2>章节学习</h2>
           <button className="text-button" onClick={()=>onPage('learn')}>知识实验室 <ArrowRight size={15}/></button>

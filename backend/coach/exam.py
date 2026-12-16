@@ -57,6 +57,11 @@ class PlanCommand(TopicScope):
     preview: SprintConfirmation | None = None
 
 
+class Adjustment(BaseModel):
+    expected_version: int = Field(ge=1)
+    paused: bool
+
+
 class Acknowledge(BaseModel):
     model_config = ConfigDict(extra='forbid')
     expected_version: int = Field(ge=1)
@@ -158,7 +163,9 @@ def decorate(tasks, plan, sessions, variants):
                 task['done'] = credited is not None
                 if credited:
                     task['completed_at'] = written[credited.id][1]
-                task['evidence'] = '推导已核验，可含提示帮助'
+                    task['evidence'] = credited.diagnosis.get('coach', {}).get('label', '结果已核对') + '，可含提示帮助'
+                else:
+                    task['evidence'] = '完成指定练习后记录核对结果'
                 if credited and latest.diagnosis['status'] != 'verified':
                     task['evidence'] = ('此前已通过，最新作答待订正' if latest.diagnosis['status'] == 'needs_revision'
                                         else '此前已通过，最新作答尚未核验通过')
@@ -258,7 +265,8 @@ def plan_json(row, sessions, variants, attempts, *, day=None, due_today=None):
     credits = daily_credits(tasks, today)
     extra = extra_minutes(row, credits, variants, today)
     spent = extra + sum(credits.values())
-    if row.exam_date >= today:
+    paused = bool(row.acknowledgements.get('_paused'))
+    if row.exam_date >= today and not paused:
         ranked, repairs = prioritize(tasks, row.scope, attempts, sessions, variants)
         for task in ranked:
             if task['done'] and task['completed_at']:
@@ -272,7 +280,7 @@ def plan_json(row, sessions, variants, attempts, *, day=None, due_today=None):
                              reserved_today=extra + reserved)
         adjustment = summarize(tasks, scheduled, today, reserved)
         tasks = scheduled
-    return {'adjustment': adjustment, 'spent_today': spent, 'repairs': repairs, 'version': row.version, 'exam_date': row.exam_date, 'daily_minutes': row.daily_minutes,
+    return {'paused': paused, 'adjustment': adjustment, 'spent_today': spent, 'repairs': repairs, 'version': row.version, 'exam_date': row.exam_date, 'daily_minutes': row.daily_minutes,
             'scope': row.scope, 'tasks': tasks, 'created_at': iso(row.created_at), 'updated_at': iso(row.updated_at),
             'prerequisite_gaps': [{'id': key, 'needs': [p for p in TOPICS[key]['prerequisites'] if p not in row.scope]} for key in row.scope if any(p not in row.scope for p in TOPICS[key]['prerequisites'])],
             'expired': row.exam_date < today,
@@ -431,6 +439,34 @@ def save_plan(db, owner, body):
     return dashboard(db, owner)
 
 
+def set_adjustment(db, owner, body):
+    """Freeze the visible order and dates, never freeze the evidence of completion."""
+    row = db.get(StudyPlan, owner)
+    if not row or row.version != body.expected_version:
+        conflict()
+    flags = dict(row.acknowledgements)
+    if bool(flags.get('_paused')) == body.paused:
+        return dashboard(db, owner)
+    tasks = row.tasks
+    if body.paused:
+        visible = dashboard(db, owner)['plan']['tasks']
+        original = {t['id']: t for t in row.tasks}
+        tasks = [{**original[t['id']], 'date': t.get('date')} for t in visible]
+        flags['_paused'] = True
+    else:
+        flags.pop('_paused', None)
+    changed = db.execute(update(StudyPlan).where(
+        StudyPlan.owner_id == owner, StudyPlan.version == body.expected_version
+    ).values(tasks=tasks, acknowledgements=flags, version=body.expected_version+1, updated_at=now())
+      .execution_options(synchronize_session=False))
+    if changed.rowcount != 1:
+        db.rollback()
+        conflict()
+    db.commit()
+    db.expire_all()
+    return dashboard(db, owner)
+
+
 def acknowledge(db, owner, body):
     row = db.get(StudyPlan, owner)
     if row is None: raise HTTPException(404, '请先创建复习计划。')
@@ -455,5 +491,5 @@ def export_exam(db, owner):
     attempts = list(db.scalars(select(ExamAttempt).where(ExamAttempt.owner_id == owner)))
     public = plan_json(plan, *records_for(db, owner), attempts) if plan else None
     if public:
-        public['acknowledgements'] = {key: value for key, value in plan.acknowledgements.items() if key != '_sprint'}
+        public['acknowledgements'] = {key: value for key, value in plan.acknowledgements.items() if not key.startswith('_')}
     return {'plan': public, 'attempts': [attempt_json(a, db) for a in attempts]}

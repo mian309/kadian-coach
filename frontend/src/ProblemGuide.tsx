@@ -107,7 +107,7 @@ export default function ProblemGuide({ref, form, setForm, draftStatus, exercise,
       </div>}
       {goToStep(issue, '修改第 ' + (issue + 1) + ' 步')}
     </>;
-    if (done) return <><h3>推导已通过</h3><p>试着合上步骤，口述为什么选这个方法。准备好后，用独立检验试一题新数字。</p></>;
+    if (done) return <><h3>{diagnosis?.coach?.label || '结果已核对'}</h3><p>试着合上步骤，口述为什么选这个方法。准备好后，用独立检验试一题新数字。</p></>;
     if (sample) return <><h3>找出示例里的错误</h3><p>对照解题思路检查已有步骤。要写自己的推导，请先点“新练习”。</p></>;
     if (editingResult && row && !rowWritten) return <>
       <h3>先写明行操作</h3><p>需要先记录哪一行减去几倍的哪一行，再提交变换后的矩阵。</p>

@@ -105,7 +105,7 @@ function MasteryMap({ data, initial, insights, busy, onRemember, onOpen, onLearn
               </button>)}
           </div>
         </section>)}
-        <p>按当前保留的记录显示。教学示例不计入，推导核验可能使用过提示。独立作答和三日复测只统计首答正确。</p>
+        <p>按当前保留的记录显示。教学示例不计入，结果核对可能使用过提示。独立作答和三日复测只统计首答正确。</p>
       </div>
       <aside className="mastery-detail" ref={detail} aria-label="专题详情">
         {path.length>1 && <nav className="mastery-trail" aria-label="前置追溯路径">
@@ -118,7 +118,7 @@ function MasteryMap({ data, initial, insights, busy, onRemember, onOpen, onLearn
           <p>{current.reason}</p>
           {current.last_at && <small>最近作答于{day(current.last_at)}</small>}
           <dl>
-            <div><dt>推导核验</dt><dd>{current.steps}</dd></div>
+            <div><dt>结果核对</dt><dd>{current.steps}</dd></div>
             <div><dt>独立首答</dt><dd>{current.independent}</dd></div>
             <div><dt>三日复测</dt><dd>{current.retest}</dd></div>
           </dl>
@@ -221,6 +221,7 @@ function Archive({data,initial,insights,busy,onRemember,onOpen,onAction,onQuiz}:
           <div className="archive-meta">
             <strong>{item.category}</strong><span>{data.topics[item.concept_id].title} · {sourceLabel[item.source]}</span>
             {item.step && <span>第 {item.step} 步</span>}
+            {item.source==='session' && <span>{item.feedback==='agree'?'本人已认同':item.feedback==='unsure'?'原因待核对':item.feedback?'本人反馈':'按作答推断'}</span>}
             {item.count>1 && <b>出现 {item.count} 次</b>}
             <span>{day(item.at)}记录{item.corrected_at?'，'+day(item.corrected_at)+(item.recovered_by_retry?'换题补练通过':'已订正'):'，待订正'}</span>
           </div>

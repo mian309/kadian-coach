@@ -127,6 +127,19 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     const updated = await api<ExamDashboard>('/exam/acknowledge', 'POST', { expected_version: data!.plan!.version, task_id: task.id, done: !task.done });
     if (alive.current) { setData(updated); setNotice(task.done ? '已撤销这项自报记录。' : '已记录；阅读和回忆不会增加独立首答成绩。'); }
   });
+  function toggleAdjustment() {
+    if (!data?.plan) return;
+    const current=data.plan;
+    void run(async()=>{
+      const fresh=await api<ExamDashboard>('/exam/plan/adjustment','PUT',{
+        paused:!current.paused,expected_version:current.version,
+      });
+      if(alive.current){
+        setData(fresh);
+        setNotice(fresh.plan?.paused ? '已固定任务日期和顺序，完成情况继续更新。' : '已恢复按进度调整复习安排。');
+      }
+    });
+  }
   async function savePlan(values: PlanSubmission) {
     const success = await run(async () => {
       const updated = await api<ExamDashboard>('/exam/plan', 'POST', { ...values, expected_version: data?.plan?.version || 0 });
@@ -187,6 +200,11 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     }}>{t.title}{t.id === 'check' && data.draft && <span className="exam-dot" aria-label="有未完成检测" />}</button>)}</nav>
     {error && <div className="exam-alert" role="alert" tabIndex={-1}><span>{error}</span><button className="text-button" onClick={reload} disabled={busy}>刷新记录</button></div>}
     {notice && <p className="exam-notice" tabIndex={-1} role="status">{notice}</p>}
+    {plan && !editing && (tab==='today'||tab==='schedule') && <div className="plan-switch">
+      <div><b>{plan.paused?'任务日程已固定':'随进度调整日程'}</b>
+      <p>{plan.paused?'保留日期与顺序，仍会显示完成情况和到期复测。手动改计划将重新排期。':'刷新时根据错题、前置知识和到期复测安排未完成任务。'}</p></div>
+      <button className="button secondary" disabled={busy||conflict} onClick={toggleAdjustment}>{plan.paused?'恢复自动调整':'暂停自动调整'}</button>
+    </div>}
     {/* Keep unsaved fields across review tabs without showing a second form in the active panel. */}
     {(editing || !plan) && <div hidden={tab !== 'schedule'}>
       <PlanEditor drafts={drafts} key={configKey(plan)} data={data} busy={busy} onSave={savePlan} onClose={() => setEditing(false)} />
@@ -251,7 +269,7 @@ export function ExamCenter({ onAction, onLearn, initial, guest, drafts }: { draf
     {tab === 'cards' && <section className="exam-cards"><div className="exam-section-heading"><div><h2>考前速记，也要记住条件</h2><p>{Object.keys(data.cards).length} 个专题，{Object.values(data.cards).reduce((sum, card) => sum + card.recall.length, 0)} 个主动回忆问题。先合上答案说一遍，再展开核对。</p></div></div><ChapterPicker value={cardChapter} onChange={id => { setCardChapter(id); const next = Object.keys(data.cards).find(key => id === 'all' || data.topics[key].chapter_id === id); if (next) setCardId(next); }} label="筛选速记章节"/><div className="exam-card-picker" aria-label="复习专题">{Object.entries(data.cards).filter(([id]) => cardChapter === 'all' || data.topics[id].chapter_id === cardChapter).map(([id, card]) => <button key={id} aria-pressed={cardId === id} onClick={() => setCardId(id)}>{card.title}</button>)}</div><RevisionCard key={cardId} card={data.cards[cardId]} onLearn={() => onLearn(cardId)} onPractice={() => onAction({ kind: 'exercise', id: data.cards[cardId].exercise_id })} />
       {plan && <div className="exam-card-ack">{plan.tasks.filter(t => t.concept_id === cardId && ['read','recall'].includes(t.kind)).map(task => <button key={task.id} className="button secondary" disabled={busy} onClick={() => acknowledge(task)}>{task.done && <Check size={15} />}{task.done ? `撤销：${KIND[task.kind]}` : task.kind === 'read' ? '我已读完并核对条件' : '我已独立回忆后核对'}</button>)}<small>这是自报学习记录；独立作答和复测另行检验。</small></div>}
     </section>}
-    <p className="exam-footnote">覆盖六章核心专题，学校考纲可能不同。重新打开复习页或刷新进度时，系统会按最新作答和前置知识调整未完成的任务。计划和摸底记录保留 30 天，可在账号设置导出或删除。本机草稿保留 7 天，退出账号时清理。</p>
+    <p className="exam-footnote">覆盖六章核心专题，学校考纲可能不同。开启自动调整后，刷新时会按最新作答和前置知识调整未完成的任务。计划和摸底记录保留 30 天，可在账号设置导出或删除。本机草稿保留 7 天，退出账号时清理。</p>
   </div>;
 }
 
@@ -371,7 +389,7 @@ function TaskRow({ task, card, busy, onAct, onAcknowledge }: { task: ExamTask; c
 
 function Evidence({ data, onLearn }: { data: ExamDashboard; onLearn: (id: string) => void }) {
   const [chapter, setChapter] = useState('all');
-  return <section className="exam-evidence"><div className="exam-section-heading"><div><h2>会了多少，用什么证明？</h2><p>最近保留的作答记录，排除教学样例。每一列都代表一种不同的学习证据。</p></div></div><ChapterPicker value={chapter} onChange={setChapter} label="筛选学习证据章节"/><div className="exam-evidence-scroll"><table><caption>推导核验可含提示；首答与三日复测均不提供解题提示。数字为题目数量，不是掌握百分比。</caption><thead><tr><th scope="col">专题</th><th scope="col">推导已核验</th><th scope="col">独立首答正确</th><th scope="col">三日复测首答正确</th><th scope="col">下一步</th></tr></thead><tbody>{Object.entries(data.evidence).filter(([id]) => chapter === 'all' || data.topics[id].chapter_id === chapter).map(([id, value]) => <tr key={id}><th scope="row">{data.cards[id].title}</th><td>{value.steps || '暂无'}</td><td>{value.independent || '暂无'}</td><td>{value.retest || '暂无'}</td><td><button className="text-button" onClick={() => onLearn(id)}>去补习</button></td></tr>)}</tbody></table></div></section>;
+  return <section className="exam-evidence"><div className="exam-section-heading"><div><h2>会了多少，用什么证明？</h2><p>最近保留的作答记录，排除教学样例。每一列都代表一种不同的学习证据。</p></div></div><ChapterPicker value={chapter} onChange={setChapter} label="筛选学习证据章节"/><div className="exam-evidence-scroll"><table><caption>结果核对可含提示。独立首答与三日复测均不提供解题提示。各列按题数统计。</caption><thead><tr><th scope="col">专题</th><th scope="col">结果已核对</th><th scope="col">独立首答正确</th><th scope="col">三日复测首答正确</th><th scope="col">下一步</th></tr></thead><tbody>{Object.entries(data.evidence).filter(([id]) => chapter === 'all' || data.topics[id].chapter_id === chapter).map(([id, value]) => <tr key={id}><th scope="row">{data.cards[id].title}</th><td>{value.steps || '暂无'}</td><td>{value.independent || '暂无'}</td><td>{value.retest || '暂无'}</td><td><button className="text-button" onClick={() => onLearn(id)}>去补习</button></td></tr>)}</tbody></table></div></section>;
 }
 
 function RevisionCard({ card, onLearn, onPractice }: { card: ReviewCard; onLearn: () => void; onPractice: () => void }) {

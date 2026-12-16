@@ -38,6 +38,7 @@ export function taskPrompt(task: ExamTask, card?: ReviewCard) {
 }
 
 export type ExamPlan = {
+  paused?: boolean;
   repairs?: Repair[];
   adjustment?: {advanced: number; rescheduled: number; carried: number; reserved: number; next_id: string | null} | null;
   version: number; exam_date: string; daily_minutes: number; scope: string[]; tasks: ExamTask[]; created_at: string; updated_at: string; expired: boolean; overdue: number; deferred: number; prerequisite_gaps?: {id: string; needs: string[]}[] };

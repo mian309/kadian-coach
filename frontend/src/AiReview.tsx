@@ -88,7 +88,7 @@ export default function AiReview({ source, id, version, question = 0, cache }: P
               <p>
                 确认后，本题题干、
                 {source === 'session'
-                  ? '已提交的文字步骤和核验状态'
+                  ? '已提交的文字步骤、核验状态和过程核对依据（不含追问作答或个人反馈）'
                   : '已提交的答案与过程、分项核验和参考解法'}
                 将发送至 {options.provider} 的 {options.model}。不发送原图、账号信息或其他题目。
               </p>
