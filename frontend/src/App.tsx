@@ -808,7 +808,7 @@ export default function App() {
       if (token()) {
         setConfirm({
           title: "切换学习服务？",
-          text: "将连接到 " + candidate.address + "。切换后需重新登录，并清除本机草稿。访客请先注册以保留当前学习记录。",
+          text: "将连接到 " + candidate.address + "。切换后需重新登录，并清除本机草稿和 AI 对话。访客请先注册以保留当前学习记录。",
           action: apply,
         });
       } else await apply();
@@ -2268,7 +2268,7 @@ export default function App() {
               : "正在处理…"}
         </div>
       )}
-      {ready && user && <TutorDock key={user.id} hidden={sidebar || page==='practice'}
+      {ready && user && <TutorDock key={user.id} archiveKey={drafts.chatPrefix} hidden={sidebar || page==='practice'}
         topic={page==='workspace' && exercise
           ? exerciseTopic(exercise,steps,!!uploadId && !confirmed,guideVisit,uploadId) : undefined}/>}
       {sourceModal}
@@ -2323,6 +2323,7 @@ export default function App() {
                 <div>
                   <strong>{user.name}</strong>
                   <small>@{user.username}</small>
+                  <small>退出后将清除本机草稿与 AI 对话</small>
                 </div>
                 <button
                   className="button secondary"

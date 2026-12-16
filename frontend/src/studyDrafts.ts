@@ -112,6 +112,8 @@ export class StudyDrafts {
   constructor(owner: string, service: string) {
     this.key = owner ? prefix + JSON.stringify([service, owner]) + ':' : '';
   }
+  // Use the same service/account boundary and logout cleanup as study drafts.
+  get chatPrefix() { return this.key ? this.key + 'ai-chat-v1:' : ''; }
   private storage(name: string) {
     return name.startsWith('quiz:') ? sessionStorage : localStorage;
   }

@@ -349,7 +349,7 @@ export default function PaperRunner({ initial, drafts, exit, pending, issue, reo
             )}
           </div>
         </div>
-        {(drill || graded) && <TutorDock paper hidden={!!panel || !!discard || conflict || !!stale}
+        {(drill || graded) && <TutorDock archiveKey={drafts.chatPrefix} paper hidden={!!panel || !!discard || conflict || !!stale}
           topic={paperTopic(a.id,index,q,(graded?a.answers:sheet.answers)[index])}/>}
         <footer className="paper-bottom">
           {!graded && (

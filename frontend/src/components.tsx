@@ -59,7 +59,9 @@ export function Handwriting({
   onSave,
   busy,
   strokes,
+  actionLabel = "保存草稿并识别",
 }: {
+  actionLabel?: string;
   strokes: {current: Stroke[]};
   onSave: (file: File) => void;
   busy: boolean;
@@ -210,7 +212,7 @@ export function Handwriting({
         disabled={!count || busy}
         onClick={save}
       >
-        保存草稿并识别
+        {actionLabel}
       </button>
     </div>
   );

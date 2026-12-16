@@ -170,7 +170,7 @@ public class MainActivity extends Activity {
         }
     }
     @Override public void onBackPressed() {
-        web.evaluateJavascript("(function(){var b=document.querySelector('dialog[open] button[aria-label=\"关闭弹窗\"]'); if(b){b.click();return true;} return false;})()", result -> {
+        web.evaluateJavascript("(function(){var chat=document.querySelector('dialog.tutor-window[open]'); if(chat){chat.dispatchEvent(new Event('cancel',{cancelable:true}));return true;} var b=document.querySelector('dialog[open] button[aria-label=\"关闭弹窗\"]'); if(b){b.click();return true;} return false;})()", result -> {
             if ("true".equals(result)) return;
             if (web.canGoBack()) web.goBack();
             else new android.app.AlertDialog.Builder(this).setMessage("退出卡点教练？").setNegativeButton("继续学习", null).setPositiveButton("退出", (dialog, which) -> finish()).show();

@@ -67,7 +67,7 @@ async (page, base = 'http://127.0.0.1:8868/') => {
     await responded(2);
     expect(posts[1].history.length === 1, 'missing follow-up');
     await b('新对话').click();
-    await b('清空并新建').click();
+    await b('保留并新建').click();
     await hide();
     await b('开始一次练习').click();
     const step = p.locator('#work-step-0');
@@ -147,7 +147,7 @@ async (page, base = 'http://127.0.0.1:8868/') => {
       'did not carry the first question forward',
     );
     await b('新对话').click();
-    await b('清空并新建').click();
+    await b('保留并新建').click();
     await send('新问题', true);
     await responded(11);
     expect(!posts[10].history.length, 'previous context reappeared after clearing');
