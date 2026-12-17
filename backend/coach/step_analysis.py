@@ -167,11 +167,16 @@ def _read(raw, material):
         raise ValueError
     expected = material.get('核对步号')
     feedback = cloud_review._decode(raw)
+    proof_mode = '证明任务' in material and expected is None
     for text in feedback.values():
-        if re.search(
-            r'第\s*[0-9一二三四五六七八九十百]+\s*[步行]|https?://|<[^>]+>|\d\s*(?:分(?!之)|[%％])', text
-        ):
+        if re.search(r'https?://|<[^>]+>|\d\s*(?:分(?!之)|[%％])', text):
             raise ValueError
+        if not proof_mode and re.search(r'第\s*[0-9一二三四五六七八九十百]+\s*[步行]', text):
+            raise ValueError
+    if proof_mode:
+        feedback = proof_analysis.references(material, data.get('proof'), number, feedback)
+        if feedback is None:
+            return None, number, 'uncertain'
     # Even a correctly copied JSON classification can contradict the verdict
     # in prose. Withhold the response instead of attaching it to a correct line.
     prose = ' '.join(feedback.values())

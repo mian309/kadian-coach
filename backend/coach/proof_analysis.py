@@ -8,6 +8,7 @@ INSTRUCTIONS = """
 按“证明任务”核查。区分缺依据和真的反例，不用示例代替一般证明。只回答首个关键疑问，先解释学生当前思路，再提示怎样沿原思路补充。不要把待定位或 OCR 疑点当成错误。不要以自己的行号代替原稿号。
 在上述 JSON 另加 proof 对象。例 "proof":{"method":"direct","focus":"原稿中连续的几个原字","evidence":[{"criterion":1,"line":2,"quote":"该行逐字连续片段"}]}。
 method 只用 direct/equivalence/contradiction/contrapositive/induction/cases/counterexample/other。criterion 从核对要点第 1 项起编号。每项至多引用一次，用最能支持它的原稿行。找不到就不填，不伪造引用。不要复制整段原稿。
+若引用前文，所用原稿行必须有 evidence 引文。四段文字不写行号或步号，直接说公式和依据。clear 时也要填满四段文字，issue 说明目前未发现的疑点类型。不要把已注明适用条件的标准等价关系或恒等式当作跳步。例如实矩阵下对称性与平方范数恒等式可以直接使用，对所有非零 x 有 Ax≠0、核为零和列线性无关可直接互推。当且仅当可由一条条件完整的等价链一次证完。仅当确有缺失的前提时使用 gap。
 step 非零时 focus 必须逐字摘自该行，quote 和 focus 均取 2 至 60 个字符，保留原大小写。step 为 0 时 focus 留空。找不到原文则不下错误结论。"""
 
 METHODS = {
@@ -41,6 +42,29 @@ def _located(steps, n, quote):
         and 2 <= len(quote.strip()) <= 60
         and quote.strip() in steps[n - 1]['text']
     )
+
+
+_REFERENCE = re.compile(r'第\s*([0-9一二三四五六七八九十百]+)\s*[步行]')
+
+
+def _cn(n):
+    digits = '零一二三四五六七八九'
+    if n < 10:
+        return digits[n]
+    return (digits[n // 10] if n >= 20 else '') + '十' + (digits[n % 10] if n % 10 else '')
+
+
+def references(material, body, number, feedback):
+    """Render only independently grounded citations. Never bless a bare number."""
+    detail, grounded = evidence(material, body, number)
+    allowed = {entry['line'] for entry in detail['criteria'] if entry['line'] is not None}
+    if grounded:
+        allowed.add(number)
+    labels = {token: f'第 {n} 行' for n in allowed for token in (str(n), _cn(n))}
+    for text in feedback.values():
+        if any(token not in labels for token in _REFERENCE.findall(text)):
+            return None
+    return {k: _REFERENCE.sub(lambda match: labels[match[1]], text) for k, text in feedback.items()}
 
 
 def evidence(material, body, number):

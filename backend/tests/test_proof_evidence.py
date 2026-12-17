@@ -124,3 +124,23 @@ def test_genuine_gap_and_error_remain_distinct(monkeypatch):
         )
         assert r['analysis']['finding'] == expected and not r['analysis']['withheld']
         assert r['analysis']['step'] == 2
+
+
+@pytest.mark.parametrize('reference', ['第2步', '第 2 行', '第二步'])
+def test_reference_only_accepted_with_an_exact_quote(monkeypatch, reference):
+    lines = ['取非零向量', '范数平方非负', '没有说明为何严格为正']
+    proof = {'focus': '没有说明', 'evidence': [{'line': 2, 'quote': '范数平方', 'criterion': 1}]}
+    issue = reference + '只说明非负。'
+    result = _review(monkeypatch, lines, proof, 3, 'gap', issue)
+    assert result['feedback']['issue'] == '第 2 行只说明非负。'
+    assert not result['analysis']['withheld']
+    proof['evidence'][0]['quote'] = '虚构的依据'
+    bad = _review(monkeypatch, lines, proof, 3, 'gap', issue)
+    assert bad['analysis']['withheld'] and issue not in str(bad)
+
+
+@pytest.mark.parametrize('reference', ['第0步', '第02步', '第十行', '第42行', '第一百步', '第一行'])
+def test_bare_or_invented_step_references_stay_hidden(monkeypatch, reference):
+    r = _review(monkeypatch, ['正向', '缺逆向'], {'focus': '缺逆向'}, 2, 'gap', reference + '没写反向')
+    assert r['analysis']['withheld'] and r['analysis']['finding'] == 'uncertain'
+    assert '没写反向' not in str(r)
