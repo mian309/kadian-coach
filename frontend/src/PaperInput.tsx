@@ -262,7 +262,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
               onChoose={text => {
                 setPreview(text);
                 setReview(undefined);
-                setNote('请对照原图修改后，再确认追加到过程。');
+                setNote(review.fragment ? '只读到部分内容，请补齐后再追加到过程。' : '请对照原图修改后，再确认追加到过程。');
                 editor.current?.focus();
               }} />
           )}

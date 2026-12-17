@@ -131,3 +131,33 @@ python scripts/evaluate_handwritten_layouts.py --data output/public-ocr --report
 ~~~
 
 手机核对流程见 [browser-proof-page-check.js](../../scripts/browser-proof-page-check.js)。只在本机隔离实例运行，检查筛选疑点、定位局部原稿、选择指数后再插入，以及未主动发送时 AI 请求数为零。
+
+## v1.24.0 板书、笔迹与边注
+
+比较基准为 v1.23.1 的同一批原图。直接、单候选和多选互斥。多选只表示列表中有一条与标注整式匹配。所有新增候选都要对照原图，点击后才能编辑，确认后才写入。测试按图像哈希和标注一一比较。已直接匹配的样例不能退到候选，已单候选匹配的样例不能退到多选，已有的正确选项也需要保留。
+
+| 固定组 | 张数 | 直接匹配 | 单候选完整 | 多选中包含正确读法 | 未完整 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 初始手机照片和真人笔迹 | 36 | 5 | 25 | 5 | 1 |
+| 混合照片、真实笔迹和多行证明 | 35 | 6 | 28 | 1 | 0 |
+| 上版新增板书与笔迹 | 26 | 0 | 20 | 6 | 0 |
+| 本次另增照片局部和真人笔迹 | 18 | 0 | 6 | 0 | 12 |
+
+最初两个遗留手写样例中，一个可选择 m 或 n 后再核对，另一个的左端负号在图中不可见，只展示可编辑片段，仍计未完整。上一版新增的 16 个难例有 10 个单候选完整，6 个多选包含正确读法。此外，混合组有一张另计的粉笔微分式，本版也有了可供核对的完整单候选。27 张版式样例仍有 25 张完整。214 张合成公式仍为 199 张直接、11 张单候选，30 张移动变体均通过。
+
+### 新样例和适用范围
+
+- [Joxemai 拍摄的绿板](https://commons.wikimedia.org/wiki/File:Central_limit_theorem_problem_blackboard_001.JPG)按 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 署名。[Skullovitch 的白板](https://commons.wikimedia.org/wiki/File:White_board_with_math.jpg)按 [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) 署名。从两张原图本地裁取 6 个局部，4 个单候选完整。另选 MathWriting 的 valid 集中 12 条人类原始轨迹，2 个单候选完整。其余包括带帽字母、连笔绝对值、复合根式和易混上下标。轨迹不是真机相机拍摄的照片。使用这些材料调试过，不能当成独立泛化准确率。
+- 复测原 11 页手稿，65 个按序片段中保留 64 个。再从同一版本的 [liigoQi 高等代数手写笔记](https://github.com/liigoQi/FDU_QihongXie_Advanced_Algebra/tree/d64472260be9b5500bf5eda805c3a81608e9152a)取《基变换与过渡矩阵》和《线性映射》各前 5 页。手工标记的 9 个公式点位有 8 个落在相应识别框，7 个框含目标短串。19 个边注点位均落在相应识别框，18 个框含目标短串。短串有的只有一个字母或运算符，不能代表完整公式、边注或整页正确率。主要定位红色笔迹，黑色同色批注、夹行注释和裁断的矩阵仍需人工核对。
+- 所有原图、全文和验收报告只用于本地验证。补充区域最多对 3 个公式片段和 6 个红笔区域再读一次，不启动第二个整页模型。整页原稿和带图片的笔记不会自动发给答疑模型。
+
+### 复测新增组
+
+先按上文准备原有三组公开材料和 pdftoppm，在两个版本的代码上分别运行相同的评测脚本。发布前使用 v1.23.1 的归档运行第一条。原始笔迹和照片只留在本机。
+
+~~~powershell
+.\.venv\Scripts\python.exe scripts/evaluate_board_notes.py --data output/ocr-1163 --pages output/data124 --download --report output/board-before.json
+.\.venv\Scripts\python.exe scripts/evaluate_board_notes.py --data output/ocr-1163 --pages output/data124 --browser-inputs --baseline-report output/board-before.json --report output/board-after.json
+~~~
+
+[手机核对脚本](../../scripts/browser-board-notes-check.js)只接受本地测试实例，检查两种筛选、保留原行号、编辑片段和选择嵌套下标，退出时清理测试账号。

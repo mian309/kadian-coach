@@ -1291,7 +1291,7 @@ export default function App() {
                             setDirty(true);
                             setConfirmed(false);
                             setOCR({...ocr, review: undefined, steps: lines, text: value,
-                              note: "已采用候选，请对照原图修改后再确认。"});
+                              note: ocr.review?.fragment ? "仅采用可见片段，请补全缺失符号后再确认。" : "已采用候选，请对照原图修改后再确认。"});
                             focusStep(0);
                           }} />
                       )}

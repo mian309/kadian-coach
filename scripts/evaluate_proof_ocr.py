@@ -168,6 +168,12 @@ def main():
                     actual=actual,
                     review=bool(candidate),
                     exact=exact,
+                    choices=r.get('review', {}).get('choices', []),
+                    choice_match=any(
+                        len(lines) == 1 and matches(c, {'latex': lines[0]})
+                        for c in r.get('review', {}).get('choices', [])
+                    ),
+                    fragment=r.get('review', {}).get('fragment', ''),
                 )
             )
             print(name, exact, flush=True)
@@ -188,6 +194,8 @@ def main():
                 raise RuntimeError('Input changed')
             if a['exact'] and (not b['exact'] or b['review'] and not a['review']):
                 raise RuntimeError('Regression: ' + a['id'])
+            if a.get('choice_match') and not (b['exact'] or b['choice_match']):
+                raise RuntimeError('Choice lost: ' + a['id'])
     if any(r['review'] and not r['exact'] for r in rows):
         raise RuntimeError('Incorrect candidate')
 

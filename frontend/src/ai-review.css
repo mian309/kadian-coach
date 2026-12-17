@@ -50,5 +50,9 @@
 .proof-evidence li>div span {color:#76500e;}
 .proof-evidence blockquote {margin:0 0 8px;background:#edf6f6;border-left:3px solid #047875;padding:10px;white-space:pre-wrap;}
 .proof-evidence small {font-size:13px;color:#486279;}
+.proof-evidence .proof-premises {margin-top:10px;border:1px solid #c0dfda;border-radius:12px;overflow-wrap:anywhere;}
+.proof-evidence .proof-premises summary {padding:12px;font-weight:600;color:#08645e;}
+.proof-evidence .proof-premises blockquote:last-child {background:#fff5df;border-color:#a75c16;margin-bottom:0;}
+.proof-evidence .proof-question {padding:9px 12px;background:#fff5df;border-radius:10px;color:#75420b;}
 .analysis-trace, .analysis-opt {line-height:1.6;}
 .analysis-target .text-button:focus-visible {outline:2px solid #126460;}

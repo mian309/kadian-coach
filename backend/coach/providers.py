@@ -150,6 +150,13 @@ def recognize(path: str, mode='text', crop=None):
         scores = list(result.scores or [])
         from .proof_layout import proof_lines
         lines = proof_lines(texts, scores, getattr(result, 'boxes', None), size=image.size, crop=crop)
+        if len(lines) >= 2 and min(image.size) >= 600:
+            try:
+                from .proof_regions import mark_page
+                mark_page(image, lines, _read_formula_text, crop)
+            except Exception as exc:
+                import logging
+                logging.getLogger('coach.ocr').warning('Page review unavailable: %s', type(exc).__name__)
         texts = [line['text'] for line in lines]
         return {'text': '\n'.join(texts), 'steps': split_steps('\n'.join(texts)), 'lines': lines, 'engine': 'RapidOCR / Paddle 系列 ONNX', 'elapsed': float(getattr(result, 'elapse', 0) or 0), 'needs_confirmation': True, 'note': '识别分数不是数学正确率。请按原稿确认分行、变量、负号和矩阵行列。'}
 

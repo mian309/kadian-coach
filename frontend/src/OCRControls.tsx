@@ -59,17 +59,19 @@ export function ReviewPrompt({
   onChoose: (value: string) => void;
   onManual: () => void;
 }) {
-  const { candidate, prompt, choices } = review;
+  const { candidate, prompt, choices, fragment } = review;
   return (
     <section className="ocr-review" aria-label="识别待核对" aria-live="polite">
       <strong>
-        {candidate
-          ? '待核对 · 尚未填入'
-          : choices?.length
-            ? '有多种读法 · 选一条再编辑'
-            : review.kind === 'missing-denominator'
-              ? '分母不清楚 · 请补写'
-              : '笔迹不清楚 · 请手动核对'}
+        {fragment
+          ? '只读到部分内容 · 需要补写'
+          : candidate
+            ? '待核对 · 尚未填入'
+            : choices?.length
+              ? '有多种读法 · 选一条再编辑'
+              : review.kind === 'missing-denominator'
+                ? '分母不清楚 · 请补写'
+                : '笔迹不清楚 · 请手动核对'}
       </strong>
       <p>{prompt}</p>
       {choices?.length ? (
@@ -89,14 +91,24 @@ export function ReviewPrompt({
           ))}
         </div>
       ) : null}
-      {candidate && (
+      {(candidate || fragment) && (
         <div className="review-math">
-          {candidate.split('\n').map((line, i) => (
+          {(candidate || fragment || '').split('\n').map((line, i) => (
             <MathBlock value={line} key={i} />
           ))}
         </div>
       )}
       <div className="review-options">
+        {fragment && (
+          <button
+            type="button"
+            className="button primary"
+            disabled={disabled}
+            onClick={() => onChoose(fragment)}
+          >
+            编辑已读片段
+          </button>
+        )}
         {candidate && (
           <button
             type="button"

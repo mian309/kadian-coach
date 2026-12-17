@@ -250,7 +250,15 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
               <ReviewPrompt
                 review={result.review}
                 disabled={disabled}
-                onChoose={edit}
+                onChoose={(value) => {
+                  edit(value);
+                  if (result.review?.fragment) {
+                    requestAnimationFrame(() => {
+                      input.current?.focus();
+                      input.current?.setSelectionRange(0, 0);
+                    });
+                  }
+                }}
                 onManual={() => input.current?.focus()}
               />
             )}
@@ -281,6 +289,10 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
                   ['x²', '^', '插入上标'],
                   ['x₂', '_', '插入下标'],
                   ['=', '=', '插入等号'],
+                  ['γ', '\\gamma ', '插入 γ'],
+                  ['ϑ', '\\vartheta ', '插入 ϑ'],
+                  ['μ', '\\mu ', '插入 μ'],
+                  ['θ', '\\theta ', '插入 θ'],
                 ].map(([label, mark, name]) => (
                   <button
                     type="button"

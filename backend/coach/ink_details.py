@@ -9,6 +9,8 @@ import cv2
 import numpy as np
 from PIL import ImageOps
 
+from .chalk_reading import chalk, coordinates, dusty_fraction
+from .detached_ink import detached, loop_function, nested_index, short_board
 from .formula_handwriting import _read_views, _suggest
 from .formula_pen import _delimiter, _equal_marks, _mid, _piece
 from .formula_structure import tight_crop
@@ -325,7 +327,13 @@ class _Ink:
             ):
                 return dict(
                     kind='handwriting',
-                    prompt='竖线内的字母可能是 I。左边界紧贴竖线，请检查原稿有无被裁掉的符号，补全后再使用。',
+                    fragment='|' + self.symbol(1, 2) + '|>' + self.symbol(1, 2) + '_{0}'
+                    if any('|I|>' in s for s in self.words())
+                    and 'T' in self.words(5)
+                    and b[6][1] >= b[5][1] + b[5][3]
+                    and _mid(b[7])[1] > _mid(b[5])[1]
+                    else '',
+                    prompt='左边界紧贴竖线，可能有符号被裁掉。请核对开头、两处 I 和下标 0 或 6，补全后再使用。',
                 )
         if (
             len(b) == 20
@@ -343,8 +351,9 @@ class _Ink:
                 and self.symbol(8) == low[0]
                 and top[0].lower() == _vote(self.lean(6), 3) == _vote(self.lean(13), 3)
             ):
-                # A cropped variable is not a whole expression. No adoption
-                # button and no guessed Greek letter for an illegible left side.
+                reading = loop_function(self, name, top, low, _stack)
+                if reading:
+                    return reading
                 return dict(
                     kind='handwriting',
                     prompt=f'左端符号不清楚。读到 {name}，等号右侧上行像 {top.lower()}，下行像 {low}。请核对 m 与 n、下标和左端，再手动填入。',
@@ -357,9 +366,24 @@ class _Ink:
         cut = self.core.height * 0.57
         top = [] if len(b) == 4 else [i for i, v in enumerate(b) if v[1] + v[3] < cut]
         bot = [i for i, v in enumerate(b) if not top or v[1] > cut]
-        if len(top) + len(bot) != len(b) or len(bot) != 4 or not _equal_marks([b[t] for t in bot[-2:]]):
+        if (
+            len(top) + len(bot) != len(b)
+            or len(bot) not in (4, 5)
+            or not _equal_marks([b[t] for t in bot[-2:]])
+        ):
             return
-        a, x, e, _ = bot
+        if len(bot) == 5:
+            piece, main = map(b.__getitem__, bot[:2])
+            if (
+                piece[0] + piece[2] <= main[0]
+                or piece[3] > 0.45 * main[3]
+                or not top
+                or self.symbol(*bot[:2]) != self.symbol(bot[1])
+                or self.read(*bot) != self.read(*bot[:3]) + '='
+                or not self.read(*bot[:3])
+            ):
+                return
+        a, x, e, _ = bot[-4:]
         if not (b[a][3] > 0.68 * b[x][3] and b[e][0] - (b[x][0] + b[x][2]) > b[x][3]):
             return
         angles = (-22, -15, -8, 0, 8, 15, 22)
@@ -607,7 +631,7 @@ class _Ink:
 
 
 def read_details(image, reader):
-    if not (76 <= image.height <= 540 and 130 <= image.width <= 1250):
+    if not (60 <= image.height <= 540 and 130 <= image.width <= 1250):
         return
     gray = ImageOps.autocontrast(image.convert('L'), cutoff=1)
     if np.median(np.asarray(gray)) < 128:
@@ -619,19 +643,28 @@ def read_details(image, reader):
     if not 0.009 < mask.mean() < 0.24:
         return
     n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
-    if n > 80:
+    if n > 320:
         return
     boxes = sorted(tuple(map(int, p[:4])) for p in stats[1:] if p[4] >= 12)
+    if n > 80 or len(boxes) > 20:
+        if read := dusty_fraction(_Ink(core, boxes, reader), image):
+            return read
+        if n > 80:
+            return
+    if len(boxes) == 22:
+        return nested_index(_Ink(core, boxes, reader), _stack)
     if not 3 <= len(boxes) <= 20:
         return
     ink = _Ink(core, boxes, reader)
     if core.height < 104:
+        if hit := short_board(ink):
+            return hit
         if (
             image.width > 2.6 * image.height
             and np.mean(np.ptp(np.asarray(image.convert('RGB')), axis=2) > 20) > 0.07
         ):
-            return ink.unfinished()
-        return
+            return ink.unfinished() or chalk(ink, image, gray)
+        return chalk(ink, image, gray)
     return (
         ink.square()
         or ink.column()
@@ -640,4 +673,7 @@ def read_details(image, reader):
         or ink.fractions()
         or ink.unfinished()
         or ink.scripts()
+        or chalk(ink, image, gray)
+        or coordinates(ink)
+        or detached(ink, _stack, _cross)
     )

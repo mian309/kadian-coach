@@ -144,3 +144,38 @@ def test_bare_or_invented_step_references_stay_hidden(monkeypatch, reference):
     r = _review(monkeypatch, ['正向', '缺逆向'], {'focus': '缺逆向'}, 2, 'gap', reference + '没写反向')
     assert r['analysis']['withheld'] and r['analysis']['finding'] == 'uncertain'
     assert '没写反向' not in str(r)
+
+
+def test_objection_separates_supported_premises_and_disputed_claim(monkeypatch):
+    lines = ['令 x 非零', '平方范数非负', '所以恒正定', '于是可逆']
+    proof = dict(
+        method='direct',
+        focus='恒正定',
+        check='strictness',
+        premises=[dict(line=2, quote='范数非负'), dict(line=1, quote='非零')],
+        evidence=[dict(criterion=1, line=3, quote='恒正定'), dict(criterion=2, line=4, quote='可逆')],
+    )
+    result = _review(monkeypatch, lines, proof, 3, 'error', '第2行只说明非负。')
+    detail = result['analysis']['proof']
+    assert detail['premises'] == [1, 2] and '排除等号' in detail['check']
+    assert not any(v['line'] for v in detail['criteria'])
+    assert '第 2 行' in result['feedback']['issue']
+
+
+@pytest.mark.parametrize('line,quote', [(True, '假设'), (1, '假说'), (2, '结论'), (3, '后文'), (0, '假设')])
+def test_premise_cannot_point_to_future_or_unquoted_work(monkeypatch, line, quote):
+    proof = dict(focus='结论', check='这一步给两分', premises=[dict(line=line, quote=quote)])
+    detail = _review(monkeypatch, ['假设成立', '结论成立', '后文补充'], proof, 2, 'gap')['analysis']['proof']
+    assert 'check' not in detail and 'premises' not in detail
+
+
+def test_bad_premise_cannot_authorize_a_line_number(monkeypatch):
+    proof = dict(focus='消去', check='cancellation', premises=[dict(line=1, quote='A可逆')])
+    r = _review(monkeypatch, ['假设AB=AC', '消去A'], proof, 2, 'error', '第1行已知可逆')
+    assert r['analysis']['withheld'] and 'premises' not in r['analysis']['proof']
+
+
+def test_no_premises_for_clear_or_withheld_reply(monkeypatch):
+    proof = dict(focus='', check='direction', premises=[dict(line=1, quote='反设')])
+    r = _review(monkeypatch, ['反设结论不成立', '得到矛盾'], proof)['analysis']
+    assert 'check' not in r['proof'] and 'premises' not in r['proof']

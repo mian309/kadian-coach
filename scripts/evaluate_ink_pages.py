@@ -165,6 +165,11 @@ def run(args):
             expected=target,
             actual=actual,
             exact=exact,
+            choices=review.get('choices', []),
+            choice_match=any(
+                len(target) == 1 and matches(c, {'latex': target[0]}) for c in review.get('choices', [])
+            ),
+            fragment=review.get('fragment', ''),
             review=bool(review),
         )
     for path, targets in pages(args.pages, args.download):
@@ -210,6 +215,8 @@ def main():
                 raise ValueError('Input changed')
             if a.get('exact') and (not b['exact'] or b['review'] and not a['review']):
                 raise ValueError('Regression: ' + a['id'])
+            if a.get('choice_match') and not (b['exact'] or b['choice_match']):
+                raise ValueError('Choice lost: ' + a['id'])
             if 'spans' in a and any(x and not y for x, y in zip(a['spans'], b['spans'], strict=True)):
                 raise ValueError('Page excerpt lost: ' + a['id'])
     if any(row.get('review') and row['actual'] and not row['exact'] for row in rows):

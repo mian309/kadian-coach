@@ -261,6 +261,13 @@ def analyze(settings, material):
                 feedback, state = None, 'uncertain'
         if feedback is None:
             detail, _ = proof_analysis.evidence(material, {}, 0)
+        elif state in ('possible', 'gap', 'uncertain'):
+            # The objection cannot also certify its own premise or a later step.
+            for entry in detail['criteria']:
+                if entry['line'] is not None and entry['line'] >= number:
+                    entry['line'] = None
+            if state == 'uncertain':
+                detail.pop('check', None)
         proof = {'proof': detail}
     withheld = feedback is None
     if withheld:

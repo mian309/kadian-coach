@@ -17,7 +17,13 @@ export type Analysis = {
   steps: Step[];
   basis: string;
   equivalence?: string;
-  proof?: { task: string; method?: string | null; criteria: { label: string; line: number | null }[] };
+  proof?: {
+    task: string;
+    method?: string | null;
+    check?: string;
+    premises?: number[];
+    criteria: { label: string; line: number | null }[];
+  };
   withheld?: boolean;
   paper: boolean;
 };
@@ -200,6 +206,29 @@ export function StepFocus({
         <section className="proof-evidence" aria-label="证明要点与原稿对照">
           <strong>{a.proof.method ? 'AI 识别的思路 · ' + a.proof.method : '证明思路自查'}</strong>
           <p>{a.proof.task}</p>
+          {!!a.proof.premises?.length && target && (
+            <details className="proof-premises">
+              <summary>对照第 {target.number} 行用到的前提</summary>
+              {a.proof.premises.map((n) => {
+                const prior = a.steps.find((s) => s.number === n && n < target.number);
+                return (
+                  prior && (
+                    <blockquote key={n}>
+                      <b>第 {n} 行</b> {prior.text}
+                    </blockquote>
+                  )
+                );
+              })}
+              <blockquote>
+                <b>第 {target.number} 行 · 待核对</b> {target.text}
+              </blockquote>
+            </details>
+          )}
+          {a.proof.check && (
+            <p className="proof-question">
+              <b>试着检查</b> {a.proof.check}
+            </p>
+          )}
           <ol>
             {a.proof.criteria.map(({ label, line }, i) => {
               const step = a.steps.find((s) => s.number === line);

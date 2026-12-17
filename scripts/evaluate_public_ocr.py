@@ -167,7 +167,8 @@ def main():
         if identity(previous) != identity(rows):
             raise ValueError('Inputs or annotations changed')
         report['regressions'] = [b['id'] for a, b in zip(previous, rows)
-                                 if not b['match'] and (a['match'] or (a['review_match'] and not b['review_match']))]
+                                 if not b['match'] and (a['match'] or (a['review_match'] and not b['review_match'])
+                                     or (a.get('choice_match') and not b['review_match'] and not b['choice_match']))]
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding='utf-8')
     print(json.dumps({k: v for k, v in report.items() if k != 'results'}))

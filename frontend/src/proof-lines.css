@@ -88,6 +88,7 @@
   outline: 2px solid #138881;
   outline-offset: -2px;
 }
+.proof-lines .proof-kind,
 .proof-lines .proof-filter {
   color: #006b69;
   margin: 0 8px 6px;
@@ -95,6 +96,7 @@
   background: #e0f1ef;
   font-weight: 600;
 }
+.proof-lines .proof-kind[aria-pressed='true'],
 .proof-lines .proof-filter[aria-pressed='true'] {
   background: #066461;
   color: white;
@@ -118,6 +120,25 @@
   font-size: 13px;
   color: #066864;
 }
+.proof-lines em {
+  font-size: 12px;
+  color: #046460;
+  margin-right: 6px;
+  font-style: normal;
+  font-weight: 700;
+}
+.proof-notes {
+  background: #fff7eb;
+  padding: 10px;
+  font-size: 14px;
+  color: #793f08;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.proof-notes p {
+  margin: 6px 0;
+}
+.proof-notes .ink-window,
 .proof-crop .ink-window {
   display: flex;
   overflow-x: auto;
@@ -125,6 +146,7 @@
   border-radius: 7px;
   background: white;
 }
+.proof-notes canvas,
 .proof-crop canvas {
   flex: none;
   margin: auto;

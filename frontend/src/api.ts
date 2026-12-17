@@ -200,13 +200,17 @@ export type OCRReview = {
   prompt: string;
   candidate?: string;
   choices?: string[];
+  fragment?: string;
 };
 
 export type OCRResult = {
   review?: OCRReview;
   text: string;
   steps: string[];
-  lines: { text: string; confidence: number; uncertain: boolean; raw_text?: string; joined?: boolean; region?: number[]; check_symbols?: boolean }[];
+  lines: { text: string; confidence: number; uncertain: boolean; raw_text?: string; joined?: boolean; region?: number[]; check_symbols?: boolean;
+    kind?: 'formula' | 'margin';
+    notes?: { kind: 'formula' | 'margin'; region: number[]; text: string }[];
+  }[];
   engine: string;
   note: string;
   warnings?: string[];
