@@ -19,6 +19,7 @@ export type Analysis = {
   equivalence?: string;
   proof?: {
     task: string;
+    local_chain?: boolean;
     method?: string | null;
     check?: string;
     premises?: number[];
@@ -186,13 +187,15 @@ export function StepFocus({
       <div className="analysis-target">
         <strong>
           {target && '第 ' + target.number + ' 步 · '}
-          {a.withheld && a.proof
-            ? '依据不足，请对照原稿'
-            : a.finding === 'clear' && a.equivalence
-              ? '结果满足题设，过程仍需核对'
-              : a.finding === 'clear' && a.paper
-                ? 'AI 未发现明确错误，仍需自评'
-                : labels[a.finding]}
+          {a.proof?.local_chain
+            ? '已核对等价链 · 请按原稿自评'
+            : a.withheld && a.proof
+              ? '依据不足，请对照原稿'
+              : a.finding === 'clear' && a.equivalence
+                ? '结果满足题设，过程仍需核对'
+                : a.finding === 'clear' && a.paper
+                  ? 'AI 未发现明确错误，仍需自评'
+                  : labels[a.finding]}
         </strong>
         {target && <blockquote>{target.text}</blockquote>}
         {target && onLocate && (
@@ -204,7 +207,13 @@ export function StepFocus({
       {a.paper && <p>按交卷原文的非空行编号。以下疑点需人工核对，不改变卷面分。</p>}
       {a.proof && (
         <section className="proof-evidence" aria-label="证明要点与原稿对照">
-          <strong>{a.proof.method ? 'AI 识别的思路 · ' + a.proof.method : '证明思路自查'}</strong>
+          <strong>
+            {a.proof.local_chain
+              ? '系统核对 · 等价变形'
+              : a.proof.method
+                ? 'AI 识别的思路 · ' + a.proof.method
+                : '证明思路自查'}
+          </strong>
           <p>{a.proof.task}</p>
           {!!a.proof.premises?.length && target && (
             <details className="proof-premises">
@@ -252,7 +261,11 @@ export function StepFocus({
               );
             })}
           </ol>
-          <small>行号由 AI 建议，展开可读交卷原文。其他证法也可能成立，未定位不代表漏证。</small>
+          <small>
+            {a.proof.local_chain
+              ? '这些行号由系统按原稿定位。等价变形可以同时说明两个方向，仍需自行核对和评分。'
+              : '行号由 AI 建议，展开可读交卷原文。其他证法也可能成立，未定位不代表漏证。'}
+          </small>
         </section>
       )}
       {a.equivalence && (

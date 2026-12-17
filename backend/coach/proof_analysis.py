@@ -40,6 +40,103 @@ CHECKS = {
 }
 
 
+def _notation(text):
+    text = re.sub(r'\s+', '', text)
+    for a, b in (
+        (r'\Leftrightarrow', '⇔'),
+        (r'\iff', '⇔'),
+        ('⟺', '⇔'),
+        ('<=>', '⇔'),
+        ('当且仅当', '⇔'),
+        ('^{T}', 'ᵀ'),
+        ('^T', 'ᵀ'),
+        (r'^\top', 'ᵀ'),
+        (r'^{\top}', 'ᵀ'),
+        (r'\neq', '≠'),
+        ('!=', '≠'),
+        (r'\forall', '∀'),
+        (r'\ker', 'ker'),
+        ('^{2}', '²'),
+        ('^2', '²'),
+        (r'\|', '‖'),
+        ('||', '‖'),
+        (r'\{', '{'),
+        (r'\}', '}'),
+        ('，', ','),
+        ('（', '('),
+        ('）', ')'),
+    ):
+        text = text.replace(a, b)
+    return text.rstrip('。.;；')
+
+
+def gram_chain(material):
+    """Recognize a sufficient real Gram argument, not arbitrary proof validity.
+
+    Use complete statements and the same variables throughout. Extra assertions,
+    one-way arrows, a single example and weak inequalities all abstain.
+    """
+    question = _notation(material['题目'])
+    target = re.fullmatch(
+        r'设([A-Z])(?:是|为)(?:[a-z0-9]+[×*][a-z0-9]+)?实矩阵[。,.]证明\1ᵀ\1正定⇔\1的列(?:向量)?线性无关',
+        question,
+    )
+    if not target or len(material['原稿']) != 3:
+        return
+    a = target[1]
+    gram = a + 'ᵀ' + a
+    lines = [_notation(row['text']) for row in material['原稿']]
+    symmetric = rf'(?:\({gram}\)ᵀ={gram}(?:,(?:故|所以|因此)?(?:{gram})?(?:是|为)?实?对称(?:矩阵|阵)?)?|{gram}(?:显然)?(?:是|为)?实?对称(?:矩阵|阵)?)'
+    sym = next((i for i in (0, 1) if re.fullmatch(symmetric, lines[i])), None)
+    if sym is None:
+        return
+    universal = r'(?:任取|对任意|对任一|对每个|对于任意|∀)'
+    identity = re.fullmatch(
+        rf'(?:{universal}(?:非零)?(?:向量)?([a-z]),)?([a-z])ᵀ{gram}\2=(?:\({a}\2\)ᵀ\({a}\2\)=)?‖{a}\2‖²(?:≥0)?',
+        lines[1 - sym],
+    )
+    if not identity or identity[1] and identity[1] != identity[2]:
+        return
+    x = identity[2]
+    # Each link is reversible over the reals: norm zero iff the image is
+    # zero; trivial kernel iff the columns are independent.
+    chain = re.sub('^(?:所以|因此|故|于是),?', '', lines[2]).split('⇔')
+    if not 3 <= len(chain) <= 5 or len(set(chain)) != len(chain):
+        return
+    if {chain[0], chain[-1]} not in (
+        {gram + '正定', a + '的列线性无关'},
+        {gram + '正定', a + '的列向量线性无关'},
+    ):
+        return
+    valid = False
+    for term in chain[1:-1]:
+        if term == 'ker' + a + '={0}':
+            continue
+        if not re.fullmatch(
+            rf'{universal}(?:非零(?:向量)?{x}|{x}≠0),?(?:均有|都有|有|均)?(?:{a}{x}≠0|‖{a}{x}‖²>0|{x}ᵀ{gram}{x}>0)',
+            term,
+        ):
+            return
+        valid |= term.endswith(a + x + '≠0') or term.endswith('‖²>0')
+    if not valid or not any(t.endswith(a + x + '≠0') or t == 'ker' + a + '={0}' for t in chain):
+        return
+
+    def line_for(label):
+        if '对称' in label:
+            return 1 + sym
+        if re.search('长度|范数', label):
+            return 2 - sym
+        if re.search('列无关|零空间|非零|线性无关', label):
+            return 3
+
+    return {
+        'local_chain': True,
+        'method': '等价变形',
+        'task': material['证明任务'],
+        'criteria': [dict(label=v, line=line_for(v)) for v in material['核对要点']],
+    }
+
+
 def missing_submission(prose):
     """Detect claims of absent input, not a missing mathematical premise."""
     return bool(

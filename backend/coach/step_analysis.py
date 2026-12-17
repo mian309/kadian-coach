@@ -208,8 +208,11 @@ def _read(raw, material):
 def analyze(settings, material):
     proof_mode = '证明任务' in material
     instruction = EXPLAIN_VERIFIED if _explain_only(material) else SYSTEM
+    chain = proof_analysis.gram_chain(material) if proof_mode else None
     if proof_mode:
         instruction += proof_analysis.INSTRUCTIONS
+    if chain:
+        instruction += '\n本题经本地逐项核对，学生已给出实对称性、平方范数恒等式、对任意非零向量的条件及可反推的等价链。解释这些前提为何能双向推出。不得要求重复证明定义或再写一次逆向。'
     # Send the numbered manuscript first. Empty answer boxes are common in proofs.
     request = {'原稿': material['原稿'], **material} if proof_mode else material
     payload = {
@@ -225,7 +228,9 @@ def analyze(settings, material):
         ],
     }
     try:
-        raw = cloud_review._completion(settings, cloud_review.ProofPayload(payload) if proof_mode else payload)
+        raw = cloud_review._completion(
+            settings, cloud_review.ProofPayload(payload) if proof_mode else payload
+        )
     except HTTPException as exc:
         if not proof_mode or exc.status_code != 502:
             raise
@@ -277,6 +282,18 @@ def analyze(settings, material):
                     entry['line'] = None
             if state == 'uncertain':
                 detail.pop('check', None)
+        if chain:
+            # Never label a local explanation as an AI opinion or assign marks.
+            detail = chain
+            if (
+                state != 'clear'
+                or feedback is None
+                or re.search(
+                    '未说明|缺少|未写|没写|遗漏|漏证|仅写|只写|跳步',
+                    feedback['issue'] + feedback['explanation'],
+                )
+            ):
+                feedback, number, state = None, 0, 'clear'
         proof = {'proof': detail}
     withheld = feedback is None
     if withheld:
@@ -286,8 +303,17 @@ def analyze(settings, material):
             or '可以沿用自己的证明方法。',
             'issue': 'AI 回复未通过核对，已隐藏。请以系统核验和原稿为准。',
             'explanation': '解法和参考步骤不同，不能单凭这一点判错。结果核验与证明完整性需要分别检查。',
-            'next_step': proof_analysis.self_check(material) if proof_mode else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
+            'next_step': proof_analysis.self_check(material)
+            if proof_mode
+            else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
+        if chain:
+            feedback = {
+                'strength': '原稿先说明了对称性，并把二次型写成了平方范数。',
+                'issue': '已定位完整的双向等价链，可按原稿逐项自评。',
+                'explanation': '平方范数为零恰好说明向量被映到零。排除所有非零的核向量等价于列向量线性无关，因此这一串推理也能反向阅读。',
+                'next_step': '试从列无关出发，倒着读一遍等价链，检查每一处是否对任意非零向量成立。',
+            }
     return {
         'feedback': feedback,
         'analysis': {

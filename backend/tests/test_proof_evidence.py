@@ -246,3 +246,91 @@ def test_proof_timeout_is_bounded_and_local(monkeypatch, proof, seconds):
     data = {'model': 'test'}
     result = cloud_review._completion(('fake', 'test'), cloud_review.ProofPayload(data) if proof else data)
     assert calls == [1] and result == b'test'
+
+
+def _gram(lines=None):
+    from coach.assessment_papers import PAPER_A
+
+    question = PAPER_A[-1]
+    return step_analysis.prepare(
+        {
+            '题目': question['prompt'],
+            '证明题': True,
+            '核对要点': [r['label'] for r in question['criteria']],
+            '已提交的作答': {
+                'work': '\n'.join(
+                    lines
+                    or [
+                        '(AᵀA)ᵀ=AᵀA，故 AᵀA 是实对称矩阵。',
+                        '任取非零向量 x，xᵀAᵀAx=(Ax)ᵀ(Ax)=‖Ax‖²。',
+                        '所以 AᵀA 正定 ⇔ 对任意非零 x 均有 Ax≠0 ⇔ ker A={0} ⇔ A 的列线性无关。',
+                    ]
+                )
+            },
+        }
+    )
+
+
+def test_complete_gram_proof_beats_unfounded_gap_request(monkeypatch):
+    material = _gram()
+
+    def complete(settings, payload):
+        out = dict(
+            proof=dict(focus='ker A', method='equivalence'),
+            step=3,
+            finding='gap',
+            strength='思路正确',
+            issue='未写明为什么可逆',
+            explanation='只写了等价链',
+            next_step='请再写一遍',
+        )
+        return json.dumps({'choices': [{'message': {'content': json.dumps(out)}}]})
+
+    monkeypatch.setattr(cloud_review, '_completion', complete)
+    result = step_analysis.analyze(('', 'test'), material)
+    a = result['analysis']
+    assert a['step'] == 0 and a['finding'] == 'clear' and a['withheld'] and a['proof']['local_chain']
+    assert [r['line'] for r in a['proof']['criteria']] == [1, 2, 3, 3]
+    assert '未写明' not in str(result) and 'score' not in str(result)
+
+
+def test_reversed_gram_chain_and_reordered_premises():
+    data = _gram(['v^TA^TAv=||Av||^2', 'AᵀA 显然实对称。', 'A的列线性无关 ⇔ ∀v≠0,Av≠0 ⇔ AᵀA正定'])
+    assert [r['line'] for r in proof_analysis.gram_chain(data)['criteria']] == [2, 1, 3, 3]
+    data['题目'] = data['题目'].replace('实矩阵', '复矩阵')
+    assert not proof_analysis.gram_chain(data)
+
+
+@pytest.mark.parametrize(
+    'i,old,new',
+    [
+        (0, '实对称', '不对称'),
+        (0, '(AᵀA)ᵀ', '(AAᵀ)ᵀ'),
+        (1, '‖Ax‖²', '‖x‖²'),
+        (1, '任取非零向量 x', '任取非零向量 y'),
+        (2, '对任意非零 x 均有', '存在非零 x 使'),
+        (2, 'Ax≠0', 'Ax≥0'),
+        (2, 'Ax≠0', 'Ax=0'),
+        (2, 'Ax≠0', 'Ay≠0'),
+        (2, '⇔', '⇒'),
+        (2, '正定', '半正定'),
+        (2, 'ker A={0}', 'ker A≠{0}'),
+        (2, '无关', '相关'),
+        (2, '所以', '假设'),
+        (2, '列线性无关', '列线性无关且 A 可逆'),
+    ],
+)
+def test_never_upgrade_a_weaker_or_contradictory_gram_argument(i, old, new):
+    data = _gram()
+    line = data['原稿'][i]
+    assert old in line['text']
+    line['text'] = line['text'].replace(old, new)
+    assert proof_analysis.gram_chain(data) is None
+
+
+def test_gram_check_must_account_for_every_line():
+    material = _gram()
+    material['原稿'].append(dict(text='所以所有矩阵都可逆'))
+    assert not proof_analysis.gram_chain(material)
+    material['原稿'] = material['原稿'][1:3]
+    assert not proof_analysis.gram_chain(material)
