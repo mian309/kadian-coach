@@ -97,6 +97,30 @@ def _read_formula_text(crop, detect):
     return list(zip(value.txts or [], value.scores or []))
 
 
+def _release_text_for_worker():
+    """Called under image_work_lock only on a switch to isolated formula OCR."""
+    global _text_model
+    if _text_model is None:
+        return
+    # The separate worker owns its own reader. Keeping the parent's ONNX
+    # sessions across this transition can block both worker memory checks.
+    import gc
+    import sys
+    _text_model = None
+    gc.collect()
+    if sys.platform.startswith('linux'):
+        # Give unused glibc arenas back to the OS before measuring available
+        # memory. Other allocators may not expose this optional function.
+        try:
+            import ctypes
+            trim = ctypes.CDLL(None).malloc_trim
+            trim.argtypes = [ctypes.c_size_t]
+            trim.restype = ctypes.c_int
+            trim(0)
+        except (ImportError, AttributeError, OSError):
+            pass
+
+
 def recognize(path: str, mode='text', crop=None):
     global _formula_model
     address = os.getenv('KADIAN_FORMULA_SOCKET')
@@ -106,6 +130,7 @@ def recognize(path: str, mode='text', crop=None):
         with image_work_lock:
             image = _ocr_image(path, crop)
             validate_formula_image(image)
+            _release_text_for_worker()
         # Only the single local job thread waits here. Don't block photo or avatar uploads.
         return request(address, image)
     with image_work_lock:

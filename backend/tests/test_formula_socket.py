@@ -1,4 +1,5 @@
 """Only synthetic pixels cross the process boundary, never a path or account information."""
+
 from io import BytesIO
 import socket
 import struct
@@ -41,8 +42,16 @@ def test_low_memory_returns_actionable_error_without_model_or_connection(monkeyp
         channel.request('/not-opened', Image.new('RGB', (60, 70)))
 
 
-@pytest.mark.parametrize('raw', [b'', b'abc', struct.pack('!II', 10, 0), struct.pack('!II', 30000, 20),
-                                 struct.pack('!II', 48, 48) + b'short'])
+@pytest.mark.parametrize(
+    'raw',
+    [
+        b'',
+        b'abc',
+        struct.pack('!II', 10, 0),
+        struct.pack('!II', 30000, 20),
+        struct.pack('!II', 48, 48) + b'short',
+    ],
+)
 def test_invalid_image_frame_never_invokes_model(raw):
     with pytest.raises(ValueError):
         channel.read_image(BytesIO(raw))
@@ -94,8 +103,63 @@ def test_remote_route_respects_crop_without_importing_a_model(tmp_path, monkeypa
     image.save(path)
     seen = []
     monkeypatch.setattr(channel, 'request', lambda address, view: seen.append((address, view.size)))
-    providers.recognize(path, 'formula', [.25, .25, .75, .75])
+    providers.recognize(path, 'formula', [0.25, 0.25, 0.75, 0.75])
     assert seen == [('/run/example.sock', (200, 150))]
     with pytest.raises(OCRInputError, match='笔画'):
-        providers.recognize(path, 'formula', [.75, .75, 1, 1])
+        providers.recognize(path, 'formula', [0.75, 0.75, 1, 1])
     assert len(seen) == 1
+
+
+def test_text_formula_text_transition_releases_only_the_idle_reader(tmp_path, monkeypatch):
+    import gc
+    import weakref
+    from types import SimpleNamespace
+
+    class Reader:
+        def __call__(self, *_args, **_kwargs):
+            return SimpleNamespace(txts=['Ax=0'], scores=[0.98])
+
+    monkeypatch.setenv('KADIAN_FORMULA_SOCKET', '/run/example.sock')
+    monkeypatch.setattr(providers, '_text_model', Reader())
+    first = weakref.ref(providers._text_model)
+    path = tmp_path / 'transition.png'
+    image = Image.new('RGB', (300, 180), 'white')
+    image.paste('black', (40, 20, 120, 80))
+    image.save(path)
+    assert providers.recognize(path)['steps'] == ['Ax=0']
+    assert first() is providers._text_model and first() is not None
+    with pytest.raises(OCRInputError):
+        providers.recognize(path, 'formula', [0.65, 0.5, 1, 1])
+    assert first() is not None
+
+    def isolated(address, view):
+        assert first() is None and providers._text_model is None
+        assert not providers.image_work_lock.locked()
+        return {'steps': ['x=2']}
+
+    monkeypatch.setattr(channel, 'request', isolated)
+    assert providers.recognize(path, 'formula')['steps'] == ['x=2']
+    with monkeypatch.context() as m:
+        m.setattr(gc, 'collect', lambda: pytest.fail('no cached reader to collect'))
+        assert providers.recognize(path, 'formula')['steps'] == ['x=2']
+    import sys
+
+    monkeypatch.setitem(sys.modules, 'rapidocr', SimpleNamespace(RapidOCR=lambda **_kwargs: Reader()))
+    assert providers.recognize(path)['steps'] == ['Ax=0']
+    assert isinstance(providers._text_model, Reader)
+
+
+def test_transition_never_bypasses_busy_guard(tmp_path, monkeypatch):
+    import ctypes
+
+    monkeypatch.setenv('KADIAN_FORMULA_SOCKET', '/run/example.sock')
+    monkeypatch.setattr(providers, '_text_model', object())
+    monkeypatch.setattr(ctypes, 'CDLL', lambda _name: object())
+    monkeypatch.setattr(channel, 'room', lambda: False)
+    path = tmp_path / 'sample.png'
+    image = Image.new('RGB', (300, 180), 'white')
+    image.paste('black', (40, 20, 120, 80))
+    image.save(path)
+    with pytest.raises(OCRInputError, match='繁忙'):
+        providers.recognize(path, 'formula')
+    assert providers._text_model is None
