@@ -123,13 +123,15 @@ def evaluate(root, isolated):
             else:
                 result = providers.recognize(str(path), 'formula')
             suggestion = result.get('review', {}).get('candidate', '')
-            if suggestion and (result['text'] or result['steps'] or not result['needs_confirmation']):
+            choices = result.get('review', {}).get('choices', [])
+            if result.get('review') and (result['text'] or result['steps'] or not result['needs_confirmation']):
                 raise RuntimeError('A suggestion was silently promoted: ' + name)
             results.append({
                 'id': name, 'expected': reference, 'actual': result['text'],
                 'input_sha256': sha256(image.tobytes()).hexdigest(),
                 'seconds': round(time.perf_counter()-start, 3),
                 'match': matches(result['text'], {'latex': reference}),
+                'choices': choices, 'choice_match': any(matches(s, {'latex': reference}) for s in choices),
                 'candidate': suggestion, 'review_match': bool(suggestion and matches(suggestion, {'latex': reference})),
             })
             print(name, 'match' if results[-1]['match'] else 'review' if results[-1]['review_match'] else 'miss',
@@ -156,6 +158,7 @@ def main():
             raise ValueError('Unexpected sample set')
         report[group] = {'samples': count, 'matches': sum(r['match'] for r in selected),
                          'review_matches': sum(r['review_match'] for r in selected),
+                         'choice_matches': sum(r['choice_match'] for r in selected),
                          'wrong_candidates': sum(bool(r['candidate']) and not r['review_match'] for r in selected)}
     if args.baseline_report:
         previous = json.loads(args.baseline_report.read_bytes())['results']

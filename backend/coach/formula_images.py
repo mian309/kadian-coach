@@ -205,6 +205,9 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
                            or ink_expressions(image, text_reader))
             if not reading:
                 reading = equation_rows(image, text_reader)
+            if not reading:
+                from .ink_details import read_details
+                reading = read_details(image, text_reader)
             if reading:
                 result = review_result(reading) if 'kind' in reading else _structural_result(reading)
                 result['elapsed'] = time.perf_counter() - started

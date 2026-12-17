@@ -107,3 +107,27 @@ python scripts/evaluate_handwritten_layouts.py --data output/public-ocr --report
 ~~~
 
 在修改识别逻辑前保存第一份报告，修改后运行第二条命令。浏览器测试脚本 [browser-proof-lines-check.js](../../scripts/browser-proof-lines-check.js) 使用第一条命令导出的三个测试输入，默认连接本机 8872 端口的隔离实例。它检查按行选择、合并、撤销、空等号、保留错误原文及未授权不调用 AI，结束时删除本次访客。
+
+## v1.23.0 矩阵、易混字符与整页手写证明
+
+比对基准为 v1.22.2。直接输出和单个待确认候选分开统计。候选必须整式或全部行匹配，且不得进入已填写的步骤。两种以上读法中有一个与标注一致，只计为可供选择。所有测试均为固定样本上的工程回归，不能用来推断任意手机上的识别率。
+
+| 样本 | 上版完整匹配（含单候选） | 本版直接匹配 | 本版单候选匹配 | 本版额外可选 |
+| --- | ---: | ---: | ---: | ---: |
+| 原实拍和笔迹 36 | 29 | 5 | 25 | 5 |
+| 追加的实拍、手写与排版 35 | 27 | 6 | 27 | 0 |
+| 新增实拍裁剪 16 | 1 | 0 | 6 | 0 |
+| 新增真人笔迹 10 | 0 | 0 | 4 | 0 |
+
+- 原先未匹配的 7 张和追加组的 7 张手写中，7 张现有单候选完整匹配，5 张需辨别大小写、字母或数字。余下两张是左边界看不到标注负号的绝对值不等式与含希腊字母、双下标、列向量的等式。请核对原稿，系统不从答案补笔画。追加组还有一张单独的黑板微分式未通过。
+- 合成公式 214 张中，199 张直接匹配、11 张待确认匹配。30 张手机变体均通过。手写布局 27 张有 25 张完整匹配。按上版逐项对照，不允许已匹配项降为未匹配或从直接匹配降为待确认。
+- 新增组包含已有计算纸、绿板、白板的 12 个局部（有重叠），另有一张不同的低对比度板书 [MathKnight 的 Math01.jpg](https://commons.wikimedia.org/wiki/File:Math01.jpg) 的 4 个局部，按 [CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/) 署名。后 4 处均未完整匹配。真人笔迹取自 [MathWriting](https://github.com/google-research/google-research/blob/master/mathwriting/README.md) 的 valid 部分，固定序号和人类笔迹标记。使用前请阅读数据许可。
+- 整页验证使用 [liigoQi 的高等代数手写笔记](https://github.com/liigoQi/FDU_QihongXie_Advanced_Algebra/tree/d64472260be9b5500bf5eda805c3a81608e9152a) 的《子空间》和《正定型与正定矩阵》全部 11 页。按顺序查找 65 个预先人工转录的短片段，仅忽略空白，从 59 处提高到 64 处。该项不检查整页公式正确性或证明有效性。数学符号、边注和漏行仍需逐行核对。术语候选保留初读，页面同时提供局部原图。
+- 测试材料仅在本机读取，仓库不分发图片、PDF 或完整识别原文。先执行上文的公开数据和证明组准备。使用同一版 Poppler 的 pdftoppm 和相同的 OCR 依赖，在两个版本上运行同一份新增脚本。
+
+~~~powershell
+.\.venv\Scripts\python.exe scripts/evaluate_ink_pages.py --data output/ocr-1163 --pages output/data123 --download --browser-inputs --report output/ink-before.json
+.\.venv\Scripts\python.exe scripts/evaluate_ink_pages.py --data output/ocr-1163 --pages output/data123 --baseline-report output/ink-before.json --report output/ink-after.json
+~~~
+
+手机核对流程见 [browser-proof-page-check.js](../../scripts/browser-proof-page-check.js)。只在本机隔离实例运行，检查筛选疑点、定位局部原稿、选择指数后再插入，以及未主动发送时 AI 请求数为零。

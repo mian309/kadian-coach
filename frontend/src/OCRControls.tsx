@@ -59,11 +59,36 @@ export function ReviewPrompt({
   onChoose: (value: string) => void;
   onManual: () => void;
 }) {
-  const { candidate, prompt } = review;
+  const { candidate, prompt, choices } = review;
   return (
     <section className="ocr-review" aria-label="识别待核对" aria-live="polite">
-      <strong>{candidate ? '待核对 · 尚未填入' : '分母不清楚 · 请补写'}</strong>
+      <strong>
+        {candidate
+          ? '待核对 · 尚未填入'
+          : choices?.length
+            ? '有多种读法 · 选一条再编辑'
+            : review.kind === 'missing-denominator'
+              ? '分母不清楚 · 请补写'
+              : '笔迹不清楚 · 请手动核对'}
+      </strong>
       <p>{prompt}</p>
+      {choices?.length ? (
+        <div className="ink-choices">
+          {choices.map((s, i) => (
+            <button
+              type="button"
+              key={s}
+              disabled={disabled}
+              aria-label={'选择读法 ' + (i + 1) + ' ' + s}
+              onClick={() => onChoose(s)}
+            >
+              <b>{i + 1}</b>
+              <MathBlock value={s} />
+              <span>选用</span>
+            </button>
+          ))}
+        </div>
+      ) : null}
       {candidate && (
         <div className="review-math">
           {candidate.split('\n').map((line, i) => (

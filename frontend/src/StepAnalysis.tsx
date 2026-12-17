@@ -17,6 +17,7 @@ export type Analysis = {
   steps: Step[];
   basis: string;
   equivalence?: string;
+  proof?: { task: string; method?: string | null; criteria: { label: string; line: number | null }[] };
   withheld?: boolean;
   paper: boolean;
 };
@@ -179,11 +180,13 @@ export function StepFocus({
       <div className="analysis-target">
         <strong>
           {target && '第 ' + target.number + ' 步 · '}
-          {a.finding === 'clear' && a.equivalence
-            ? '结果满足题设，过程仍需核对'
-            : a.finding === 'clear' && a.paper
-              ? 'AI 未发现明确错误，仍需自评'
-              : labels[a.finding]}
+          {a.withheld && a.proof
+            ? '依据不足，请对照原稿'
+            : a.finding === 'clear' && a.equivalence
+              ? '结果满足题设，过程仍需核对'
+              : a.finding === 'clear' && a.paper
+                ? 'AI 未发现明确错误，仍需自评'
+                : labels[a.finding]}
         </strong>
         {target && <blockquote>{target.text}</blockquote>}
         {target && onLocate && (
@@ -193,6 +196,36 @@ export function StepFocus({
         )}
       </div>
       {a.paper && <p>按交卷原文的非空行编号。以下疑点需人工核对，不改变卷面分。</p>}
+      {a.proof && (
+        <section className="proof-evidence" aria-label="证明要点与原稿对照">
+          <strong>{a.proof.method ? 'AI 识别的思路 · ' + a.proof.method : '证明思路自查'}</strong>
+          <p>{a.proof.task}</p>
+          <ol>
+            {a.proof.criteria.map(({ label, line }, i) => {
+              const step = a.steps.find((s) => s.number === line);
+              return (
+                <li key={i}>
+                  {step ? (
+                    <details>
+                      <summary>
+                        {label}
+                        <span>查看第 {step.number} 行</span>
+                      </summary>
+                      <blockquote>{step.text}</blockquote>
+                    </details>
+                  ) : (
+                    <div>
+                      {label}
+                      <span>未定位 · 请自查</span>
+                    </div>
+                  )}
+                </li>
+              );
+            })}
+          </ol>
+          <small>行号由 AI 建议，展开可读交卷原文。其他证法也可能成立，未定位不代表漏证。</small>
+        </section>
+      )}
       {a.equivalence && (
         <p className="analysis-basis">
           <b>等价性核对</b> {a.equivalence}

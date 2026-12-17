@@ -40,5 +40,15 @@
   .analysis-trigger {padding-inline:9px; gap:6px; font-size:14px;}
 }
 .analysis-target {scroll-margin-block-start:86px;}
+.proof-evidence {margin:10px 0;padding:12px;border-radius:12px;background:#fff;line-height:1.6;color:#193855;font-size:14px;overflow-wrap:anywhere;}
+.proof-evidence>strong {color:#005c5b;}
+.proof-evidence ol {padding:0;margin:6px 0;list-style:none;}
+.proof-evidence li {border-top:1px solid #dfe9ed;}
+.proof-evidence summary, .proof-evidence li>div {min-height:44px;padding:8px 0;}
+.proof-evidence summary {cursor:pointer;}
+.proof-evidence span {display:block;font-size:13px;color:#096763;font-weight:600;}
+.proof-evidence li>div span {color:#76500e;}
+.proof-evidence blockquote {margin:0 0 8px;background:#edf6f6;border-left:3px solid #047875;padding:10px;white-space:pre-wrap;}
+.proof-evidence small {font-size:13px;color:#486279;}
 .analysis-trace, .analysis-opt {line-height:1.6;}
 .analysis-target .text-button:focus-visible {outline:2px solid #126460;}

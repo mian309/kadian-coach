@@ -241,6 +241,17 @@
   border-radius:12px; background:#fff9eb; color:#6a4312;
 }
 .ocr-review > strong {font-size:15px; line-height:1.45;}
+.ink-choices {display:grid;gap:8px;min-width:0;grid-template-columns:minmax(0,1fr);}
+.ocr-review .ink-choices button {
+ display:grid; grid-template-columns:24px minmax(0,1fr) auto; gap:8px;
+ width:100%; padding:8px; min-height:54px; align-items:center;
+ border:1px solid #b2d3ce; border-radius:12px; color:#105859; background:#fff;
+ cursor:pointer; font-size:14px; text-align:left;
+}
+.ocr-review .ink-choices b { background:#e0f3ef;border-radius:50%;text-align:center;line-height:24px; }
+.ocr-review .ink-choices .math-block {min-width:0;overflow-x:auto;margin:0;color:#132f47;}
+.ocr-review .ink-choices button:focus-visible { outline: 2px solid #087a76; }
+.ocr-review .ink-choices button:disabled { opacity:.6;cursor:default; }
 .ocr-review > p {margin:0; color:#614716; font-size:14px; line-height:1.6;}
 .ocr-review .review-math {
   overflow-x:auto; padding:8px; border-radius:8px; background:#fff;

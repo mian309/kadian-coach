@@ -27,7 +27,7 @@ def _inline(previous, current):
     )
 
 
-def proof_lines(texts, scores, boxes=None):
+def proof_lines(texts, scores, boxes=None, *, size=None, crop=None):
     """An invalid layout falls back to the original recognizer order."""
     lines = [dict(text=str(t), confidence=float(s), uncertain=float(s) < 0.85) for t, s in zip(texts, scores)]
     if len(lines) != len(texts) or not all(math.isfinite(line['confidence']) for line in lines):
@@ -36,6 +36,7 @@ def proof_lines(texts, scores, boxes=None):
         if lines and boxes is not None and len(boxes) == len(lines):
             rects = [_box(box) for box in boxes]
             out = []
+            regions = []
             first = rects[0]
             for i, line in enumerate(lines):
                 if (
@@ -47,6 +48,9 @@ def proof_lines(texts, scores, boxes=None):
                     and len(out[-1]['text']) + len(line['text']) < 799
                 ):
                     prev = out[-1]
+                    x, y, r, b = regions[-1]
+                    u, v, q, w = rects[i]
+                    regions[-1] = min(x, u), min(y, v), max(r, q), max(b, w)
                     prev['text'] += ' ' + line['text']
                     prev.update(
                         confidence=min(prev['confidence'], line['confidence']), uncertain=True, joined=True
@@ -54,6 +58,16 @@ def proof_lines(texts, scores, boxes=None):
                 else:
                     first = rects[i]
                     out.append(line.copy())
+                    regions.append(first)
+            if size and min(size) > 0:
+                left, top, right, bottom = crop or (0, 0, 1, 1)
+                for line, rect in zip(out, regions):
+                    x, y, r, b = (max(0, min(1, v / d)) for v, d in zip(rect, size * 2))
+                    if x < r and y < b:
+                        line['region'] = [
+                            round(a + t * (end - a), 6)
+                            for a, t, end in zip((left, top) * 2, (x, y, r, b), (right, bottom) * 2)
+                        ]
             lines = out
     except (TypeError, ValueError, OverflowError):
         pass
@@ -65,7 +79,43 @@ def proof_lines(texts, scores, boxes=None):
             re.search(r'(?<![a-z])x(?![a-z])', t['text']) for t in lines[i + 1 :]
         ):
             line.update(raw_text=s, text=s.replace('×', 'x', 1), uncertain=True)
+    if size and min(size) >= 760 and len(lines) >= 8:
+        _page_review(lines)
     return lines
+
+
+# Only repair a small set of technical word fragments, inside a matching
+# subject and collocation. Never insert a sign, negation or proof direction.
+_TERMS = (
+    (r'合[回网问国](?=于|变换)', '合同'),
+    (r'顺[房序]主(?:就式?|式|子试)', '顺序主子式'),
+    (r'(?<=所有)主就(?=全|均|都)', '主子式'),
+    (r'非异[降陈](?=[A-Z])', '非异阵'),
+    (r'归纳假[没段]', '归纳假设'),
+    (r'(?<=列)向[是呈](?![否为])', '向量'),
+    (r'(?<=对角)元[来束](?=全|均|都|的)', '元素'),
+    (r'(?<=交汇处)元束(?=组成)', '元素'),
+    (r'推[治沦](?=\s*\d)', '推论'),
+    (r'线[生牲]无关', '线性无关'),
+)
+_MIXED = re.compile(r'(?:[Il1O0][=+\-]|[=+\-][Il1O0]|[A-Za-z]\d|[×≤≥⇒⇔∈∀∃]|[上下]标)')
+
+
+def _page_review(lines):
+    """Keep all source words, geometry and order for side-by-side verification."""
+    text = '\n'.join(line['text'] for line in lines)
+    if len(re.findall(r'正定|特征值|向量|矩阵|线性|子空间|实对称|行列式|主子式', text)) < 2:
+        return
+    for line in lines:
+        s = line['text']
+        if _MIXED.search(s):
+            line.update(uncertain=True, check_symbols=True)
+        corrected = s
+        for pattern, word in _TERMS:
+            corrected = re.sub(pattern, word, corrected)
+        if corrected != s:
+            line.setdefault('raw_text', s)
+            line.update(text=corrected, uncertain=True)
 
 
 def _inline_group(box, first):

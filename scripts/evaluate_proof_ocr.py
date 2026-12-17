@@ -150,7 +150,7 @@ def main():
                 im.save(pic)
                 r = recognize(str(pic))
             candidate = r.get('review', {}).get('candidate', '')
-            if candidate and (r['text'] or r['steps'] or not r['needs_confirmation']):
+            if r.get('review') and (r['text'] or r['steps'] or not r['needs_confirmation']):
                 raise RuntimeError('Unconfirmed candidate promoted')
             actual = candidate.splitlines() if candidate else r['steps']
 

@@ -152,6 +152,7 @@ def _lesson(db, user, body):
         '各小问核验': [p['state'] for p in checks['parts']],
         '参考解法': q['solution'],
         '核对要点': [c['label'] for c in q['criteria']],
+        **({'证明题': True} if body.analyze_steps and q['kind'] == 'proof' else {}),
     }
 
 

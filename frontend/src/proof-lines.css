@@ -88,3 +88,51 @@
   outline: 2px solid #138881;
   outline-offset: -2px;
 }
+.proof-lines .proof-filter {
+  color: #006b69;
+  margin: 0 8px 6px;
+  border-radius: 10px;
+  background: #e0f1ef;
+  font-weight: 600;
+}
+.proof-lines .proof-filter[aria-pressed='true'] {
+  background: #066461;
+  color: white;
+}
+.proof-lines li[aria-current='true'] {
+  background: #dff1ef;
+  box-shadow: inset 3px 0 #087a76;
+}
+.proof-crop {
+  min-width: 0;
+  padding: 0 10px 8px;
+  border-bottom: 1px solid #d4e3ea;
+}
+.proof-crop header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-weight: 600;
+}
+.proof-crop button {
+  font-size: 13px;
+  color: #066864;
+}
+.proof-crop .ink-window {
+  display: flex;
+  overflow-x: auto;
+  max-width: 100%;
+  border-radius: 7px;
+  background: white;
+}
+.proof-crop canvas {
+  flex: none;
+  margin: auto;
+  height: 66px;
+  width: auto;
+  max-width: none;
+}
+.proof-lines button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}

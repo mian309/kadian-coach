@@ -199,13 +199,14 @@ export type OCRReview = {
   kind: 'lookalikes' | 'double-index' | 'missing-denominator' | 'handwriting';
   prompt: string;
   candidate?: string;
+  choices?: string[];
 };
 
 export type OCRResult = {
   review?: OCRReview;
   text: string;
   steps: string[];
-  lines: { text: string; confidence: number; uncertain: boolean; raw_text?: string; joined?: boolean }[];
+  lines: { text: string; confidence: number; uncertain: boolean; raw_text?: string; joined?: boolean; region?: number[]; check_symbols?: boolean }[];
   engine: string;
   note: string;
   warnings?: string[];

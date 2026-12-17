@@ -299,7 +299,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
               onChange={(e) => { setReview(undefined); setPreview(e.target.value); }}
             />
           </label>
-          <ProofLines value={preview} original={original} info={info} editor={editor}
+          <ProofLines source={picture?.url} value={preview} original={original} info={info} editor={editor}
             disabled={busy || !!decision} onEdit={(text) => { setReview(undefined); setPreview(text); }} />
           {combined.length > 3000 && <p role="alert">合并后超过 3000 字，请缩短文字。</p>}
           <div className="picture-actions">
