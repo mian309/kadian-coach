@@ -205,7 +205,7 @@ export type OCRResult = {
   review?: OCRReview;
   text: string;
   steps: string[];
-  lines: { text: string; confidence: number; uncertain: boolean }[];
+  lines: { text: string; confidence: number; uncertain: boolean; raw_text?: string; joined?: boolean }[];
   engine: string;
   note: string;
   warnings?: string[];

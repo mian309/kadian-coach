@@ -168,3 +168,51 @@ def test_fraction_never_fills_missing_numerator_or_guesses_function():
     assert not _calls(left + rhs[:3] + rhs[4:], *args)
     symbols[502] = 'r'
     assert not _calls(left + rhs, *args)
+
+
+@pytest.mark.parametrize('value', ['2x=4', 'x=5', '3(x-2)=9', '8/4=3'])
+def test_algebra_rows_transcribe_even_false_equalities(value):
+    from coach.equation_rows import _line
+
+    crop = Image.new('L', (225, 50), 255)
+    assert _line(crop, reader(value, value, value), single=False) == value
+
+
+@pytest.mark.parametrize('value', ['3x²=8', 'a2=9', 'x==1', 'x=(2', '=4', 'x=1=2', 'x_1=3', '3+*=5'])
+def test_never_flatten_scripts_or_silently_repair_a_row(value):
+    from coach.equation_rows import _line
+
+    assert _line(Image.new('L', (200, 50), 255), reader(value, value, value), single=False) is None
+
+
+def test_last_row_can_remain_unfinished_but_must_be_confirmed():
+    from coach.equation_rows import _line
+
+    crop = Image.new('L', (135, 48), 255)
+    assert _line(crop, reader('2x=', '2x=', '2x='), single=False) is None
+    assert _line(crop, reader('2x=', '2x=', '2x='), single=False, final=True) == '2x='
+    assert _line(crop, reader('2x=1', '2x=1', '2x=7'), single=False) is None
+
+
+def test_stem_does_not_imply_a_joined_slash_or_power():
+    from coach.ink_joined import _split_power, _joined_slash
+
+    core = Image.new('L', (80, 120), 255)
+    pen = ImageDraw.Draw(core)
+    pen.line((10, 0, 10, 119), fill=0, width=4)
+    assert not _joined_slash(core, (0, 0, 80, 120))
+    assert _split_power(core, (0, 0, 80, 120), reader('y', 'y', 'y', '2', '2', '2')) is None
+
+
+def test_lowercase_index_requires_clear_drop_and_agreement():
+    from coach.ink_joined import _short_index
+
+    boxes = [(0, 0, 80, 100), (90, 4, 80, 100), (175, 90, 30, 55)]
+
+    def views(seq, _):
+        return ['ABx'[boxes.index(seq[0])]] * 3
+
+    assert _short_index(boxes, views, ['ABx', 'ABx', 'AB.']) == 'AB_{x}'
+    assert _short_index(boxes, views, ['ABx', 'ABX', 'AB.']) is None
+    boxes[-1] = (175, 34, 30, 55)
+    assert _short_index(boxes, views, ['ABx'] * 3) is None

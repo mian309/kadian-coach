@@ -110,10 +110,14 @@ def test_only_authorized_explicit_confirmed_single_question_and_no_keys_in_respo
 
 def test_optional_cloud_receives_only_current_method_observation_and_never_probe_or_feedback(setup):
     c, _, _, calls, _ = setup
-    record = c.post('/api/sessions', json={'exercise_id':'det-04', 'steps':['det(A)=4*3+2*0=12']}).json()
-    c.post('/api/sessions/'+record['id']+'/coach',json={'version':0,'revision':0,'reply':'14'}).raise_for_status()
+    record = c.post('/api/sessions', json={'exercise_id': 'det-04', 'steps': ['det(A)=4*3+2*0=12']}).json()
+    c.post(
+        '/api/sessions/' + record['id'] + '/coach', json={'version': 0, 'revision': 0, 'reply': '14'}
+    ).raise_for_status()
     assert not calls
-    c.post(PATH, json={'source':'session','id':record['id'],'question':0,'version':0,'consent':True}).raise_for_status()
+    c.post(
+        PATH, json={'source': 'session', 'id': record['id'], 'question': 0, 'version': 0, 'consent': True}
+    ).raise_for_status()
     raw = calls[0].content.decode()
     assert record['diagnosis']['coach']['detail'] in raw
     assert 'first_correct' not in raw and '左下角改成' not in raw and 'reply' not in raw
@@ -311,3 +315,48 @@ def test_paper_line_mapping_and_limits():
         with pytest.raises(HTTPException) as error:
             parse(work)
         assert error.value.status_code == 422
+
+
+@pytest.mark.parametrize('line', ['v=[[-7],[-7]]', '[[1/2],[1/2]]=v'])
+def test_scaled_vector_uses_server_evidence(setup, monkeypatch, line):
+    client = setup[0]
+    sent = _analysis_mock(monkeypatch, issue='可代回矩阵检验。')
+    row = client.post('/api/sessions', json={'exercise_id': 'eigenvectors-01', 'steps': [line]}).json()
+    response = client.post(
+        PATH,
+        json=dict(source='session', id=row['id'], version=0, consent=True, question=0, analyze_steps=True),
+    )
+    response.raise_for_status()
+    analysis = response.json()['analysis']
+    assert analysis['finding'] == 'clear' and analysis['step'] == 0 and not analysis['withheld']
+    assert analysis['equivalence'] == sent[0]['等价性核对'] and '非零' in analysis['equivalence']
+    assert '_check' not in str(sent) and 'solution' not in str(sent)
+    assert analysis['steps'][0]['text'] == line
+
+
+@pytest.mark.parametrize(
+    'bad',
+    [
+        dict(issue='与参考答案的形式不同，解法错误。'),
+        dict(finding='error', step=1, issue='只能按参考方法展开。'),
+    ],
+)
+def test_contradiction_hidden_even_if_model_copies_json_verdict(setup, monkeypatch, bad):
+    c = setup[0]
+    _analysis_mock(monkeypatch, **bad)
+    row, body = _practice(c, ['det(A)=-3*1+4*2=5'])
+    response = c.post(PATH, json=body).json()
+    assert response['analysis']['withheld'] and response['analysis']['finding'] == 'clear'
+    assert bad['issue'] not in str(response)
+    assert c.get('/api/sessions/' + row['id']).json()['diagnosis'] == row['diagnosis']
+
+
+def test_different_proof_is_not_evidence_of_error(setup, monkeypatch):
+    c, body, url, _, _ = setup
+    before = c.get(url).json()['report']
+    _analysis_mock(monkeypatch, issue='用了反证法，与参考解法不同。')
+    response = c.post(PATH, json=dict(body, analyze_steps=True)).json()
+    a = response['analysis']
+    assert a['withheld'] and a['finding'] == 'uncertain' and a['step'] == 1
+    assert '用了反证法' not in str(response)
+    assert c.get(url).json()['report'] == before

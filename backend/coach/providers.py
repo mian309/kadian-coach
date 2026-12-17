@@ -123,8 +123,10 @@ def recognize(path: str, mode='text', crop=None):
         result = _get_text_model()(np.asarray(image), use_det=True, use_cls=True, use_rec=True)
         texts = list(result.txts or [])
         scores = list(result.scores or [])
-        lines = [{'text': str(t), 'confidence': float(s), 'uncertain': float(s) < .85} for t, s in zip(texts, scores)]
-        return {'text': '\n'.join(texts), 'steps': split_steps('\n'.join(texts)), 'lines': lines, 'engine': 'RapidOCR / Paddle 系列 ONNX', 'elapsed': float(getattr(result, 'elapse', 0) or 0), 'needs_confirmation': True, 'note': '识别分数不是数学正确率。低分行、分数、负号和矩阵行列需要人工确认。'}
+        from .proof_layout import proof_lines
+        lines = proof_lines(texts, scores, getattr(result, 'boxes', None))
+        texts = [line['text'] for line in lines]
+        return {'text': '\n'.join(texts), 'steps': split_steps('\n'.join(texts)), 'lines': lines, 'engine': 'RapidOCR / Paddle 系列 ONNX', 'elapsed': float(getattr(result, 'elapse', 0) or 0), 'needs_confirmation': True, 'note': '识别分数不是数学正确率。请按原稿确认分行、变量、负号和矩阵行列。'}
 
 
 def run_ocr_job(job_id: str, data_dir: str, database_url=None):

@@ -404,6 +404,8 @@ def check_course_answer(expected: dict, submitted: str) -> bool:
         expression = normalize(submitted)
         if '=' in expression:
             parts = expression.split('=')
+            if len(parts) == 2 and parts[-1].strip() == expected['target']:
+                parts.reverse()
             if len(parts) != 2 or parts[0].strip() != expected['target']:
                 return False
             expression = parts[1]
@@ -435,6 +437,8 @@ def diagnose_course(exercise: dict, steps: list[str]) -> dict:
                 expressions = [part.strip() for part in line.split('=')]
                 if not 2 <= len(expressions) <= 6:
                     raise ValueError('请把等式拆成更小的步骤')
+                if expressions[-1] == check['target'] and expressions[0] != check['target']:
+                    expressions.reverse()
                 is_target = expressions[0] == check['target']
                 values = [parse_value(part, context) for part in expressions[1 if is_target else 0:]]
                 valid = all(equal(left, right) for left, right in zip(values, values[1:]))

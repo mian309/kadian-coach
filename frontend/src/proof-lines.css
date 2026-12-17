@@ -1,0 +1,90 @@
+.proof-lines {
+  margin: 8px 0;
+  min-width: 0;
+  max-width: 100%;
+  color: #15344e;
+  font-size: 14px;
+  background: #f2f7f9;
+  border-radius: 12px;
+}
+.proof-lines summary,
+.proof-lines button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  min-height: 44px;
+  color: #195467;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  padding: 6px 10px;
+}
+.proof-lines summary {
+  font-weight: 700;
+  list-style: none;
+}
+.proof-lines summary::-webkit-details-marker {
+  display: none;
+}
+.proof-lines details[open] summary svg {
+  transform: rotate(180deg);
+}
+.proof-lines details p {
+  font-size: 13px;
+  line-height: 1.55;
+  padding: 0 12px 8px;
+  color: #456477;
+  margin: 0;
+}
+.proof-lines ol {
+  max-height: min(240px, 36dvh);
+  overflow: auto;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.proof-lines li {
+  display: flex;
+  align-items: center;
+  border-top: 1px solid #d4e3ea;
+}
+.proof-lines li button:first-child {
+  justify-content: flex-start;
+  flex: 1;
+  min-width: 0;
+  line-height: 1.5;
+  color: #193855;
+}
+.proof-lines li button + button {
+  flex-shrink: 0;
+  padding-inline: 6px;
+}
+.proof-lines li b {
+  align-self: flex-start;
+  min-width: 19px;
+  font-size: 14px;
+  color: #3f6975;
+}
+.proof-lines li span {
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.proof-lines small {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: #864710;
+  white-space: normal;
+}
+.proof-lines .proof-undo {
+  color: #056466;
+  font-weight: 600;
+  margin-left: auto;
+}
+.proof-lines button:focus-visible,
+.proof-lines summary:focus-visible {
+  outline: 2px solid #138881;
+  outline-offset: -2px;
+}

@@ -149,10 +149,16 @@ export default function AiReview({
           {reply && (
             <>
               {reply.analysis && <StepFocus analysis={reply.analysis} onLocate={onLocate} />}
-              <strong>AI 参考意见 · 不计分</strong>
-              <p>
-                由 {reply.provider} · {reply.model} 生成，可能有误。请对照系统核验或评分点检查。
-              </p>
+              {reply.analysis?.withheld ? (
+                <strong>系统核对提示 · 未采用 AI 意见</strong>
+              ) : (
+                <>
+                  <strong>AI 参考意见 · 不计分</strong>
+                  <p>
+                    由 {reply.provider} · {reply.model} 生成，可能有误。请对照系统核验或评分点检查。
+                  </p>
+                </>
+              )}
               <dl>
                 {(
                   [

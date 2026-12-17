@@ -23,13 +23,13 @@ def _union(boxes):
     return x, y, max(b[0] + b[2] for b in boxes) - x, max(b[1] + b[3] for b in boxes) - y
 
 
-def _inverse(base, minus, one):
+def _inverse(base, minus, one, *, confirmed_stem=False):
     x, y, w, h = base
     return (
         minus[0] >= x + 0.72 * w
         and minus[2] >= 1.35 * minus[3]
         and minus[0] + minus[2] < one[0]
-        and one[2] <= 0.32 * one[3]
+        and one[2] <= (0.45 if confirmed_stem else 0.32) * one[3]
         and one[1] <= _mid(minus)[1] <= one[1] + one[3]
         and 0.15 * h < one[3] < 0.76 * h
         and _mid(one)[1] < y + 0.27 * h
@@ -394,7 +394,7 @@ def _dotted_indices(core, boxes, views, words, reader):
 
 
 def ink_expressions(image, reader):
-    if not (380 <= image.width <= 1500 and 120 <= image.height <= 700 and image.width > 1.8 * image.height):
+    if not (380 <= image.width <= 1500 and 120 <= image.height <= 700 and image.width > 1.35 * image.height):
         return
     gray = ImageOps.autocontrast(image.convert('L'), cutoff=1)
     if sum(gray.histogram()[210:]) < 0.87 * gray.width * gray.height:
@@ -404,10 +404,17 @@ def ink_expressions(image, reader):
         return
     mask = (np.asarray(core) < 118).astype('uint8')
     stats = cv2.connectedComponentsWithStats(mask, 8)[2][1:]
-    if not 7 <= len(stats) <= 35 or not 0.012 < mask.mean() < 0.11:
+    if not 3 <= len(stats) <= 35 or not 0.012 < mask.mean() < 0.11:
         return
     boxes = sorted(tuple(map(int, p[:4])) for p in stats if p[4] >= 12)
-    if not 7 <= len(boxes) <= 20 or min(b[3] for b in boxes) > 0.32 * core.height:
+    if len(boxes) != 3 and (
+        image.width <= 1.8 * image.height
+        or not 5 <= len(boxes) <= 20
+        or (
+            min(b[3] for b in boxes) > 0.32 * core.height
+            and not (boxes[1][3] > 0.75 * core.height and boxes[-1][3] > 0.75 * core.height)
+        )
+    ):
         return
 
     def views(parts, threshold):
@@ -435,5 +442,15 @@ def ink_expressions(image, reader):
         )
     elif any('+' in s for s in words):
         result = _polynomial_fraction(boxes, views, char, words)
+    if not result:
+        from .ink_joined import recover
+
+        result = recover(core, boxes, views, words, reader)
     if result:
+        if any(name in result for name in ('sin', 'cos', 'tan', 'log', 'ln')):
+            return _suggest(result, '已保留函数和括号，请核对字母、数字以及函数的作用范围。')
+        if r'\beta' in result:
+            return _suggest(result, '符号下方有延伸笔画，请对照原图核对 β 和 B，以及不等号的方向。')
+        if r'\epsilon' in result:
+            return _suggest(result, '请按原稿确认 ε、∈ 或 E，以及 R 与 B。点和竖笔暂按下标处理。')
         return _suggest(result, '已按笔画位置拆出上下标和分式。请检查指数的负号、大小写和分数线覆盖范围。')

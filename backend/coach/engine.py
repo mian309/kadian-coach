@@ -33,7 +33,9 @@ def normalize(text: str) -> str:
         rows = match.group(1).split('\\\\')
         return '[' + ','.join('[' + ','.join(row.strip().split('&')) + ']' for row in rows if row.strip()) + ']'
     text = re.sub(r'\\begin\{[pbBvV]?matrix\}(.*?)\\end\{[pbBvV]?matrix\}', matrix, text, flags=re.S)
+    text = re.sub(r'\\lvert\s*([AB])\s*\\rvert\b', r'det(\1)', text)
     text = re.sub(r'\|\s*([AB])\s*\|', r'det(\1)', text)
+    text = re.sub(r'\^\s*\{\s*(?:T|\\top|\\mathrm\{T\})\s*\}|ᵀ|\^\\top\b', '^T', text)
     text = text.replace('AB', 'A*B').replace('BA', 'B*A').replace('^T', '.T')
     text = re.sub(r'\^\{(-?\d+)\}', r'^\1', text)
     return text.replace('^', '**')

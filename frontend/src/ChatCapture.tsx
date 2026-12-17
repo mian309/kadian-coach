@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ChevronLeft, LoaderCircle, ScanLine, ShieldCheck } from 'lucide-react';
+import { ProofLines } from './ProofLines';
 import { api, type Health, type OCRResult } from './api';
 import { CropImage, Handwriting, MathBlock, type Stroke } from './components';
 import { FormulaPreview, ReviewPrompt } from './OCRControls';
@@ -271,6 +272,8 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
                 placeholder="对照原图修改，或直接手动填写"
               />
             </label>
+            <ProofLines value={text} original={original} info={result?.lines} editor={input}
+              disabled={disabled} onEdit={(value) => { allowRestore(''); edit(value); }} />
             {mode === 'formula' && (
               <div className="chat-math-tools" role="group" aria-label="公式快捷纠错">
                 {[

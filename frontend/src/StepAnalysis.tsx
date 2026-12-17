@@ -16,6 +16,8 @@ export type Analysis = {
   finding: 'error' | 'gap' | 'clear' | 'uncertain' | 'continue' | 'possible';
   steps: Step[];
   basis: string;
+  equivalence?: string;
+  withheld?: boolean;
   paper: boolean;
 };
 export type Reply = {
@@ -177,7 +179,11 @@ export function StepFocus({
       <div className="analysis-target">
         <strong>
           {target && '第 ' + target.number + ' 步 · '}
-          {labels[a.finding]}
+          {a.finding === 'clear' && a.equivalence
+            ? '结果满足题设，过程仍需核对'
+            : a.finding === 'clear' && a.paper
+              ? 'AI 未发现明确错误，仍需自评'
+              : labels[a.finding]}
         </strong>
         {target && <blockquote>{target.text}</blockquote>}
         {target && onLocate && (
@@ -187,7 +193,12 @@ export function StepFocus({
         )}
       </div>
       {a.paper && <p>按交卷原文的非空行编号。以下疑点需人工核对，不改变卷面分。</p>}
-      {!a.paper && a.basis && (
+      {a.equivalence && (
+        <p className="analysis-basis">
+          <b>等价性核对</b> {a.equivalence}
+        </p>
+      )}
+      {!a.paper && !a.equivalence && a.basis && (
         <p className="analysis-basis">
           <b>系统核对依据</b> {a.basis}
         </p>

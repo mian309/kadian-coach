@@ -125,6 +125,61 @@ def _row_check(core, row, terms, reader):
     return list(value)
 
 
+def _dotted_row(core, body, env, reader):
+    """Recover two dotted cells above a row of two lower-case letters."""
+    if len(body) != 6:
+        return
+    h = core.height
+    dots = [b for b in body if max(b[2:]) < 0.055 * h and b[1] < 0.24 * h]
+    lower = [b for b in body if b[1] > 0.60 * h and b[3] > 0.20 * h]
+    upper = [b for b in body if b not in dots + lower]
+    if len(dots) != 2 or len(upper) != 2 or len(lower) != 2:
+        return
+    from .pen_expressions import _union
+
+    letters = []
+    for dot, stem, bottom in zip(dots, upper, lower):
+        x, y, w, t = stem
+        if (
+            dot[1] + dot[3] >= y
+            or y - dot[1] > 0.85 * t
+            or y + t >= bottom[1]
+            or abs(_mid(stem)[0] - _mid(bottom)[0]) > 0.19 * h
+            or not x - 0.4 * t < _mid(dot)[0] < x + w + 0.2 * t
+        ):
+            return
+        tokens = _read_views(_piece(core, _union((dot, stem))), reader, minimum=0.85)
+        if len(tokens) != 3 or len({s for s, p in tokens}) != 1:
+            return
+        char = tokens[0][0]
+        if char in ('1', 'i') and w < 0.22 * t:
+            char = 'i'
+        elif char != 'j' or not 0.26 * t < w < 0.8 * t:
+            return
+        letters.append(char)
+    if 'j' not in letters or _mid(lower[1])[0] - _mid(lower[0])[0] < 0.35 * h:
+        return
+    tokens = _read_views(_piece(core, _union(lower)), reader, minimum=0.81)
+    if len(tokens) != 3 or len({s for s, p in tokens}) != 1:
+        return
+    pair = tokens[0][0]
+    if not re.fullmatch('[a-z]{2}', pair):
+        return
+    for char, b in zip(pair, lower):
+        if glyph(core, b, reader) == char:
+            continue
+        if char != 'l' or b[2] > 0.38 * b[3]:
+            return
+        # Require a short, rising terminal for a cursive l.
+        ink = np.asarray(_piece(core, b)) < 118
+        if not ink[3 * b[3] // 4 :, 3 * b[2] // 4 :].any() or ink[: b[3] // 4, : b[2] // 4].any():
+            return
+    return _suggest(
+        r'\begin{' + env + '}' + '&'.join(letters) + r'\\' + '&'.join(pair) + r'\end{' + env + '}',
+        '上排按点和竖笔合并。请检查 i、j 和下排字母，尤其是 l 与 1。',
+    )
+
+
 def _grid(core, mask, boxes, reader):
     height = core.height
     sides = [b for b in boxes if b[3] > height * 0.73]
@@ -146,6 +201,10 @@ def _grid(core, mask, boxes, reader):
     body = boxes[len(before) + 1 : -1]
     if not 2 <= len(body) <= 26 or any(b[3] > 0.5 * height for b in body):
         return
+    if not prefix and any(b[3] < 0.07 * height for b in body):
+        dotted = _dotted_row(core, body, env, reader)
+        if dotted:
+            return dotted
     # Keep each component until it has a single role. A long fraction bar,
     # both of its arguments and a possible minus form just one cell.
     bars = [b for b in body if b[2] > 3 * b[3]]

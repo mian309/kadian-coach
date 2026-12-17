@@ -1,4 +1,5 @@
 """Separate observations about a written method from the mathematical verdict."""
+
 import ast
 import re
 
@@ -16,10 +17,16 @@ def _whole_number(expr):
     raise ValueError('not a literal')
 
 
-def _product(expr, x, y):
-    if isinstance(expr, ast.BinOp) and isinstance(expr.op, ast.Mult):
-        return (_whole_number(expr.left), _whole_number(expr.right)) in ((x, y), (y, x))
-    return _whole_number(expr) == x * y
+def _signed_product(node, x, y, sign):
+    # Preserve the factors, including the sign of negative matrix entries.
+    while isinstance(node, ast.UnaryOp) and isinstance(node.op, (ast.UAdd, ast.USub)):
+        if isinstance(node.op, ast.USub):
+            sign = -sign
+        node = node.operand
+    if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Mult):
+        left, right = _whole_number(node.left), _whole_number(node.right)
+        return left * right == sign * x * y and sorted((abs(left), abs(right))) == sorted((abs(x), abs(y)))
+    return _whole_number(node) == sign * x * y
 
 
 def _expansion(text, matrix):
@@ -27,11 +34,25 @@ def _expansion(text, matrix):
     (a, b), (c, d) = matrix
     try:
         tree = ast.parse(text, mode='eval').body
+        sign = 1
+        while isinstance(tree, ast.UnaryOp) and isinstance(tree.op, (ast.UAdd, ast.USub)):
+            if isinstance(tree.op, ast.USub):
+                sign = -sign
+            tree = tree.operand
         if isinstance(tree, ast.BinOp) and isinstance(tree.op, (ast.Add, ast.Sub)):
-            if _product(tree.left, a, d) and _product(tree.right, b, c):
-                if isinstance(tree.op, ast.Sub):
+            if (
+                sign == 1
+                and isinstance(tree.op, ast.Add)
+                and _signed_product(tree.left, a, d, 1)
+                and _signed_product(tree.right, b, c, 1)
+            ):
+                return 'add' if b * c else 'coincidence'
+            terms = ((tree.left, sign), (tree.right, -sign if isinstance(tree.op, ast.Sub) else sign))
+            for (main, s), (other, t) in (terms, terms[::-1]):
+                if _signed_product(main, a, d, s) and _signed_product(other, b, c, -t):
+                    if not b * c and t == 1:
+                        return 'coincidence'
                     return 'sub'
-                return 'add' if b*c else 'coincidence'
     except (ValueError, SyntaxError, RecursionError):
         pass
     return None

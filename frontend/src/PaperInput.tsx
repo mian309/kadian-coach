@@ -1,6 +1,7 @@
 import { useEffect, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { Camera, Keyboard, PenLine, ScanLine, Upload } from 'lucide-react';
-import { api, type Health, type OCRReview } from './api';
+import { ProofLines } from './ProofLines';
+import { api, type Health, type OCRReview, type OCRResult } from './api';
 import { fields, size, type Answer, type Question } from './assessment';
 import { CropImage, Handwriting, type Stroke } from './components';
 import { MathKeys } from './MathKeys';
@@ -25,6 +26,7 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
   const [format, setFormat] = useState<'text' | 'formula'>('text');
   const [review, setReview] = useState<OCRReview>();
   const editor = useRef<HTMLTextAreaElement>(null);
+  const [info, setInfo] = useState<OCRResult['lines']>();
   const [preview, setPreview] = useState('');
   const [original, setOriginal] = useState('');
   const [caseAlternative, setCaseAlternative] = useState<string>();
@@ -91,11 +93,13 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
         }
         setPreview('');
         setOriginal('');
+        setInfo(undefined);
         if (result.review) {
           setReview(result.review);
           return;
         }
       } else {
+        setInfo(result.lines);
         setCaseAlternative(result.case_alternative);
         setOriginal(text);
         setPreview(text);
@@ -295,6 +299,8 @@ function ProcessInput({ question, value, onChange, pending }: InputProps) {
               onChange={(e) => { setReview(undefined); setPreview(e.target.value); }}
             />
           </label>
+          <ProofLines value={preview} original={original} info={info} editor={editor}
+            disabled={busy || !!decision} onEdit={(text) => { setReview(undefined); setPreview(text); }} />
           {combined.length > 3000 && <p role="alert">合并后超过 3000 字，请缩短文字。</p>}
           <div className="picture-actions">
             <button

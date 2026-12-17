@@ -121,7 +121,12 @@ def _lesson(db, user, body):
         exercise = get_exercise(row.exercise_id)
         if sum(map(len, row.steps)) > 3000:
             raise HTTPException(422, '本次推导超过 3000 字，仅提供原有核验结果。')
+        evidence = {}
+        if body.analyze_steps:
+            from .step_analysis import verified_condition
+            evidence = verified_condition(exercise, row.diagnosis)
         return {
+            **evidence,
             '题目': exercise['prompt'],
             '公式': exercise['latex'],
             '已提交的步骤': row.steps,

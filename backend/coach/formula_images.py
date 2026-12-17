@@ -192,14 +192,19 @@ def large_equation(image, reader, single):
 def recognize_formula(model, image, text_reader=None, *, isolated=False):
     started = time.perf_counter()
     from .formula_photo import correct_lighting
-    if text_reader is not None and min(image.size) >= 115:
+    if text_reader is not None and min(image.size) >= 76:
         try:
             from .formula_handwriting import handwritten_line
             from .formula_review import review_result
             from .formula_pen import pen_layout
             from .pen_expressions import ink_expressions
-            reading = (pen_layout(image, text_reader) or handwritten_line(image, text_reader)
-                       or ink_expressions(image, text_reader))
+            from .equation_rows import equation_rows
+            reading = None
+            if min(image.size) >= 115:
+                reading = (pen_layout(image, text_reader) or handwritten_line(image, text_reader)
+                           or ink_expressions(image, text_reader))
+            if not reading:
+                reading = equation_rows(image, text_reader)
             if reading:
                 result = review_result(reading) if 'kind' in reading else _structural_result(reading)
                 result['elapsed'] = time.perf_counter() - started

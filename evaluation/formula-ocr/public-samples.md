@@ -70,3 +70,40 @@ python scripts/evaluate_handwritten_layouts.py --data output/public-ocr --report
 - MathWriting 另取 9 个真人样本，按文件名排序从 0 编号，test 第 37 项，valid 第 12、14、23、24、29、40、50、90 项。仅统一矩阵定界符 LaTeX 表示。7 张完整候选，2 张列向量未匹配。另用 test 中未参与调试的 75 条轨迹检查手写快捷识别是否误触发，触发 0 次。此检查不评价通用模型的识别率。
 - 程序绘制两种笔宽的 10 张矩阵和 8 张多行等式，含负号、分式、3×3 和 4×3 矩阵。18 张均得到完整候选。多行逐行逐序匹配，包括故意写错的数学等式。仅覆盖少量分行清晰的加减运算，不代表整页复杂证明或真实手机拍摄的多行推导。
 - 固定 214 张合成公式仍为 199 张首选、11 张仅候选，基线退步、错误提升为首选均为 0，30 个移动端变体通过。所有生成页面、公开轨迹和测试标注都只用于离线验收。
+
+## v1.22.0 连笔与多行推导
+
+完整匹配要求内容、顺序和行数均符合标注。公式沿用原有等价排版处理，证明文字只忽略空白。下表把候选单独列出，必须手动采用候选、核对、确认后才能进入作答。主读也要对照原图确认。
+
+| 固定输入 | v1.21.0 完整 | v1.22.0 主读完整 | 仅候选完整 | 合计 |
+| --- | ---: | ---: | ---: | ---: |
+| 旧手机照片裁图 | 10 | 4 | 6 | 10/12 |
+| 旧真人笔迹 | 15 | 1 | 18 | 19/24 |
+| 新照片局部 | 0 | 0 | 12 | 12/13 |
+| 同图扩大上下文 | 0 | 0 | 2 | 2/2 |
+| 新增真人笔迹 | 0 | 0 | 5 | 5/12 |
+| 排版生成的中文证明 | 5 | 6 | 0 | 6/6 |
+| 排版生成的四行计算 | 0 | 0 | 2 | 2/2 |
+
+旧集本次改善的是粘连的括号与幂、斜线分数下标、点状下标与曲线字母、同时带上下标和逆号的表达式。剩余两张手机照片和五条手写轨迹仍未完整匹配，包括 7 与 2、x 与 n、p 与 P、1 与 l、I 与 2、原图看不清的负号。没有改动旧标注。新集还漏读了粉笔微分式、部分组合数、带符号的列向量、混合大小写矩阵和嵌套函数。学生把最后一步写成 x=5 的负例要求原样保留，空等号也要保留。按行操作只修改待确认文字。
+
+### 新样例与来源
+
+- [Équations-modifications](https://commons.wikimedia.org/wiki/File:%C3%89quations-modifications.jpg)，Luc Comeau-Montasse，[CC BY-SA 3.0](https://creativecommons.org/licenses/by-sa/3.0/)。课堂白板的 8 个完整算式和 2 个未写完的算式，另测 2 个重叠的双行裁图。重叠裁图只衡量上下文变化。
+- [Pi a grande descoberta 的 LG C333 照片](https://commons.wikimedia.org/wiki/File:P11-10-17_13.36Matem%C3%A1tica,o_saber_do_pensar..jpg)，[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)。截取两个分式。
+- [Formulas on an old blackboard](https://commons.wikimedia.org/wiki/File:Formulas_on_an_old_blackboard_(Unsplash).jpg)，Roman Mager，[CC0](https://creativecommons.org/publicdomain/zero/1.0/)。截取一处粉笔分式。
+- [MathWriting](https://github.com/google-research/google-research/blob/master/mathwriting/README.md)，Google，[CC BY-NC-SA 4.0](https://creativecommons.org/licenses/by-nc-sa/4.0/)。从公开节选的训练和测试目录分别取 9、3 条真人书写轨迹，按既有方法渲染。部分轨迹曾用于探索，不作为盲测。图片、字体与权重均未提交。
+- 六组中文文字和两组竖排推导使用本机楷体生成。覆盖假设、反证、左乘、分配律、未写全的结论与错误计算。它们只验证排版文字和行序。尚未验证真实学生整页手写中文证明。
+
+35 个测试输入使用三张源照片、十二条真人笔迹和八张生成图，其中两张双行照片与单行裁图有重合。开发中复查过这些样例，不能由此推断新用户的准确率。旧合成集保留 199 个主读、11 个待核对候选，30 个手机模拟视图通过，手写布局小集仍为 25/27。
+
+### 复现
+
+在准备好 OCR 模型的项目根目录执行。首次使用下载参数时会访问公开数据源，文件在本地按 SHA-256 核对。字体路径可替换，跨系统比较时须使用同一字体文件。省略字体将跳过排版组。验收时请检查报告中的逐条匹配，返回码主要用于发现回退、输入变化和错误候选。
+
+~~~powershell
+.\.venv\Scripts\python.exe scripts/evaluate_proof_ocr.py --data output/ocr-1163 --download --font C:/Windows/Fonts/simkai.ttf --browser-inputs --report output/proof-before.json
+.\.venv\Scripts\python.exe scripts/evaluate_proof_ocr.py --data output/ocr-1163 --font C:/Windows/Fonts/simkai.ttf --report output/proof-after.json --baseline-report output/proof-before.json
+~~~
+
+在修改识别逻辑前保存第一份报告，修改后运行第二条命令。浏览器测试脚本 [browser-proof-lines-check.js](../../scripts/browser-proof-lines-check.js) 使用第一条命令导出的三个测试输入，默认连接本机 8872 端口的隔离实例。它检查按行选择、合并、撤销、空等号、保留错误原文及未授权不调用 AI，结束时删除本次访客。
