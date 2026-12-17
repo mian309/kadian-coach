@@ -161,3 +161,36 @@ python scripts/evaluate_handwritten_layouts.py --data output/public-ocr --report
 ~~~
 
 [手机核对脚本](../../scripts/browser-board-notes-check.js)只接受本地测试实例，检查两种筛选、保留原行号、编辑片段和选择嵌套下标，退出时清理测试账号。
+
+## v1.25.0 连笔根式与黑白手稿
+
+沿用 v1.24.2 的输入、标注和匹配规则。所有结果仅描述指定样例，开发时查看过原稿。单候选和多候选都需要用户确认。
+
+| 组别 | 张数 | 直接 | 完整单候选 | 多选中有完整读法 | 未完整 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| 最初手机照片和笔迹 | 36 | 5 | 25 | 5 | 1 |
+| 混合照片、真实笔迹和多行证明 | 35 | 6 | 28 | 1 | 0 |
+| 原板书和笔迹 | 26 | 0 | 20 | 6 | 0 |
+| 上版追加组 | 18 | 0 | 10 | 7 | 1 |
+| 新增实拍局部 | 9 | 0 | 4 | 0 | 5 |
+| 新增真人笔迹 | 14 | 0 | 3 | 4 | 7 |
+
+上版遗留的 13 项中 4 项得到完整单候选，7 项能选到完整读法。另两项保留原标注且继续按失败统计。
+
+- MathWriting test 83 的原标签开头是空分式 `\frac{}{}`，规范化为负号，手写轨迹中未看到独立负号。仅显示可编辑片段，负号由学生自己决定是否补写。
+- valid 97 的标签是带帽的等式，原稿只有两笔，呈斜划圆形。仅提示可能的单字符读法和重新取景，不自动补出等式。
+
+本轮另标注 [Jonathan5566 的演算纸](https://commons.wikimedia.org/wiki/File:Calculation_paper_with_the_process_of_math_problem.jpg)、[Kurt Kaiser 的代数作业](https://commons.wikimedia.org/wiki/File:Algebra_Homework_and_Review.jpg)、[Luc Comeau-Montasse 的白板](https://commons.wikimedia.org/wiki/File:%C3%89quations-modifications.jpg)三个已缓存实拍来源中的 9 个新区域，原图授权见前文。新增 [MathWriting](https://github.com/google-research/google-research/blob/master/mathwriting/README.md) excerpt 中的 14 份人写轨迹，按固定笔宽重绘。未完整的包括连笔坐标、多项式、根式分母和嵌套上下标。原图、笔迹和手稿不随代码分发。
+
+从固定版本的[高代手稿](https://github.com/liigoQi/FDU_QihongXie_Advanced_Algebra/tree/d64472260be9b5500bf5eda805c3a81608e9152a)取《二次型的化简与矩阵的合同》《线性空间 向量间的线性关系》各前 8 页。彩色原图转为灰度，专测不能靠红笔颜色区分的注释。14 个边注点定位到 11 个，9 个夹注点定位到 6 个，这 17 个区域含预先标出的短串。16 个正文对照点未被标记，逐页主文本与原版一致。部分短串只有一个字，测的是局部定位与片段保留。灰度转写不能替代黑色墨水实拍，点位也不能代表全文准确率。分组仅帮助人工核对，短结论、紧排矩阵附近仍可能误分。
+
+### 复测
+
+先按前文准备带 OCR 依赖的环境、pdftoppm 和公开样例。仅在首次需要下载公开材料时加 `--download`。在两份源码中使用相同的评测脚本和数据，先在旧版生成基线报告，再给新版命令加 `--baseline-report 旧报告路径`。输出路径需要不同。
+
+~~~powershell
+.\.venv\Scripts\python.exe scripts/evaluate_pen_details.py --data output/ocr-1163 --download --report output/pen.json
+.\.venv\Scripts\python.exe scripts/evaluate_dark_notes.py --pages output/data125 --download --report output/mono.json
+~~~
+
+继续运行前文的既有回归组。先导出上版 `--browser-inputs`，然后在本地隔离服务用 [手机检查脚本](../../scripts/browser-board-notes-check.js) 复检，第三个参数为 true 时改用灰度手稿，检查三种筛选、选中按钮文字、缺笔补写和不自动请求 AI。

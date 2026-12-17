@@ -60,6 +60,15 @@ export function ReviewPrompt({
   onManual: () => void;
 }) {
   const { candidate, prompt, choices, fragment } = review;
+  const [prefix, setPrefix] = useState<'' | '-'>();
+  const [index, setIndex] = useState<'0' | '6'>();
+  useEffect(() => {
+    setPrefix(undefined);
+    setIndex(undefined);
+  }, [review]);
+  const checkEdge = review.check_prefix && fragment?.endsWith('_{0}');
+  const draft =
+    checkEdge && fragment ? (prefix ?? '') + fragment.slice(0, -4) + '_{' + (index ?? '0') + '}' : fragment;
   return (
     <section className="ocr-review" aria-label="识别待核对" aria-live="polite">
       <strong>
@@ -91,9 +100,47 @@ export function ReviewPrompt({
           ))}
         </div>
       ) : null}
+      {checkEdge && (
+        <div className="review-edge">
+          <div role="group" aria-label="原稿开头">
+            <b>开头</b>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-pressed={prefix === ''}
+              onClick={() => setPrefix('')}
+            >
+              无负号
+            </button>
+            <button
+              type="button"
+              disabled={disabled}
+              aria-pressed={prefix === '-'}
+              onClick={() => setPrefix('-')}
+            >
+              补负号
+            </button>
+          </div>
+          <div role="group" aria-label="原稿下标">
+            <b>下标</b>
+            {(['0', '6'] as const).map((n) => (
+              <button
+                type="button"
+                key={n}
+                disabled={disabled}
+                aria-pressed={index === n}
+                onClick={() => setIndex(n)}
+              >
+                {n}
+              </button>
+            ))}
+          </div>
+          <small>按原图点选，或直接编辑。下面仅为草稿。</small>
+        </div>
+      )}
       {(candidate || fragment) && (
         <div className="review-math">
-          {(candidate || fragment || '').split('\n').map((line, i) => (
+          {(candidate || draft || '').split('\n').map((line, i) => (
             <MathBlock value={line} key={i} />
           ))}
         </div>
@@ -104,7 +151,7 @@ export function ReviewPrompt({
             type="button"
             className="button primary"
             disabled={disabled}
-            onClick={() => onChoose(fragment)}
+            onClick={() => onChoose(draft ?? fragment)}
           >
             编辑已读片段
           </button>

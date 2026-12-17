@@ -12,7 +12,8 @@ method 只用 direct/equivalence/contradiction/contrapositive/induction/cases/co
 额外检查从依据到结论的那一跳。先尝试找出令原推理失败的最小反例，并核对它满足题设。若找不到，重新考虑是否只是缺少解释。反证中暂设待证结论的否定、归纳法中使用较小规模的命题都不算循环论证。正定性论证中要先看前文是否已说明核为零。引用公理、已证定理、不同基下的同一命题时，核查适用条件，不要求重复证明。
 有疑点时在 proof 内另附 premises 数组，至多三项，每项为 {"line":1,"quote":"依赖的原句片段"}。只引用严格早于 step 的行，找不到填 []。绝不把有疑点的步骤或依赖它的后续结论当作已证要点。以 evidence 或 premises 定位前文。explanation 具体说清已知什么、还缺什么、为什么不能推出，next_step 给一个就地自查问题。避免泄露完整标准答案。
 只在相关时附 proof.check。可选 direction(逆推)、quantifier(量词)、strictness(正定严格性)、cancellation(消去)、contradiction(矛盾)、counterexample(反例)、induction(归纳)、cases(分类)、circular(循环论证)、dimension(维数)。无疑点、识别不清或不适用时省略。
-step 非零时 focus 必须逐字摘自该行，quote 和 focus 均取 2 至 60 个字符，保留原大小写。step 为 0 时 focus 留空。找不到原文则不下错误结论。"""
+step 非零时 focus 必须逐字摘自该行，quote 和 focus 均取 2 至 60 个字符，保留原大小写。step 为 0 时 focus 留空。找不到原文则不下错误结论。focus 要能在全文唯一定位，遇到重复的短公式应连同该行的推论一起引用。
+若提供“本题复查”，只借它检查推理边界，不能把里面的例子当成学生原稿。用反例时先说清反驳的是哪一步。复查是否已给出额外限制排除反例。区分结论正确但论证不足、题意误读与计算矛盾。"""
 
 METHODS = {
     'direct': '直接证明',
@@ -70,6 +71,100 @@ def _notation(text):
     return text.rstrip('。.;；')
 
 
+def guide(material):
+    """Examples probe a missing condition, not the student's answer or the score."""
+    from . import assessment_drills as drills, assessment_papers as papers
+
+    topics = (
+        (
+            papers.PAPER_A,
+            '非负与正定',
+            '非零向量能否落在核里？证明的两个方向各用到了哪个条件？',
+            '取 A 为二阶零矩阵。每个向量的平方范数 ‖Ax‖² 都非负，但取 x=(1,0)ᵀ 时它为零。这个例子检验的是从非负跳到正定的推理。',
+        ),
+        (
+            papers.PAPER_B,
+            '秩的上下界',
+            '非零子式给出哪个界？所有列都落在一维空间里又给出哪个界？也可用可逆变换或秩标准形。',
+            '取 A=diag(1,0)。此时 A*=diag(0,1)。虽然 AA*=0，仍有 A*≠0。不能直接消去奇异矩阵。',
+        ),
+        (
+            papers.PAPER_C,
+            '对角化与幂',
+            '能否从无重根的零化多项式或直和得到对角化？不要预设每个候选特征值都出现。幂公式应对每个正整数成立。',
+            '分别代入 A=2I 和 A=−I。它们都满足题设，却各自只有一个特征值。再用 n=1 检验幂公式。',
+        ),
+        (
+            drills.DETERMINANTS,
+            '奇偶条件',
+            '行列式为零的论证在哪里用了奇数阶？证明 I+A 可逆时有没有不必要地沿用这个条件？',
+            '二阶矩阵第一行为 (0,−1)，第二行为 (1,0)。它反对称且行列式为 1，而 I+A 的行列式为 2。',
+        ),
+        (
+            drills.MATRICES,
+            '直和与秩',
+            '两个像空间之和为全空间能否说明交为零？试用维数或交空间中的向量检查逆向。',
+            '取 A=2I。两个像都是全空间，和仍是全空间，交也等于全空间。仅写出向量分解还不能说明唯一性。',
+        ),
+        (
+            drills.SYSTEMS,
+            '解集与维数',
+            '两个差是否属于齐次解空间、彼此无关并且张成它？非齐次通解还要从哪里出发？',
+            '若 Au=Av=b≠0，则 A(v−u)=0。令所有自由系数为零，检查写出的通解是否仍能得到 b。',
+        ),
+        (
+            drills.VECTORS,
+            '内积与符号',
+            '线性关系中的非零系数能否同号？分组后两边向量的内积，分别由相等和夹角得到什么约束？',
+            '三个长度相同的平面向量两两夹角为 120°。任取两个无关，三个却可以相加为零。注意结论只取 n−1 个。',
+        ),
+        (
+            drills.EIGEN,
+            '重特征值',
+            'A 的特征空间在 B 的作用下是否不变？在其中选基时，如何同时保证正交性和特征向量条件？',
+            '取 A=I、B=diag(1,2)。向量 (1,1)ᵀ 是 A 的特征向量，却不是 B 的特征向量。需要说明如何选基。',
+        ),
+        (
+            drills.QUADRATIC,
+            '分块与退化情形',
+            '正定要求对所有非零分块向量成立。配方时 y=0 是否覆盖？也可核对可逆合同变换的两个方向。',
+            '取 A=B=C=[1]。两个对角块都正定，分块向量 (1,−1)ᵀ 却使整个二次型取零。仅检查对角块不够。',
+        ),
+    )
+    for questions, title, review, example in topics:
+        if material['题目'] == questions[-1]['prompt']:
+            return dict(title=title, review=review, example=example)
+
+
+def _two_directions(lines, material, sym, a, x, universal):
+    """A sufficient two-direction proof with explicit strictness and quantifier."""
+    nonzero = rf'{universal}(?:非零(?:向量)?{x}|{x}≠0),?(?:均有|都有|有|均)?'
+    independent = rf'{a}的列(?:向量)?线性无关'
+    positive = a + 'ᵀ' + a + '正定'
+    hence = r',?(?:于是|故|所以|因此|则),?'
+    forward = rf'若{independent},则{nonzero}{a}{x}≠0{hence}{positive}'
+    back = rf'若{positive},则{nonzero}‖{a}{x}‖²>0{hence}{a}{x}≠0{hence}{independent}'
+    for i, j in ((2, 3), (3, 2)):
+        if re.fullmatch(forward, lines[i]) and re.fullmatch(back, lines[j]):
+
+            def locate(label):
+                if '对称' in label:
+                    return sym + 1
+                if re.search('长度|范数', label):
+                    return 2 - sym
+                if '反向' in label:
+                    return j + 1
+                if '列无关' in label:
+                    return i + 1
+
+            return dict(
+                local_directions=True,
+                method='双向直接证明',
+                task=material['证明任务'],
+                criteria=[dict(label=v, line=locate(v)) for v in material['核对要点']],
+            )
+
+
 def gram_chain(material):
     """Recognize a sufficient real Gram argument, not arbitrary proof validity.
 
@@ -81,7 +176,7 @@ def gram_chain(material):
         r'设([A-Z])(?:是|为)(?:[a-z0-9]+[×*][a-z0-9]+)?实矩阵[。,.]证明\1ᵀ\1正定⇔\1的列(?:向量)?线性无关',
         question,
     )
-    if not target or len(material['原稿']) != 3:
+    if not target or len(material['原稿']) not in (3, 4):
         return
     a = target[1]
     gram = a + 'ᵀ' + a
@@ -98,6 +193,8 @@ def gram_chain(material):
     if not identity or identity[1] and identity[1] != identity[2]:
         return
     x = identity[2]
+    if len(lines) == 4:
+        return _two_directions(lines, material, sym, a, x, universal)
     # Each link is reversible over the reals: norm zero iff the image is
     # zero; trivial kernel iff the columns are independent.
     chain = re.sub('^(?:所以|因此|故|于是),?', '', lines[2]).split('⇔')
@@ -251,6 +348,14 @@ def evidence(material, body, number):
         'criteria': [dict(label=label, line=seen.get(i)) for i, label in enumerate(criteria, 1)],
     }
     if ok:
+        focus = proof['focus'].strip()
+        # Highlight only a unique slice of the server-owned line. A repeated
+        # hypothesis in two rows cannot locate the first questionable inference.
+        if sum(row['text'].count(focus) for row in steps) != 1:
+            return detail, False
+        text = steps[number - 1]['text']
+        start = text.index(focus)
+        detail['focus'] = text[start : start + len(focus)]
         earlier = _premises(steps, proof, number)
         if earlier:
             detail['premises'] = earlier

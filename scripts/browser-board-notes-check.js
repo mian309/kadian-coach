@@ -1,5 +1,5 @@
-// Local mobile smoke check after evaluate_board_notes.py --browser-inputs.
-async (page, base = 'http://127.0.0.1:8872/') => {
+// Run after evaluate_board_notes.py --browser-inputs and evaluate_dark_notes.py.
+async (page, base = 'http://127.0.0.1:8872/', monochrome = false) => {
   if (!base.startsWith('http://127.0.0.1:')) throw Error('Use a local test server');
   const c = await page
     .context()
@@ -23,7 +23,7 @@ async (page, base = 'http://127.0.0.1:8872/') => {
   });
   await p.route('**/api/auth/guest', (r) => (out.created ? r.abort() : r.continue()));
   const step = (n) => p.getByRole('textbox', { name: '第 ' + n + ' 步', exact: true });
-  const shot = async (name) => p.screenshot({ path: 'output/playwright/proof124-' + name + '.png' });
+  const shot = async (name) => p.screenshot({ path: 'output/playwright/proof125-' + name + '.png' });
   const width = async () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
   try {
     await p.goto(base);
@@ -47,15 +47,23 @@ async (page, base = 'http://127.0.0.1:8872/') => {
       if (await b('采用候选并编辑').isVisible()) await b('采用候选并编辑').tap();
       return preview;
     };
-    const area = await photo('output/data124/page-mapping-03.png', 'text');
+    const area = await photo(
+      monochrome ? 'output/data125/mono-page-space-2.png' : 'output/data124/page-mapping-03.png',
+      'text',
+    );
     out.lines = (await area.inputValue()).split('\n').length;
     check(out.lines >= 8 && (await width()), 'page width');
     await p.locator('.proof-lines summary').tap();
     const before = await area.inputValue();
     const kind = p.locator('.proof-kind');
     out.groups = await kind.allTextContents();
-    check(out.groups.length === 2, 'no filters');
-    for (const button of [kind.first(), kind.last()]) {
+    check(
+      (monochrome ? ['公式', '边注', '夹注'] : ['公式', '边注']).every((s) =>
+        out.groups.some((g) => g.startsWith(s)),
+      ),
+      'missing group',
+    );
+    for (const button of await kind.all()) {
       await button.tap();
       check(
         (await p.locator('.proof-lines li button+button').count()) === 0 &&
@@ -65,6 +73,10 @@ async (page, base = 'http://127.0.0.1:8872/') => {
       await p.locator('.proof-lines li button').first().tap();
       await p.locator('.proof-crop canvas').waitFor({ state: 'visible' });
       check(before === (await area.inputValue()) && (await width()), 'modified');
+      if ((await button.innerText()).includes('夹注')) {
+        await p.locator('.proof-lines').scrollIntoViewIfNeeded();
+        await shot('between');
+      }
       await button.tap();
     }
     const filter = p.locator('.proof-filter');
@@ -103,9 +115,27 @@ async (page, base = 'http://127.0.0.1:8872/') => {
     await q.fill('');
     const frag = await photo('output/data124/partial.png', 'formula');
     check(!(await frag.inputValue()), 'unexpected insertion');
+    check((await p.locator('.review-edge [aria-pressed="true"]').count()) === 0, 'guessed missing ink');
+    await b('补负号').tap();
+    await p.getByRole('group', { name: '原稿下标' }).getByText('6', { exact: true }).tap();
+    check(
+      !(await frag.inputValue()) && (await b('确认插入').isDisabled()) && (await width()),
+      'manual check changed draft',
+    );
+    await p.locator('.review-edge').scrollIntoViewIfNeeded();
+    const highlighted = await p
+      .locator('.review-edge [aria-pressed="true"]')
+      .evaluateAll((items) =>
+        items.map((el) => [getComputedStyle(el).color, getComputedStyle(el).backgroundColor]),
+      );
+    check(
+      highlighted.length === 2 && highlighted.every(([fg, bg]) => fg === 'rgb(255, 255, 255)' && bg !== fg),
+      'hidden choice',
+    );
+    await shot('edge');
     await b('编辑已读片段').tap();
     out.partial = await frag.inputValue();
-    check(out.partial.startsWith('|I|'), 'fragment');
+    check(out.partial === '-|I|>I_{6}', 'fragment');
     await b('插入 γ').tap();
     check((await frag.inputValue()).includes('gamma'), 'Greek');
     check(out.posts === 0, 'AI');

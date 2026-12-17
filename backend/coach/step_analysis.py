@@ -209,12 +209,18 @@ def analyze(settings, material):
     proof_mode = '证明任务' in material
     instruction = EXPLAIN_VERIFIED if _explain_only(material) else SYSTEM
     chain = proof_analysis.gram_chain(material) if proof_mode else None
+    guide = proof_analysis.guide(material) if proof_mode else None
+    direct = chain and chain.get('local_directions')
     if proof_mode:
         instruction += proof_analysis.INSTRUCTIONS
-    if chain:
+    if direct:
+        instruction += '\n原稿的两个方向已分别给出。沿学生的两个方向解释非零条件，勿要求补写等价链。'
+    elif chain:
         instruction += '\n本题经本地逐项核对，学生已给出实对称性、平方范数恒等式、对任意非零向量的条件及可反推的等价链。解释这些前提为何能双向推出。不得要求重复证明定义或再写一次逆向。'
     # Send the numbered manuscript first. Empty answer boxes are common in proofs.
     request = {'原稿': material['原稿'], **material} if proof_mode else material
+    if guide:
+        request['本题复查'] = guide['review']
     payload = {
         'model': settings[1],
         'stream': False,
@@ -282,6 +288,7 @@ def analyze(settings, material):
                     entry['line'] = None
             if state == 'uncertain':
                 detail.pop('check', None)
+                detail.pop('focus', None)
         if chain:
             # Never label a local explanation as an AI opinion or assign marks.
             detail = chain
@@ -294,6 +301,8 @@ def analyze(settings, material):
                 )
             ):
                 feedback, number, state = None, 0, 'clear'
+        if guide:
+            detail['guide'] = guide
         proof = {'proof': detail}
     withheld = feedback is None
     if withheld:
@@ -307,7 +316,14 @@ def analyze(settings, material):
             if proof_mode
             else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
-        if chain:
+        if direct:
+            feedback = {
+                'strength': '原稿分别给出了列无关和正定出发的两段推理。',
+                'issue': '已定位两个方向，请逐行核对严格不等式。',
+                'explanation': '列无关排除了非零向量落在核里的可能。从正定出发，平方范数严格为正也能反推核中只有零向量。',
+                'next_step': '分别指出两个方向中非零向量的作用。',
+            }
+        elif chain:
             feedback = {
                 'strength': '原稿先说明了对称性，并把二次型写成了平方范数。',
                 'issue': '已定位完整的双向等价链，可按原稿逐项自评。',

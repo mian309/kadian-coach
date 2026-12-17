@@ -101,6 +101,140 @@ def _formula_gaps(image, rects, dark, red, crop, reader):
         line.setdefault('notes', []).append(dict(kind='formula', region=region, text=text))
 
 
+def _placement(bounds, rects, width, typical):
+    """Use neighbouring lines and page position. Never infer a comment from colour alone."""
+    x, y, r, b = bounds
+    u, v = r - x, b - y
+    if not (0.28 * typical < v <= 1.22 * typical and 1.55 * v < u < 0.32 * width):
+        return
+    cy = (y + b) / 2
+    above, below = [], []
+    for (a, t, c, d), line in rects:
+        h = d - t
+        if line.get('kind') == 'margin' or h < 0.72 * typical or c - a < 0.13 * width:
+            continue
+        dy = (t + d) / 2 - cy
+        gap = max(x - c, a - r)
+        on_edge = (x > 0.55 * width and c < x) or (x < 0.135 * width and r < 0.22 * width and r < a)
+        if (
+            on_edge
+            and c - a > 0.80 * u
+            and gap > 0.018 * width
+            and abs(dy) < 1.06 * typical
+            and (gap > 0.043 * width or v <= h or x > 0.66 * width)
+        ):
+            return 'side'
+        overlap = min(c, r) - max(a, x)
+        # A compact, indented line squeezed immediately above a much wider row.
+        if (
+            0.13 * width < x < 0.6 * width
+            and 0.035 * width < x - a
+            and u < 0.61 * (c - a)
+            and overlap > 0.88 * u
+            and -0.20 * typical <= t - b < 0.12 * typical
+            and v < 1.1 * typical
+        ):
+            return 'between'
+        if c - a < 0.70 * u or abs(dy) < 0.53 * typical or abs(dy) > 2.6 * typical or overlap < 0.33 * u:
+            continue
+        (above if dy < 0 else below).append((abs(dy), h))
+    if not above or not below:
+        return
+    (da, ha), (db, hb) = min(above), min(below)
+    # A squeezed baseline between two wider strokes or a noticeably smaller hand.
+    compressed = min(da, db) < 0.82 * typical and da + db < 1.79 * typical and v <= 1.04 * min(ha, hb)
+    crowded = (
+        da + db < 2.34 * typical and min(da, db) < 0.99 * typical and v < 1.025 * typical and u < 0.24 * width
+    )
+    if (
+        crowded
+        or compressed
+        or v < 0.82 * min(ha, hb)
+        or (min(da, db) < 0.88 * typical and v < 0.92 * max(ha, hb) and da + db < 2.5 * typical)
+    ):
+        return 'between'
+
+
+def _dark_notes(image, rects, dark, red, crop, reader):
+    """Label existing text in place. Only re-read uncovered strokes in small windows."""
+    h, w = dark.shape
+    heights = [b - y for (x, y, r, b), line in rects if r - x > 0.13 * w and line.get('kind') != 'margin']
+    if len(heights) < 3 or len(rects) > 200:
+        return
+    typical = float(np.median(heights))
+    if not 0.008 * h < typical < 0.078 * h:
+        return
+    black = dark & ~red
+    # Faint strokes can be read by the page detector even below the ink threshold.
+    # Allow lower ink coverage only for those existing boxes.
+    free = black.copy()
+    cjk = re.compile(r'[\u3400-\u9fff]')
+    for box, line in rects:
+        x, y, r, b = box
+        free[y:b, x:r] = False
+        if (
+            line.get('kind') == 'margin'
+            or len(cjk.findall(line['text'])) < 2
+            or re.match(r'^(?:[（(]?\d[）).、]|定理|推论|断言|证明|故|所以|因此|[∴])', line['text'].strip())
+        ):
+            continue
+        tone = black[y:b, x:r]
+        if tone.mean() < 0.006 or red[y:b, x:r].sum() > 0.17 * tone.sum():
+            continue
+        placement = _placement(box, rects, w, typical)
+        if placement:
+            # Some notes are formulas. Preserve the formula filter and all input text.
+            line.update(placement=placement, uncertain=True)
+    # Ignore table rules, bars, individual symbols and dark backgrounds.
+    if not 0.0001 < free.mean() < 0.10:
+        return
+    level = max(5, round(0.52 * typical))
+    joined = cv2.dilate(free.astype('uint8'), np.ones((3, level), np.uint8))
+    n, _, stats, _ = cv2.connectedComponentsWithStats(joined, 8)
+    if n > 650:
+        return
+    candidates = []
+    for x, y, bw, bh, area in stats[1:]:
+        x, y, bw, bh = map(int, (x, y, bw, bh))
+        if not (0.33 * typical < bh < 1.16 * typical and 2.45 * bh < bw < 0.31 * w and area > 0.35 * bh * bw):
+            continue
+        mask = free[y : y + bh, x : x + bw]
+        if not 0.04 < mask.mean() < 0.58 or mask.sum(axis=1).max() > 0.74 * bw:
+            continue
+        if red[y : y + bh, x : x + bw].any():
+            continue
+        placement = _placement((x, y, x + bw, y + bh), rects, w, typical)
+        if placement:
+            candidates.append((int(mask.sum()), x, y, bw, bh, placement))
+    left, top, right, bottom = crop
+    for _, x, y, bw, bh, placement in sorted(candidates, reverse=True)[:3]:
+        region = _region((x, y, bw, bh), (w, h), crop)
+        box = [
+            round((t - a) * dim / (b - a))
+            for t, a, b, dim in zip(region, (left, top) * 2, (right, bottom) * 2, image.size * 2)
+        ]
+        part = image.crop(box)
+        part.thumbnail((940, 122))
+        if min(part.size) < 10:
+            continue
+        read = reader(ImageOps.expand(part, 5, fill='white'), False)
+        if len(read) != 1 or not 0.68 <= float(read[0][1]) <= 1:
+            continue
+        text = read[0][0].strip()
+        if len(text) > 60 or len(cjk.findall(text)) < 2:
+            continue
+
+        def distance(row):
+            (a, t, c, d), _ = row
+            return abs(t + d - 2 * y - bh) + 0.54 * max(0, x - c, a - x - bw)
+
+        anchor = min(rects, key=distance)[1]
+        anchor.setdefault('notes', []).append(
+            dict(kind='margin', placement=placement, region=region, text=text)
+        )
+        anchor['uncertain'] = True
+
+
 def mark_page(image, lines, reader, crop=None):
     """Attach optional notes to nearby source lines without changing their text or order."""
     if image.mode != 'RGB' or min(image.size) < 600 or len(lines) < 2:
@@ -141,6 +275,7 @@ def mark_page(image, lines, reader, crop=None):
         rects.append((box, line))
     if len(rects) >= 8:
         _formula_gaps(image, rects, dark, red, crop, reader)
+        _dark_notes(image, rects, dark, red, crop, reader)
     if not rects or red.sum() < 0.00025 * red.size or red.mean() > 0.10:
         return
     # Horizontal dilation groups characters. Exclude thin marks/frames,

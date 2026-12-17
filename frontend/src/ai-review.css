@@ -56,3 +56,9 @@
 .proof-evidence .proof-question {padding:9px 12px;background:#fff5df;border-radius:10px;color:#75420b;}
 .analysis-trace, .analysis-opt {line-height:1.6;}
 .analysis-target .text-button:focus-visible {outline:2px solid #126460;}
+.analysis-focus mark { background:#ffdf98; color:#492c04; border-radius:3px; padding:0 2px; }
+.proof-guide { margin:12px 0; padding:12px; background:#f1f8f7; border-left:3px solid #08736f; color:#163d40; overflow-wrap:anywhere; }
+.proof-guide strong { font-size:14px; }
+.proof-guide p { line-height:1.7; margin:6px 0; }
+.proof-guide summary { display:list-item; min-height:44px; padding:10px 0; cursor:pointer; color:#046460; font-weight:600; }
+.proof-guide details[open] p { padding:8px; background:white; border-radius:8px; }

@@ -251,6 +251,10 @@
 .ocr-review .ink-choices b { background:#e0f3ef;border-radius:50%;text-align:center;line-height:24px; }
 .ocr-review .ink-choices .math-block {min-width:0;overflow-x:auto;margin:0;color:#132f47;}
 .ocr-review .ink-choices button:focus-visible { outline: 2px solid #087a76; }
+.review-edge { display: grid; gap: 6px; color: #68420f; }
+.review-edge [role="group"] { display: grid; grid-template-columns: 3em 1fr 1fr; gap: 8px; align-items: center; }
+.review-edge button { min-height: 44px; border: 1px solid #9bb4bb; background: white; color: #17414a; border-radius: 10px; }
+.ocr-review .review-edge [role="group"] button[aria-pressed="true"] { background: #0a6963; color: white; border-color: #0a6963; }
 .ocr-review .ink-choices button:disabled { opacity:.6;cursor:default; }
 .ocr-review > p {margin:0; color:#614716; font-size:14px; line-height:1.6;}
 .ocr-review .review-math {

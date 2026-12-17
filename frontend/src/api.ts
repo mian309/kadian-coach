@@ -201,6 +201,7 @@ export type OCRReview = {
   candidate?: string;
   choices?: string[];
   fragment?: string;
+  check_prefix?: boolean;
 };
 
 export type OCRResult = {
@@ -209,7 +210,8 @@ export type OCRResult = {
   steps: string[];
   lines: { text: string; confidence: number; uncertain: boolean; raw_text?: string; joined?: boolean; region?: number[]; check_symbols?: boolean;
     kind?: 'formula' | 'margin';
-    notes?: { kind: 'formula' | 'margin'; region: number[]; text: string }[];
+    placement?: 'side' | 'between';
+    notes?: { kind: 'formula' | 'margin'; placement?: 'side' | 'between'; region: number[]; text: string }[];
   }[];
   engine: string;
   note: string;

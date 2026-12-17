@@ -16,6 +16,7 @@ from .formula_pen import _delimiter, _equal_marks, _mid, _piece
 from .formula_structure import tight_crop
 from .ink_joined import _slants, _vote
 from .pen_expressions import _union
+from .pen_strokes import board_arithmetic, pen_marks, small_power
 
 
 def _options(values, prompt):
@@ -333,7 +334,8 @@ class _Ink:
                     and b[6][1] >= b[5][1] + b[5][3]
                     and _mid(b[7])[1] > _mid(b[5])[1]
                     else '',
-                    prompt='左边界紧贴竖线，可能有符号被裁掉。请核对开头、两处 I 和下标 0 或 6，补全后再使用。',
+                    check_prefix=True,
+                    prompt='左侧只看见竖线。请对照原稿确认开头是否有负号，再核对两处 I 和下标 0 或 6。',
                 )
         if (
             len(b) == 20
@@ -631,10 +633,11 @@ class _Ink:
 
 
 def read_details(image, reader):
-    if not (60 <= image.height <= 540 and 130 <= image.width <= 1250):
+    if not (60 <= image.height <= 540 and 72 <= image.width <= 1250):
         return
     gray = ImageOps.autocontrast(image.convert('L'), cutoff=1)
-    if np.median(np.asarray(gray)) < 128:
+    dark_board = np.median(np.asarray(gray)) < 128
+    if dark_board:
         gray = ImageOps.invert(gray)
     core = tight_crop(gray)
     if core is None or core.height < 40:
@@ -646,6 +649,8 @@ def read_details(image, reader):
     if n > 320:
         return
     boxes = sorted(tuple(map(int, p[:4])) for p in stats[1:] if p[4] >= 12)
+    if image.width < 130:
+        return small_power(_Ink(core, boxes, reader)) if dark_board else None
     if n > 80 or len(boxes) > 20:
         if read := dusty_fraction(_Ink(core, boxes, reader), image):
             return read
@@ -653,11 +658,13 @@ def read_details(image, reader):
             return
     if len(boxes) == 22:
         return nested_index(_Ink(core, boxes, reader), _stack)
+    if len(boxes) in (1, 2):
+        return pen_marks(_Ink(core, boxes, reader))
     if not 3 <= len(boxes) <= 20:
         return
     ink = _Ink(core, boxes, reader)
     if core.height < 104:
-        if hit := short_board(ink):
+        if hit := short_board(ink) or board_arithmetic(ink):
             return hit
         if (
             image.width > 2.6 * image.height
@@ -676,4 +683,5 @@ def read_details(image, reader):
         or chalk(ink, image, gray)
         or coordinates(ink)
         or detached(ink, _stack, _cross)
+        or pen_marks(ink)
     )

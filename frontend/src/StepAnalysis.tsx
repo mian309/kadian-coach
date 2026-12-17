@@ -20,6 +20,9 @@ export type Analysis = {
   proof?: {
     task: string;
     local_chain?: boolean;
+    local_directions?: boolean;
+    focus?: string;
+    guide?: { title: string; review: string; example: string };
     method?: string | null;
     check?: string;
     premises?: number[];
@@ -125,8 +128,8 @@ export function AnalyzeOnSubmit({
                 ))}
               </ol>
               <p>
-                核验后将本题题干、这些文字步骤、规则结果和核对依据发送至 {options.provider} 的{' '}
-                {options.model}，不发送原图和账号信息。请先删去姓名、学号等隐私。
+                核验后将本题题干、这些文字步骤、规则结果和核对依据发送至 {options.provider} 的 {options.model}
+                ，不发送原图和账号信息。请先删去姓名、学号等隐私。
               </p>
               <p>
                 AI 意见可能有误，不计分，离开后不保存。今天还可请求 {options.remaining} 次，失败也可能计次。
@@ -182,22 +185,38 @@ export function StepFocus({
   onLocate?: (index: number) => void;
 }) {
   const target = a.steps.find((s) => s.number === a.step);
+  const focus = a.proof?.focus;
+  const offset = target && focus ? target.text.indexOf(focus) : -1;
   return (
     <div className="analysis-focus" data-finding={a.finding}>
       <div className="analysis-target">
         <strong>
           {target && '第 ' + target.number + ' 步 · '}
-          {a.proof?.local_chain
-            ? '已核对等价链 · 请按原稿自评'
-            : a.withheld && a.proof
-              ? '依据不足，请对照原稿'
-              : a.finding === 'clear' && a.equivalence
-                ? '结果满足题设，过程仍需核对'
-                : a.finding === 'clear' && a.paper
-                  ? 'AI 未发现明确错误，仍需自评'
-                  : labels[a.finding]}
+          {a.proof?.local_directions
+            ? '已核对两个方向 · 请按原稿自评'
+            : a.proof?.local_chain
+              ? '已核对等价链 · 请按原稿自评'
+              : a.withheld && a.proof
+                ? '依据不足，请对照原稿'
+                : a.finding === 'clear' && a.equivalence
+                  ? '结果满足题设，过程仍需核对'
+                  : a.finding === 'clear' && a.paper
+                    ? 'AI 未发现明确错误，仍需自评'
+                    : labels[a.finding]}
         </strong>
-        {target && <blockquote>{target.text}</blockquote>}
+        {target && (
+          <blockquote>
+            {offset >= 0 && focus ? (
+              <>
+                {target.text.slice(0, offset)}
+                <mark>{focus}</mark>
+                {target.text.slice(offset + focus.length)}
+              </>
+            ) : (
+              target.text
+            )}
+          </blockquote>
+        )}
         {target && onLocate && (
           <button type="button" className="text-button" onClick={() => onLocate(target.number - 1)}>
             回到第 {target.number} 步修改 <ArrowUpRight size={16} />
@@ -208,11 +227,13 @@ export function StepFocus({
       {a.proof && (
         <section className="proof-evidence" aria-label="证明要点与原稿对照">
           <strong>
-            {a.proof.local_chain
-              ? '系统核对 · 等价变形'
-              : a.proof.method
-                ? 'AI 识别的思路 · ' + a.proof.method
-                : '证明思路自查'}
+            {a.proof.local_directions
+              ? '系统核对 · 双向直接证明'
+              : a.proof.local_chain
+                ? '系统核对 · 等价变形'
+                : a.proof.method
+                  ? 'AI 识别的思路 · ' + a.proof.method
+                  : '证明思路自查'}
           </strong>
           <p>{a.proof.task}</p>
           {!!a.proof.premises?.length && target && (
@@ -262,11 +283,23 @@ export function StepFocus({
             })}
           </ol>
           <small>
-            {a.proof.local_chain
-              ? '这些行号由系统按原稿定位。等价变形可以同时说明两个方向，仍需自行核对和评分。'
-              : '行号由 AI 建议，展开可读交卷原文。其他证法也可能成立，未定位不代表漏证。'}
+            {a.proof.local_directions
+              ? '系统已分别定位两个方向。请对照原稿中的非零条件自行评分。'
+              : a.proof.local_chain
+                ? '这些行号由系统按原稿定位。等价变形可以同时说明两个方向，仍需自行核对和评分。'
+                : '行号由 AI 建议，展开可读交卷原文。其他证法也可能成立，未定位不代表漏证。'}
           </small>
         </section>
+      )}
+      {a.proof?.guide && (
+        <aside className="proof-guide" aria-label="本题自查">
+          <strong>题库自查 · {a.proof.guide.title}</strong>
+          <p>{a.proof.guide.review}</p>
+          <details>
+            <summary>用一个例子检验条件</summary>
+            <p>{a.proof.guide.example}</p>
+          </details>
+        </aside>
       )}
       {a.equivalence && (
         <p className="analysis-basis">

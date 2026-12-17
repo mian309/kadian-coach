@@ -88,10 +88,20 @@
   outline: 2px solid #138881;
   outline-offset: -2px;
 }
+.proof-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(117px, 100%), 1fr));
+  gap: 6px;
+  padding: 0 8px 8px;
+}
+.proof-filters:empty { display:none; }
 .proof-lines .proof-kind,
 .proof-lines .proof-filter {
   color: #006b69;
-  margin: 0 8px 6px;
+  margin: 0;
+  padding: 6px;
+  font-size: 13px;
+  justify-content: center;
   border-radius: 10px;
   background: #e0f1ef;
   font-weight: 600;

@@ -48,10 +48,21 @@ function OriginalLine({ source, region }: { source: string; region: number[] }) 
   );
 }
 
+const filters = { formula: '公式', margin: '边注', between: '夹注' } as const;
+type Filter = keyof typeof filters;
+function inGroup(line: OCRResult['lines'][number], filter: Filter) {
+  const match = (part: Pick<typeof line, 'kind' | 'placement'>) =>
+    filter === 'between'
+      ? part.placement === 'between'
+      : filter === 'margin'
+        ? part.placement === 'side' || (part.kind === 'margin' && !part.placement)
+        : part.kind === 'formula';
+  return match(line) || !!line.notes?.some(match);
+}
 export function ProofLines({ value, original, info, source, editor, disabled, onEdit }: Props) {
   const [active, select] = useState<number>();
   const [flagged, filter] = useState(false);
-  const [kind, setKind] = useState<'formula' | 'margin'>();
+  const [kind, setKind] = useState<Filter>();
   useEffect(() => {
     select(undefined);
     filter(false);
@@ -64,9 +75,8 @@ export function ProofLines({ value, original, info, source, editor, disabled, on
   const facts = info?.length === rows.length && initial.length === rows.length ? info : undefined;
   const issues = facts?.filter((f) => f.uncertain).length || 0;
   const selected = active !== undefined ? facts?.[active] : undefined;
-  const groups = ['formula', 'margin'] as const;
-  const count = (k: (typeof groups)[number]) =>
-    facts?.filter((f) => f.kind === k || f.notes?.some((n) => n.kind === k)).length || 0;
+  const groups = Object.keys(filters) as Filter[];
+  const count = (k: (typeof groups)[number]) => facts?.filter((f) => inGroup(f, k)).length || 0;
   const selectedKind = kind && count(kind) > 0 ? kind : undefined;
   const onlyIssues = !selectedKind && flagged && issues > 0;
   const canUndo = undo && value === undo.after;
@@ -136,7 +146,15 @@ export function ProofLines({ value, original, info, source, editor, disabled, on
         <div className="proof-notes">
           {selected.notes.map((note, i) => (
             <div key={i}>
-              <b>{note.kind === 'margin' ? '附近的彩笔边注' : '附近的公式片段'}</b>
+              <b>
+                {note.placement === 'between'
+                  ? '行间小字'
+                  : note.placement === 'side'
+                    ? '页边小字'
+                    : note.kind === 'margin'
+                      ? '附近的彩笔边注'
+                      : '附近的公式片段'}
+              </b>
               <OriginalLine source={source} region={note.region} />
               <p>{note.text ? '局部试读 · ' + note.text : '这处没有读清，请放大原稿核对。'}</p>
             </div>
@@ -150,54 +168,52 @@ export function ProofLines({ value, original, info, source, editor, disabled, on
           按行核对 · {rows.length} 行{issues > 0 && <small>{issues} 行待核对</small>}
         </summary>
         <p>点文字对照原稿并修改。合并或拆行后请重新检查顺序和漏行。</p>
-        {issues > 0 && rows.length > 3 && (
-          <button
-            className="proof-filter"
-            type="button"
-            aria-pressed={onlyIssues}
-            onClick={() => {
-              select(undefined);
-              setKind(undefined);
-              filter(!onlyIssues);
-            }}
-          >
-            {onlyIssues ? '显示全部 ' + rows.length + ' 行' : '只看待核对的 ' + issues + ' 行'}
-          </button>
-        )}
-        {groups.map(
-          (k) =>
-            count(k) > 0 && (
-              <button
-                type="button"
-                className="proof-kind"
-                key={k}
-                aria-pressed={k === selectedKind}
-                onClick={() => {
-                  select(undefined);
-                  filter(false);
-                  setKind(selectedKind === k ? undefined : k);
-                }}
-              >
-                {k === 'margin' ? '边注' : '公式'} · {count(k)} 行
-              </button>
-            ),
-        )}
+        <div className="proof-filters">
+          {issues > 0 && rows.length > 3 && (
+            <button
+              className="proof-filter"
+              type="button"
+              aria-pressed={onlyIssues}
+              onClick={() => {
+                select(undefined);
+                setKind(undefined);
+                filter(!onlyIssues);
+              }}
+            >
+              {onlyIssues ? '显示全部 ' + rows.length + ' 行' : '待核对 · ' + issues + ' 行'}
+            </button>
+          )}
+          {groups.map(
+            (k) =>
+              count(k) > 0 && (
+                <button
+                  type="button"
+                  className="proof-kind"
+                  key={k}
+                  aria-pressed={k === selectedKind}
+                  onClick={() => {
+                    select(undefined);
+                    filter(false);
+                    setKind(selectedKind === k ? undefined : k);
+                  }}
+                >
+                  {filters[k]} · {count(k)} 行
+                </button>
+              ),
+          )}
+        </div>
         {selectedKind && (
           <p role="status">
             保留原稿行号。再次点选可显示全部。
-            {selectedKind === 'margin' && '彩笔也可能是正文，核对后再决定是否保留。'}
+            {selectedKind === 'margin' && '页边或彩笔文字也可能是正文，请对照原图核实。'}
+            {selectedKind === 'between' && '夹注是两行之间的小字。请核对它补充哪一步，避免重复抄写。'}
           </p>
         )}
         <ol>
           {rows.map((line, i) => {
             const fact = facts?.[i];
             if (onlyIssues && !fact?.uncertain) return null;
-            if (
-              selectedKind &&
-              fact?.kind !== selectedKind &&
-              !fact?.notes?.some((n) => n.kind === selectedKind)
-            )
-              return null;
+            if (selectedKind && (!fact || !inGroup(fact, selectedKind))) return null;
             return (
               <li key={i} aria-current={active === i ? 'true' : undefined}>
                 <button
@@ -208,7 +224,8 @@ export function ProofLines({ value, original, info, source, editor, disabled, on
                 >
                   <b>{i + 1}</b>
                   <span>
-                    {fact?.kind === 'margin' && <em>疑似边注</em>}
+                    {(fact?.kind === 'margin' || fact?.placement === 'side') && <em>疑似边注</em>}
+                    {fact?.placement === 'between' && <em>疑似夹注</em>}
                     {fact?.kind === 'formula' && <em>公式</em>}
                     {line || '空行'}
                     {!!fact?.notes?.length && <small>有 {fact.notes.length} 处附近笔迹 · 点开看原图</small>}
