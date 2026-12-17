@@ -49,3 +49,9 @@ def test_coincidental_result_does_not_establish_an_expansion():
 def test_transpose_spellings(power):
     assert normalize('A' + power) == 'A.T'
     assert normalize(r'\left\lvert A\right\rvert') == 'det(A)'
+
+
+def test_diagonalization_certificate_preserves_column_order():
+    exercise = get_exercise('diagonalization-01')
+    result = diagnose(exercise, ['P=[[-2,3],[-2,0]]'])
+    assert 'P⁻¹AP=[[3,0],[0,1]]' in verified_condition(exercise, result)['等价性核对']

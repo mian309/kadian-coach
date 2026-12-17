@@ -360,3 +360,37 @@ def test_different_proof_is_not_evidence_of_error(setup, monkeypatch):
     assert a['withheld'] and a['finding'] == 'uncertain' and a['step'] == 1
     assert '用了反证法' not in str(response)
     assert c.get(url).json()['report'] == before
+
+
+@pytest.mark.parametrize(
+    'change',
+    [
+        {},
+        {'step': 1, 'finding': 'gap'},
+        {'step': 1, 'finding': 'error'},
+        {'issue': '第1步错误'},
+        {'issue': '<script>'},
+    ],
+)
+def test_verified_explanation_is_not_a_second_verdict(setup, monkeypatch, change):
+    from coach import cloud_review, step_analysis
+
+    c = setup[0]
+
+    def complete(settings, payload):
+        assert payload['messages'][0]['content'] == step_analysis.EXPLAIN_VERIFIED
+        data = json.loads(payload['messages'][1]['content'])
+        assert 'Av=[[-6],[-6]]，λv=[[-6],[-6]]' in data['等价性核对']
+        return json.dumps({'choices': [{'message': {'content': json.dumps(dict(FEEDBACK, **change))}}]})
+
+    monkeypatch.setattr(cloud_review, '_completion', complete)
+    row = c.post('/api/sessions', json={'exercise_id': 'eigenvectors-01', 'steps': ['[[-3],[-3]]=v']}).json()
+    r = c.post(
+        PATH,
+        json=dict(source='session', id=row['id'], version=0, consent=True, question=0, analyze_steps=True),
+    )
+    r.raise_for_status()
+    a = r.json()['analysis']
+    assert a['finding'] == 'clear' and a['step'] == 0 and a['withheld'] == bool(change)
+    assert a['steps'][0]['text'] == '[[-3],[-3]]=v'
+    assert '第1步错误' not in r.text and '<script>' not in r.text
