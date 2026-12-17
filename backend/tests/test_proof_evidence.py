@@ -179,3 +179,70 @@ def test_no_premises_for_clear_or_withheld_reply(monkeypatch):
     proof = dict(focus='', check='direction', premises=[dict(line=1, quote='反设')])
     r = _review(monkeypatch, ['反设结论不成立', '得到矛盾'], proof)['analysis']
     assert 'check' not in r['proof'] and 'premises' not in r['proof']
+
+
+@pytest.mark.parametrize(
+    'issue',
+    [
+        '当前消息只包含核查规则，没有提供题目 JSON 或证明原稿。',
+        '缺少题设与学生推导，无法开始核查。',
+        '学生作答为空，请提供原稿文本。',
+        '没有收到学生的作答，无法分析。',
+    ],
+)
+def test_rejects_claims_that_nonempty_proof_is_missing(monkeypatch, issue):
+    result = _review(monkeypatch, ['由 P 推出 Q', '由 Q 反推 P'], {}, 0, 'continue', issue)
+    assert result['analysis']['withheld'] and result['analysis']['step'] == 0
+    assert issue not in str(result) and '两个方向' in result['feedback']['next_step']
+
+
+def test_missing_justification_can_still_be_analyzed(monkeypatch):
+    result = _review(
+        monkeypatch, ['假设矩阵 A 可逆'], dict(focus='矩阵 A'), 1, 'gap', '没有提供矩阵 A 可逆的理由。'
+    )
+    assert result['analysis']['finding'] == 'gap' and not result['analysis']['withheld']
+
+
+def test_gateway_failure_gives_self_check_without_resending(monkeypatch):
+    from fastapi import HTTPException
+
+    sent = []
+
+    def unavailable(settings, payload):
+        assert isinstance(payload, cloud_review.ProofPayload)
+        data = json.loads(payload['messages'][-1]['content'])
+        assert next(iter(data)) == '原稿' and data['原稿'][0]['text'] == '平方非负'
+        sent.append(data)
+        raise HTTPException(502, 'upstream details')
+
+    monkeypatch.setattr(cloud_review, '_completion', unavailable)
+    data = step_analysis.prepare(
+        {
+            '题目': '证明矩阵正定',
+            '证明题': True,
+            '已提交的作答': {'work': '平方非负'},
+            '核对要点': ['严格为正'],
+        }
+    )
+    with pytest.raises(HTTPException) as failure:
+        step_analysis.analyze(('', 'test'), data)
+    assert len(sent) == 1 and failure.value.status_code == 502
+    assert '非零向量' in failure.value.detail and 'upstream' not in failure.value.detail
+
+
+@pytest.mark.parametrize('proof,seconds', [(False, 24), (True, 45)])
+def test_proof_timeout_is_bounded_and_local(monkeypatch, proof, seconds):
+    import httpx
+
+    calls = []
+
+    def send(self, request, **kwargs):
+        assert json.loads(request.content) == {'model': 'test'}
+        assert request.extensions['timeout']['read'] == seconds
+        calls.append(1)
+        return httpx.Response(200, content=b'test')
+
+    monkeypatch.setattr(httpx.Client, 'send', send)
+    data = {'model': 'test'}
+    result = cloud_review._completion(('fake', 'test'), cloud_review.ProofPayload(data) if proof else data)
+    assert calls == [1] and result == b'test'

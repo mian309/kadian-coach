@@ -210,21 +210,28 @@ def analyze(settings, material):
     instruction = EXPLAIN_VERIFIED if _explain_only(material) else SYSTEM
     if proof_mode:
         instruction += proof_analysis.INSTRUCTIONS
-    raw = cloud_review._completion(
-        settings,
-        {
-            'model': settings[1],
-            'stream': False,
-            'max_tokens': 1480 if proof_mode else 980,
-            'temperature': 0.1,
-            'thinking': {'type': 'disabled'},
-            'response_format': {'type': 'json_object'},
-            'messages': [
-                {'role': 'system', 'content': instruction},
-                {'role': 'user', 'content': json.dumps(material, ensure_ascii=False)},
-            ],
-        },
-    )
+    # Send the numbered manuscript first. Empty answer boxes are common in proofs.
+    request = {'原稿': material['原稿'], **material} if proof_mode else material
+    payload = {
+        'model': settings[1],
+        'stream': False,
+        'max_tokens': 1480 if proof_mode else 980,
+        'temperature': 0.1,
+        'thinking': {'type': 'disabled'},
+        'response_format': {'type': 'json_object'},
+        'messages': [
+            {'role': 'system', 'content': instruction},
+            {'role': 'user', 'content': json.dumps(request, ensure_ascii=False)},
+        ],
+    }
+    try:
+        raw = cloud_review._completion(settings, cloud_review.ProofPayload(payload) if proof_mode else payload)
+    except HTTPException as exc:
+        if not proof_mode or exc.status_code != 502:
+            raise
+        raise HTTPException(
+            502, '本次云端讲解未完成。原稿和分数已保留。可先自行核对。' + proof_analysis.self_check(material)
+        ) from None
     try:
         feedback, number, state = _read(raw, material)
     except (KeyError, TypeError, ValueError, IndexError, RecursionError, AttributeError):
@@ -242,7 +249,9 @@ def analyze(settings, material):
             prose = ' '.join(feedback.values())
             # An OCR ambiguity, missing argument or different route is not a
             # mathematical contradiction. Never echo an unanchored accusation.
-            if re.search(
+            if proof_analysis.missing_submission(prose):
+                feedback, state, number = None, 'uncertain', 0
+            elif re.search(
                 r'必须用参考|只能用参考|必须采用|不符合标准解法|与标准解法不[同符]|应扣|应得|得分|判零|满分',
                 prose,
             ):
@@ -277,7 +286,7 @@ def analyze(settings, material):
             or '可以沿用自己的证明方法。',
             'issue': 'AI 回复未通过核对，已隐藏。请以系统核验和原稿为准。',
             'explanation': '解法和参考步骤不同，不能单凭这一点判错。结果核验与证明完整性需要分别检查。',
-            'next_step': '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
+            'next_step': proof_analysis.self_check(material) if proof_mode else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
     return {
         'feedback': feedback,

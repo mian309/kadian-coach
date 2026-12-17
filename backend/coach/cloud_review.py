@@ -193,11 +193,17 @@ def explain(settings, lesson):
         raise HTTPException(502, 'AI 暂时未能完成讲解。原来的核验、解析和得分不受影响。') from None
 
 
+class ProofPayload(dict):
+    """Local request type. Never send service timing controls to the provider."""
+
+
 def _completion(settings, payload):
     key, _ = settings
+    # One attempt only. The browser deadline is 70 s, the proxy allows 75 s.
+    read, limit = (45, 50) if isinstance(payload, ProofPayload) else (24, 30)
     try:
         with httpx.Client(
-            timeout=httpx.Timeout(24, connect=5), follow_redirects=False, trust_env=False
+            timeout=httpx.Timeout(read, connect=5), follow_redirects=False, trust_env=False
         ) as client:
             start = time.monotonic()
             with client.stream(
@@ -207,7 +213,7 @@ def _completion(settings, payload):
                     raise ValueError('upstream')
                 raw = bytearray()
                 for chunk in response.iter_bytes():
-                    if len(raw) + len(chunk) > MAX_BYTES or time.monotonic() - start > 30:
+                    if len(raw) + len(chunk) > MAX_BYTES or time.monotonic() - start > limit:
                         raise ValueError('oversized or slow response')
                     raw.extend(chunk)
         return bytes(raw)
