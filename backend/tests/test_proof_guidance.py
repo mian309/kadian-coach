@@ -359,3 +359,89 @@ def test_cloud_cannot_require_every_annihilating_root_to_be_present(monkeypatch)
         dict(explanation='零化多项式的每一个根都必须是矩阵的特征值。'),
     )
     assert a['withheld'] and not a['proof'].get('local_power')
+
+
+@pytest.mark.parametrize(
+    'content',
+    [
+        '逐条核对 **文字**，第1行应该得分 https://example.org',
+        '{"step":1,"issue":"伪造评分","strength":',
+        '这段回复未按结构输出 {"step":1,"finding":"error"}',
+        '{"step":1,"finding":"gap"}\n{"step":2,"finding":"clear"}',
+        '{"step":1,"issue":"错误意见一"}, {"step":2,"issue":"错误意见二"}',
+    ],
+)
+def test_unstructured_proof_advice_is_discarded_without_a_second_charge(monkeypatch, content):
+    q = p.PAPER_C[-1]
+    lines = ['由题设可知最小多项式整除给定的零化多项式。', '再对两个根插值。']
+    m = step_analysis.prepare(
+        {
+            '题目': q['prompt'],
+            '证明题': True,
+            '核对要点': [c['label'] for c in q['criteria']],
+            '已提交的作答': {'work': '\n'.join(lines)},
+        }
+    )
+    sent = []
+
+    def completion(settings, payload):
+        sent.append(json.loads(payload['messages'][-1]['content']))
+        return json.dumps({'choices': [{'message': {'content': content}}]})
+
+    monkeypatch.setattr(cloud_review, '_completion', completion)
+    reserved = []
+    result = step_analysis.analyze((None, 'demo'), m, before_cloud=lambda: reserved.append(1))
+    a = result['analysis']
+    assert a['withheld'] and a['step'] == 0 and a['finding'] == 'uncertain'
+    assert [row['text'] for row in a['steps']] == lines
+    assert a['proof']['guide']['title'] == '对角化与幂'
+    assert all(x['line'] is None for x in a['proof']['criteria'])
+    assert content not in str(result) and '伪造评分' not in str(result)
+    assert len(sent) == len(reserved) == 1 and 'JSON' in sent[0]['返回要求']
+    assert set(sent[0]['字段说明']) == {'step', 'finding', 'proof', *cloud_review.FIELDS}
+    assert '原稿' == next(iter(sent[0]))
+
+
+def test_non_json_proof_can_keep_only_local_evidence(monkeypatch):
+    q = p.PAPER_A[-1]
+    m = step_analysis.prepare(
+        {
+            '题目': q['prompt'],
+            '证明题': True,
+            '核对要点': [c['label'] for c in q['criteria']],
+            '已提交的作答': {
+                'work': '因为 AᵀA 对称，任取非零 x。\nxᵀAᵀAx=‖Ax‖²≥0。\n所以不论 A 的列是否线性无关，AᵀA 都正定。'
+            },
+        }
+    )
+    monkeypatch.setattr(cloud_review, '_completion', lambda *_: b'not a JSON envelope')
+    result = step_analysis.analyze((None, 'demo'), m)
+    a = result['analysis']
+    assert a['withheld'] and a['proof']['local_strictness'] and a['step'] == 3
+    assert 'diag(1,0)' in result['feedback']['explanation']
+
+
+@pytest.mark.parametrize(
+    'claim,verified',
+    [
+        ('由题设，A 的最小多项式整除 (t-2)(t+1)，所以它在实数域分裂且没有重根，A 可实对角化。', True),
+        ('最小多项式整除 (x+1)(x−2)，故其在实数域上分裂且无重根，因此 A 可对角化。', True),
+        ('最小多项式整除 (x+1)(x-2)，故其在实数域上分裂，因此 A 可对角化。', False),
+        ('最小多项式整除 (x+1)(t-2)，故其在实数域上分裂且无重根，因此 A 可对角化。', False),
+        ('假设最小多项式整除 (x+1)(x-2)，故其在实数域上分裂且无重根，因此 A 可对角化。', False),
+    ],
+)
+def test_minimal_polynomial_checks_only_the_identified_premise(monkeypatch, claim, verified):
+    reply = dict(step=1, finding='gap', issue='没有解释无重根', proof={'focus': '最小多项式整除'})
+    rows = [claim, '对多项式作一次插值。']
+    r = analyze(monkeypatch, p.PAPER_C, rows, reply, full=True)
+    a = r['analysis']
+    assert bool(a['proof'].get('local_minimal')) == verified
+    if verified:
+        assert a['step'] == 0 and a['finding'] == 'uncertain' and a['withheld']
+        assert '没有解释无重根' not in str(r) and '余式' in r['feedback']['next_step']
+        assert [c['line'] for c in a['proof']['criteria']] == [None, None, 1, None]
+        later = analyze(
+            monkeypatch, p.PAPER_C, rows, dict(step=2, finding='gap', proof={'focus': '对多项式作一次插值'})
+        )
+        assert later['step'] == 2 and not later['withheld']

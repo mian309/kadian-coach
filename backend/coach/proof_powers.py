@@ -138,6 +138,28 @@ def _annihilator(line):
     return match and (not match[1] or match[1] == match[2])
 
 
+def minimal_premise(material):
+    """Verify only the standard implication, never the later interpolation."""
+    from .assessment_papers import PAPER_C
+
+    q = PAPER_C[-1]
+    if (
+        material['题目'] != q['prompt']
+        or q['latex'] != '(A-2I)(A+I)=0'
+        or material['核对要点'] != [c['label'] for c in q['criteria']]
+    ):
+        return False
+    return bool(
+        re.fullmatch(
+            r'(?:由题设,?)?(?:A的)?最小多项式整除'
+            r'(?:\(([xt])-2\)\(\1\+1\)|\(([xt])\+1\)\(\2-2\)),'
+            r'(?:故|所以|因此)?(?:它|其)?在实数域上?分裂且(?:没有|无)重根,'
+            r'(?:故|所以|因此|从而)?A可实?对角化',
+            _normalize(material['原稿'][0]['text']),
+        )
+    )
+
+
 def power_check(material):
     from .assessment_papers import PAPER_C
 

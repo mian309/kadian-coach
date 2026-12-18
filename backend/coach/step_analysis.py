@@ -212,7 +212,7 @@ def analyze(settings, material, *, before_cloud=None):
     chain = bounds or (proof_analysis.gram_chain(material) if proof_mode else None)
     guide = proof_analysis.guide(material) if proof_mode else None
     strictness = proof_analysis.gram_strictness(material) if guide and not chain else None
-    from .proof_powers import power_check
+    from .proof_powers import minimal_premise, power_check
 
     power = power_check(material) if guide and not chain else None
     if power:
@@ -243,6 +243,7 @@ def analyze(settings, material, *, before_cloud=None):
             '\n不要杜撰原稿之外的数值矩阵或向量。只说明需要满足的条件及如何代回，具体例子由题库单独提供。'
         )
     if guide and guide['title'] == '对角化与幂':
+        instruction += '\n允许用最小多项式和插值余式。用零化多项式作除式，代入 A 时倍式项为零。'
         instruction += '\n区分零化多项式的根与实际出现的特征值。实分裂且无重根的零化多项式也能证明可对角化，不强求使用投影。先核对幂公式在每个特征空间上的作用。'
     elif bounds:
         instruction += '\n已核对非零子式、核的维数和像空间包含。请解释这两个界如何配合，不要求学生调换顺序。'
@@ -254,6 +255,30 @@ def analyze(settings, material, *, before_cloud=None):
     request = {'原稿': material['原稿'], **material} if proof_mode else material
     if guide:
         request['本题复查'] = guide['review']
+    minimal = guide and minimal_premise(material)
+    if minimal:
+        instruction += (
+            '\n第一行最小多项式整除、在实数域分裂且无重根，故可对角化，这个推论已核查。请继续检查后续推导。'
+        )
+    if proof_mode:
+        request['返回要求'] = (
+            '整份原稿只评一次，只输出一个 JSON 对象。严禁一行一个对象、数组、并列对象、Markdown 或前后说明。原稿所有行合起来是一份证明。只报告最早一处有依据的疑点，没有疑点时 step 为 0，finding 为 clear。即使无疑点也填写四项中文反馈。'
+        )
+        request['字段说明'] = {
+            'step': '整数。clear 和 continue 填 0，其余填原稿行号',
+            'finding': 'error / gap / uncertain / clear / continue 五选一',
+            'strength': '已有依据',
+            'issue': '当前疑点或已检查的条件',
+            'explanation': '为什么，沿用原稿方法',
+            'next_step': '一个自查问题',
+            'proof': {
+                'method': '方法代号',
+                'focus': '疑点原句，无疑点时省略',
+                'evidence': '有原文依据的要点数组',
+                'premises': '此前依赖的原句数组',
+            },
+        }
+        instruction += '\n' + request['返回要求']
     payload = {
         'model': settings[1],
         'stream': False,
@@ -276,19 +301,24 @@ def analyze(settings, material, *, before_cloud=None):
         raise HTTPException(
             502, '本次云端讲解未完成。原稿和分数已保留。可先自行核对。' + proof_analysis.self_check(material)
         ) from None
+    unusable = False
     try:
         feedback, number, state = _read(raw, material)
-    except (KeyError, TypeError, ValueError, IndexError, RecursionError, AttributeError):
-        if not _explain_only(material):
+    except (KeyError, TypeError, ValueError, IndexError, RecursionError, AttributeError) as exc:
+        # Do not extract a plausible-looking first object from a stream of
+        # different verdicts. Discard all prose and all purported evidence.
+        unusable = bool(guide) and isinstance(exc, json.JSONDecodeError)
+        if not unusable and not _explain_only(material):
             raise HTTPException(
                 502, 'AI 返回的步骤或结论未通过核对，未展示这次建议。请先查看规则核验和原稿。'
             ) from None
         # Never relax validation to rescue an unsafe response. Retain only
         # the independently checked result if free text cannot be used.
-        feedback, number, state = None, 0, 'clear'
+        feedback, number, state = None, 0, 'uncertain' if unusable else 'clear'
     proof = {}
     if proof_mode:
-        detail, grounded = proof_analysis.evidence(material, _response(raw).get('proof'), number)
+        body = {} if unusable else _response(raw).get('proof')
+        detail, grounded = proof_analysis.evidence(material, body, number)
         if feedback is not None:
             prose = ' '.join(feedback.values())
             # An OCR ambiguity, missing argument or different route is not a
@@ -317,8 +347,14 @@ def analyze(settings, material, *, before_cloud=None):
                 '解法错误|推理错误|逻辑错误|不成立|错误地|应判错|证明错误', prose
             ):
                 feedback, state = None, 'uncertain'
+        if minimal and number == 1 and state in ('gap', 'possible', 'uncertain'):
+            feedback, number, state = None, 0, 'uncertain'
         if feedback is None:
             detail, _ = proof_analysis.evidence(material, {}, 0)
+            if minimal:
+                detail['local_minimal'] = True
+                detail['criteria'][2]['line'] = 1
+                number, state = 0, 'uncertain'
         elif state in ('possible', 'gap', 'uncertain'):
             # The objection cannot also certify its own premise or a later step.
             for entry in detail['criteria']:
@@ -359,7 +395,14 @@ def analyze(settings, material, *, before_cloud=None):
             if proof_mode
             else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
-        if strictness:
+        if minimal:
+            feedback = dict(
+                strength='首行用最小多项式说明了 A 可实对角化。',
+                issue='系统仅核对了对角化的依据，后续推导仍需自查。',
+                explanation='最小多项式整除一个在实数域分裂且没有重根的多项式，因此它也有这两个性质。两个根不一定都出现。',
+                next_step='若使用插值，请写明除式，核对一次以下的余式在两个根处的值，并说明把 A 代入后哪一项消失。',
+            )
+        elif strictness:
             feedback = {
                 'strength': '把二次型写成平方范数，可以说明它非负。',
                 'issue': '从非负直接推出正定，漏掉了非零向量也可能让二次型取零的情况。',
