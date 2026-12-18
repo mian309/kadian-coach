@@ -228,3 +228,134 @@ def test_do_not_publish_unverified_new_numeric_vectors_in_guided_proofs(monkeypa
     assert example not in result['feedback']['explanation'] and a['proof']['guide']['example']
     original = analyze(monkeypatch, p.PAPER_B, ['先取 ' + example], reply)
     assert not original['withheld']
+
+
+PROJECTORS = [
+    '令 P=(A+I)/3，Q=(2I−A)/3，P+Q=I。',
+    '由题设，(A−2I)P=0，(A+I)Q=0。',
+    '任意 x，x=Px+Qx，两核交为零，所以全空间是两核的直和，A 可实对角化。',
+    '故 Aⁿ=2ⁿP+(−1)ⁿQ。',
+]
+POLYNOMIAL = [
+    '(A−2I)(A+I)=0，零化多项式 (t−2)(t+1) 在实数域分解且无重根。',
+    '所以 A 可实对角化，特征值只能是 2 或 −1。',
+    '故 Aⁿ=[(2ⁿ−(−1)ⁿ)A+(2ⁿ+2(−1)ⁿ)I]/3。',
+]
+
+
+@pytest.mark.parametrize(
+    'rows,locations',
+    [
+        (PROJECTORS, [1, 2, 3, 4]),
+        (PROJECTORS[:-1] + ['A^n=(-1)^n Q+P*2^n'], [1, 2, 3, 4]),
+        (POLYNOMIAL, [None, None, 2, 3]),
+        (POLYNOMIAL[:2] + [r'A^{n}=\frac{(A+I)2^{n}+(2I-A)(-1)^{n}}{3}'], [None, None, 2, 3]),
+        (POLYNOMIAL[:2] + ['Aⁿ=(2I-A)/3*(-1)ⁿ + (A+I)*2ⁿ/3'], [None, None, 2, 3]),
+    ],
+)
+def test_power_routes_resist_unfounded_objections(monkeypatch, rows, locations):
+    r = analyze(
+        monkeypatch, p.PAPER_C, rows, dict(step=2, finding='gap', issue='没有说明投影算子'), full=True
+    )
+    a = r['analysis']
+    assert a['proof']['local_power'] and a['finding'] == 'clear' and a['step'] == 0
+    assert a['withheld'] and '没有说明投影算子' not in str(r)
+    assert [c['line'] for c in a['proof']['criteria']] == locations
+    assert '反例' not in r['feedback']['explanation']
+
+
+@pytest.mark.parametrize(
+    'rows,where,expected',
+    [
+        (PROJECTORS[:-1] + ['故 Aⁿ=2ⁿP−(−1)ⁿQ。'], 4, 'A=−I'),
+        (POLYNOMIAL[:2] + ['A^n=[(2^n-(-1)^n)A+(2^n+(-1)^n)I]/3'], 3, 'n=1'),
+        (POLYNOMIAL[:1] + ['因此 2 和 −1 一定都是 A 的特征值。'], 2, 'A=2I'),
+        (POLYNOMIAL[:2] + ['Aⁿ=A'], 3, 'n=2'),
+    ],
+)
+def test_power_counterexample_is_witnessed_and_local(monkeypatch, rows, where, expected):
+    r = analyze(monkeypatch, p.PAPER_C, rows, {}, full=True)
+    a = r['analysis']
+    assert a['withheld'] and a['finding'] == 'possible' and a['step'] == where
+    assert expected in r['feedback']['explanation']
+    assert all((c['line'] or 0) < where for c in a['proof']['criteria'])
+
+
+@pytest.mark.parametrize(
+    'end',
+    [
+        'Aⁿ=2ⁿP+(−1)ⁿQ',
+        'Aⁿ=I/0',
+        'Aⁿ=A**n',
+        'Aⁿ=2ⁿI+1',
+        'Aⁿ=-1ⁿA',
+        'Aⁿ=(A+I)/(2ⁿ-2)',
+        'Aⁿ=(2ⁿ+(-1)ⁿ)²A',
+        'Aⁿ=2ⁿ*2ⁿ*I',
+        'Aⁿ=AA',
+        'Aⁿ=AI/3=I',
+        '试错 Aⁿ=A',
+        '如果 A=−I，则 Aⁿ=(−1)ⁿI',
+        'Aⁿ=__import__("os")',
+        'Aⁿ=' + '(' * 140 + 'A' + ')' * 140,
+    ],
+)
+def test_incomplete_or_unparsed_power_is_not_a_local_judgment(monkeypatch, end):
+    a = analyze(monkeypatch, p.PAPER_C, POLYNOMIAL[:2] + [end], {})
+    assert not a['proof'].get('local_power')
+
+
+def test_quoted_and_conditional_eigenvalue_claims_are_not_automatic_errors(monkeypatch):
+    for row in ['假设 2 和 −1 都是 A 的特征值。', '不能说 2 和 −1 一定都是 A 的特征值。']:
+        a = analyze(monkeypatch, p.PAPER_C, POLYNOMIAL[:1] + [row], {})
+        assert not a['proof'].get('local_power')
+    assert not analyze(monkeypatch, p.PAPER_A, PROJECTORS, {})['proof'].get('local_power')
+
+
+def test_local_power_review_does_not_call_the_provider_or_reserve(monkeypatch):
+    q = p.PAPER_C[-1]
+    m = step_analysis.prepare(
+        {
+            '题目': q['prompt'],
+            '证明题': True,
+            '核对要点': [c['label'] for c in q['criteria']],
+            '已提交的作答': {'work': '\n'.join(PROJECTORS)},
+        }
+    )
+
+    def fail(*_):
+        pytest.fail('Unexpected cloud access')
+
+    monkeypatch.setattr(cloud_review, '_completion', fail)
+    result = step_analysis.analyze((None, 'demo'), m, before_cloud=fail)
+    assert result['provider'] == '本地核对' and result['analysis']['withheld']
+
+
+def test_criteria_can_share_a_line_and_late_arithmetic_can_fail(monkeypatch):
+    rows = p.PAPER_C[-1]['solution']
+    a = analyze(monkeypatch, p.PAPER_C, rows, {})
+    assert a['proof'].get('local_power') and a['step'] == 0
+    assert [c['line'] for c in a['proof']['criteria']] == [1, 1, 2, 4]
+    for n in (3, 4):
+        changed = rows.copy()
+        changed[n - 1] = (
+            changed[n - 1].replace('+(', '−(', 1) if n == 3 else changed[n - 1].replace('/3', '/4')
+        )
+        assert analyze(monkeypatch, p.PAPER_C, changed, {})['step'] == n
+
+
+def test_retraction_of_eigenvalue_claim_and_renamed_indeterminate(monkeypatch):
+    wrong = POLYNOMIAL[:1] + ['因此 2 和 −1 一定都是 A 的特征值。', '上行不成立，应改为只能是其中之一。']
+    assert not analyze(monkeypatch, p.PAPER_C, wrong, {})['proof'].get('local_power')
+    renamed = [POLYNOMIAL[0].replace('多项式 ', '多项式 f(x)=')] + POLYNOMIAL[1:]
+    assert not analyze(monkeypatch, p.PAPER_C, renamed, {})['proof'].get('local_power')
+
+
+def test_cloud_cannot_require_every_annihilating_root_to_be_present(monkeypatch):
+    a = analyze(
+        monkeypatch,
+        p.PAPER_C,
+        ['设最小多项式为 m，按其可能的根分类。'],
+        dict(explanation='零化多项式的每一个根都必须是矩阵的特征值。'),
+    )
+    assert a['withheld'] and not a['proof'].get('local_power')

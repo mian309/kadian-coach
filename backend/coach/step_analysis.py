@@ -205,13 +205,36 @@ def _read(raw, material):
     return feedback, number, state
 
 
-def analyze(settings, material):
+def analyze(settings, material, *, before_cloud=None):
     proof_mode = '证明任务' in material
     instruction = EXPLAIN_VERIFIED if _explain_only(material) else SYSTEM
     bounds = proof_analysis.adjugate_bounds(material) if proof_mode else None
     chain = bounds or (proof_analysis.gram_chain(material) if proof_mode else None)
     guide = proof_analysis.guide(material) if proof_mode else None
     strictness = proof_analysis.gram_strictness(material) if guide and not chain else None
+    from .proof_powers import power_check
+
+    power = power_check(material) if guide and not chain else None
+    if power:
+        detail, number, feedback = power
+        detail['guide'] = guide
+        return dict(
+            provider='本地核对',
+            model='精确代数',
+            feedback=feedback,
+            analysis=dict(
+                step=number,
+                finding='possible' if number else 'clear',
+                proof=detail,
+                paper=True,
+                steps=material['原稿'],
+                basis='',
+                equivalence='',
+                withheld=True,
+            ),
+        )
+    if before_cloud is not None:
+        before_cloud()
     direct = chain and chain.get('local_directions')
     if proof_mode:
         instruction += proof_analysis.INSTRUCTIONS
@@ -219,7 +242,9 @@ def analyze(settings, material):
         instruction += (
             '\n不要杜撰原稿之外的数值矩阵或向量。只说明需要满足的条件及如何代回，具体例子由题库单独提供。'
         )
-    if bounds:
+    if guide and guide['title'] == '对角化与幂':
+        instruction += '\n区分零化多项式的根与实际出现的特征值。实分裂且无重根的零化多项式也能证明可对角化，不强求使用投影。先核对幂公式在每个特征空间上的作用。'
+    elif bounds:
         instruction += '\n已核对非零子式、核的维数和像空间包含。请解释这两个界如何配合，不要求学生调换顺序。'
     elif direct:
         instruction += '\n原稿的两个方向已分别给出。沿学生的两个方向解释非零条件，勿要求补写等价链。'
@@ -268,7 +293,10 @@ def analyze(settings, material):
             prose = ' '.join(feedback.values())
             # An OCR ambiguity, missing argument or different route is not a
             # mathematical contradiction. Never echo an unanchored accusation.
-            if guide and proof_analysis.new_numeric_example(material, prose):
+            if guide and (
+                proof_analysis.new_numeric_example(material, prose)
+                or proof_analysis.invalid_generalization(prose)
+            ):
                 feedback, state, number = None, 'uncertain', 0
             elif proof_analysis.missing_submission(prose):
                 feedback, state, number = None, 'uncertain', 0

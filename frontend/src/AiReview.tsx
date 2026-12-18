@@ -121,6 +121,7 @@ export default function AiReview({
                   ? '已提交的文字步骤、核验状态和过程核对依据（不含追问作答或个人反馈）'
                   : '已提交的答案与过程、分项核验和参考解法'}
                 将发送至 {options.provider} 的 {options.model}。不发送原图、账号信息或其他题目。
+                {analyzeSteps && source !== 'session' && ' 若系统可直接核对幂公式，本次不发往云端，也不计次数。'}
               </p>
               <p>
                 请确保作答中没有姓名、学号等隐私信息。讲解可能有误，离开后不会保存。今天还可请求{' '}
@@ -150,7 +151,7 @@ export default function AiReview({
             <>
               {reply.analysis && <StepFocus analysis={reply.analysis} onLocate={onLocate} />}
               {reply.analysis?.withheld ? (
-                <strong>系统核对提示 · 未采用 AI 意见</strong>
+                <strong>{reply.analysis.proof?.local_power ? '系统核对 · 本次未发送至云端，不计次数' : '系统核对提示 · 未采用 AI 意见'}</strong>
               ) : (
                 <>
                   <strong>AI 参考意见 · 不计分</strong>

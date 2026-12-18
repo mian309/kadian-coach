@@ -23,6 +23,7 @@ export type Analysis = {
     local_directions?: boolean;
     local_bounds?: boolean;
     local_strictness?: boolean;
+    local_power?: boolean;
     kernel_line?: number;
     focus?: string;
     guide?: { title: string; review: string; example: string };
@@ -195,7 +196,9 @@ export function StepFocus({
       <div className="analysis-target">
         <strong>
           {target && '第 ' + target.number + ' 步 · '}
-          {a.proof?.local_strictness
+          {a.proof?.local_power
+            ? target ? '代入反例，检查这一步' : '已核对幂公式 · 请按原稿自评'
+            : a.proof?.local_strictness
             ? '从非负到正定还缺一个条件'
             : a.proof?.local_bounds
             ? '已定位秩的上下界 · 请按原稿自评'
@@ -234,7 +237,9 @@ export function StepFocus({
       {a.proof && (
         <section className="proof-evidence" aria-label="证明要点与原稿对照">
           <strong>
-            {a.proof.local_strictness
+            {a.proof.local_power
+              ? '系统核对 · ' + a.proof.method
+              : a.proof.local_strictness
               ? '系统核对 · 检查等号何时成立'
               : a.proof.local_bounds
               ? '系统核对 · 分别证明秩的上下界'
@@ -301,7 +306,9 @@ export function StepFocus({
             })}
           </ol>
           <small>
-            {a.proof.local_strictness
+            {a.proof.local_power
+              ? '系统只核对定位到的推导。若使用无重根判据，前两项投影步骤可以省略。请结合原稿自评。'
+              : a.proof.local_strictness
               ? '系统定位了非负不等式和下一行的推论。请用下方反例核对这一步，按原稿自行评分。'
               : a.proof.local_bounds
               ? '上下界可以交换顺序。展开核对非零子式与零空间的依据，按原稿自行评分。'

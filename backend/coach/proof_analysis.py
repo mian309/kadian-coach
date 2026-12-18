@@ -167,6 +167,18 @@ def _two_directions(lines, material, sym, a, x, universal):
             )
 
 
+def invalid_generalization(prose):
+    """Abstain from common unconditional converse claims in generated feedback."""
+    return bool(
+        re.search(
+            r'零化多项式的(?:每一?个|全部|所有)根都(?:一定|必然|必须)?是(?:矩阵|A)?的?特征值'
+            r'|(?:只要|两个矩阵)(?:有|具有)?相同的?特征多项式就(?:必然|一定|必定)?相似'
+            r'|实对称矩阵(?:就)?一定正定',
+            re.sub(r'[\s,，]', '', prose),
+        )
+    )
+
+
 def new_numeric_example(material, prose):
     """Check the provenance of explicit numeric tuples, not their validity."""
 

@@ -244,9 +244,9 @@ def install(app, current_user, db_session):
         if not slots.acquire(blocking=False):
             raise HTTPException(429, '当前讲解请求较多，请稍后再试。')
         try:
-            _reserve(db, user)
             if body.analyze_steps:
-                return step_analysis.analyze(settings, material)
+                return step_analysis.analyze(settings, material, before_cloud=lambda: _reserve(db, user))
+            _reserve(db, user)
             return {'feedback': explain(settings, lesson), 'model': settings[1], 'provider': 'UniPortAI'}
         finally:
             slots.release()
