@@ -291,23 +291,27 @@ def analyze(settings, material, *, before_cloud=None):
             {'role': 'user', 'content': json.dumps(request, ensure_ascii=False)},
         ],
     }
+    local_evidence = bool(minimal or strictness or chain)
+    unusable = False
     try:
         raw = cloud_review._completion(
             settings, cloud_review.ProofPayload(payload) if proof_mode else payload
         )
+        feedback, number, state = _read(raw, material)
     except HTTPException as exc:
         if not proof_mode or exc.status_code != 502:
             raise
-        raise HTTPException(
-            502, '本次云端讲解未完成。原稿和分数已保留。可先自行核对。' + proof_analysis.self_check(material)
-        ) from None
-    unusable = False
-    try:
-        feedback, number, state = _read(raw, material)
+        if not local_evidence:
+            raise HTTPException(
+                502,
+                '本次云端讲解未完成。原稿和分数已保留。可先自行核对。' + proof_analysis.self_check(material),
+            ) from None
+        unusable = True
+        feedback, number, state = None, 0, 'uncertain'
     except (KeyError, TypeError, ValueError, IndexError, RecursionError, AttributeError) as exc:
         # Do not extract a plausible-looking first object from a stream of
         # different verdicts. Discard all prose and all purported evidence.
-        unusable = bool(guide) and isinstance(exc, json.JSONDecodeError)
+        unusable = local_evidence or (bool(guide) and isinstance(exc, json.JSONDecodeError))
         if not unusable and not _explain_only(material):
             raise HTTPException(
                 502, 'AI 返回的步骤或结论未通过核对，未展示这次建议。请先查看规则核验和原稿。'

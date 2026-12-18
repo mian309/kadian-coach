@@ -445,3 +445,61 @@ def test_minimal_polynomial_checks_only_the_identified_premise(monkeypatch, clai
             monkeypatch, p.PAPER_C, rows, dict(step=2, finding='gap', proof={'focus': '对多项式作一次插值'})
         )
         assert later['step'] == 2 and not later['withheld']
+
+
+@pytest.mark.parametrize(
+    'bad',
+    [
+        None,
+        [],
+        [{'step': 1}, {'step': 2}],
+        {'step': 1, 'finding': 'error'},
+        {'step': 0, 'finding': 'error'},
+        {'step': 4, 'finding': 'gap'},
+        {'step': True, 'finding': 'clear'},
+        {'issue': 'https://example.org'},
+        {'issue': '应得12分'},
+        {'explanation': ''},
+        'outage',
+    ],
+)
+def test_cloud_failure_cannot_erase_verified_first_premise(monkeypatch, bad):
+    from fastapi import HTTPException
+
+    q = p.PAPER_C[-1]
+    rows = [
+        '由题设，A 的最小多项式整除 (t-2)(t+1)，所以它在实数域分裂且没有重根，A 可实对角化。',
+        '对多项式 t^n 作一次插值，令余式为 at+b。由 2a+b=2^n 和 -a+b=(-1)^n 得两系数。',
+        '代入 A 得 A^n=((2^n-(-1)^n)A+(2^n+2(-1)^n)I)/3。',
+    ]
+    m = step_analysis.prepare(
+        {
+            '题目': q['prompt'],
+            '证明题': True,
+            '核对要点': [c['label'] for c in q['criteria']],
+            '已提交的作答': {'work': '\n'.join(rows)},
+        }
+    )
+    count = []
+
+    def completion(*args):
+        count.append(1)
+        if bad == 'outage':
+            raise HTTPException(502, 'provider hidden')
+        x = bad
+        if isinstance(x, dict):
+            x = {'step': 0, 'finding': 'clear', **{k: '不可信建议' for k in cloud_review.FIELDS}, **x}
+        return json.dumps({'choices': [{'message': {'content': json.dumps(x)}}]})
+
+    monkeypatch.setattr(cloud_review, '_completion', completion)
+    r = step_analysis.analyze((None, 'demo'), m)
+    a = r['analysis']
+    assert count == [1] and a['withheld'] and a['finding'] == 'uncertain' and a['step'] == 0
+    assert all(s not in str(r) for s in ('不可信建议', 'https://example.org', '应得12分', 'provider hidden'))
+    assert a['proof']['local_minimal'] and [item['line'] for item in a['proof']['criteria']] == [
+        None,
+        None,
+        1,
+        None,
+    ]
+    assert [step['text'] for step in a['steps']] == rows
