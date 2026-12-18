@@ -302,6 +302,32 @@ def small_power(ink):
 
 
 def _slashed(ink):
+    if len(ink.boxes) == 2:
+        body, hat = sorted(ink.boxes, key=lambda b: -b[3])
+        x, y, w, h = body
+        a, t, u, v = hat
+        if not (
+            t + v < y
+            and x + 0.25 * w < a + u / 2 < x + 0.75 * w
+            and 0.25 * w < u < 0.85 * w
+            and 0.09 * h < v < 0.39 * h
+        ):
+            return
+        ys, xs = np.nonzero(ink.mask[t : t + v, a : a + u])
+        if not (
+            len(xs)
+            and (xs[ys > v * 0.76] < 0.22 * u).any()
+            and (xs[ys > v * 0.76] > 0.78 * u).any()
+            and np.all((xs[ys < v * 0.16] > 0.26 * u) & (xs[ys < v * 0.16] < 0.74 * u))
+        ):
+            return
+        sub = type(ink)(ink.core.crop((x, y, x + w, y + h)), [(0, 0, w, h)], ink.reader)
+        if item := _slashed(sub):
+            return _review(
+                [r'\hat{' + c + '}' for c in item['choices']],
+                '上方看到了独立的尖帽。请检查底下的字符。若还有等式右边，请重新框选完整一行。',
+            )
+        return
     if len(ink.boxes) != 1:
         return
     mask = _slice(ink, 0)
@@ -327,7 +353,7 @@ def _slashed(ink):
     ):
         return _review(
             [r'\varnothing', r'\theta', r'\phi', '0'],
-            '只看见带斜划的圆形。请核对是空集、希腊字母还是数字 0。若有等号或其他项，请重拍完整一行。',
+            '只读到带斜划的圆形。若原稿还有上方的尖帽或等号右侧，请把取景框向上、向右扩大后重新识别。也可选字符后手动补写。',
         )
 
 

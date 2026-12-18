@@ -230,6 +230,9 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
             if not reading:
                 from .ink_details import read_details
                 reading = read_details(image, text_reader)
+            if not reading:
+                from .nearby_ink import nearby
+                reading = nearby(image, text_reader)
             if reading:
                 result = review_result(reading) if 'kind' in reading else _structural_result(reading)
                 result['elapsed'] = time.perf_counter() - started

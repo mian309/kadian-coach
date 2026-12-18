@@ -91,10 +91,19 @@ def _text_image(image):
     return ImageOps.expand(image, (dx//2, dy//2, dx-dx//2, dy-dy//2), fill='white')
 
 
-def _read_formula_text(crop, detect):
+def _read_text_once(crop, detect):
     import numpy as np
     value = _get_text_model()(np.asarray(crop), use_det=detect, use_cls=False, use_rec=True)
     return list(zip(value.txts or [], value.scores or []))
+
+
+def _read_formula_text(crop, detect):
+    reading = _read_text_once(crop, detect)
+    if not detect and getattr(crop, 'height', 0) >= 96 and len(reading) == 1:
+        from .dark_script import reread
+        if candidate := reread(crop, reading, _read_text_once):
+            return [candidate]
+    return reading
 
 
 def _release_text_for_worker():
@@ -150,6 +159,8 @@ def recognize(path: str, mode='text', crop=None):
         scores = list(result.scores or [])
         from .proof_layout import proof_lines
         lines = proof_lines(texts, scores, getattr(result, 'boxes', None), size=image.size, crop=crop)
+        from .dark_script import reconcile
+        lines = reconcile(image, lines, _read_text_once, crop)
         if len(lines) >= 2 and min(image.size) >= 600:
             try:
                 from .proof_regions import mark_page

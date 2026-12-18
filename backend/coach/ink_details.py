@@ -283,6 +283,32 @@ class _Ink:
 
     def scripts(self):
         b = self.boxes
+        if len(b) == 9:
+            # A wider recrop may actually show the missing leading stroke.
+            # Only prefix the fragment when the new ink is separate and centred.
+            x, y, w, h = b[0]
+            start = b[1][0]
+            H = self.core.height
+            if (
+                w > 3.8 * h
+                and 0.14 * H < w < 0.82 * H
+                and x + w < start
+                and start - x - w < 0.56 * H
+                and 0.32 * H < y + h / 2 < 0.67 * H
+                and b[1][3] > 0.8 * H
+                and self.mask[y : y + h, x : x + w].any(axis=0).mean() > 0.94
+            ):
+                small = _Ink(
+                    self.core.crop((start, 0, self.core.width, H)),
+                    [(left - start, t, u, v) for left, t, u, v in b[1:]],
+                    self.reader,
+                )
+                child = small.scripts()
+                if child and child.get('check_prefix') and child.get('fragment', '').endswith('_{0}'):
+                    return _options(
+                        ['-' + child['fragment'][:-4] + '_{' + v + '}' for v in '06'],
+                        '左边读到了独立的短横。请核对是否为负号，以及末尾下标是 0 还是 6。',
+                    )
         if len(b) == 12 and _equal_marks(b[4:6]) and _bar(b[7]):
             # A low index can touch the repeated variable. Match its letter in
             # two places, never assume a recurrence or insert an identity.

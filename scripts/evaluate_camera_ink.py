@@ -100,18 +100,27 @@ def samples(data, pen_dir):
 
 
 def measure(data, pen_dir):
-    from coach.providers import _read_formula_text
+    import tempfile
+    from coach.providers import _read_formula_text, recognize
     from coach.formula_images import recognize_formula
     from coach.formula_socket import _FormulaDecoder, worker_image
 
     model = _FormulaDecoder()
     for key, frame, target in samples(data, pen_dir):
+        control = {}
         if key.startswith('control-'):
             # Only character recognition: never count these as formulas.
             raw = _read_formula_text(frame, False)
             value = ''.join(s for s, _ in raw).strip()
             exact = value == target
             review = {}
+            with tempfile.TemporaryDirectory() as folder:
+                p = Path(folder) / 'word.png'
+                frame.save(p)
+                detected = recognize(str(p))
+            if not detected['needs_confirmation']:
+                raise AssertionError(key + ' was not sent for confirmation')
+            control = dict(detected=detected['text'], detected_exact=detected['text'] == target)
         else:
             result = recognize_formula(model, worker_image(frame), _read_formula_text, isolated=True)
             review = result.get('review', {})
@@ -129,6 +138,7 @@ def measure(data, pen_dir):
             review=bool(review),
             choices=options,
             choice_match=any(matches(x, {'latex': target}) for x in options),
+            **control,
         )
 
 
@@ -147,6 +157,11 @@ if __name__ == '__main__':
                 raise AssertionError('Degraded ' + b['id'])
             if a['choice_match'] and not (b['exact'] or b['choice_match']):
                 raise AssertionError('Lost choice ' + b['id'])
+            if a.get('detected_exact') and not b.get('detected_exact'):
+                raise AssertionError('Detection degraded ' + b['id'])
+    controls = [r for r in rows if 'detected_exact' in r]
+    if controls:
+        print('Detected words', sum(c['detected_exact'] for c in controls), '/', len(controls))
     for name in ('phone', 'ink', 'control'):
         subset = [r for r in rows if r['id'].startswith(name)]
         print(

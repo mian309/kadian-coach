@@ -423,6 +423,10 @@ def _stacked_ratio(ink):
         )
     ):
         return
+    from .power_ink import dotted_quotient
+
+    if hit := dotted_quotient(ink, top[0], lead, op, base1, base2, power1, power2):
+        return hit
     numerator = ink.symbol(top[0])
     constant = ink.symbol(*lead)
     if not (
@@ -469,6 +473,8 @@ def _stacked_ratio(ink):
 
 
 def nested_marks(ink):
+    from .power_ink import tower, accent_pair, exponential_fraction
+
     return (
         _fraction_layout(ink)
         or _root_pair(ink)
@@ -478,4 +484,7 @@ def nested_marks(ink):
         or _indexed_ratio(ink)
         or _quadratic_field(ink)
         or _stacked_ratio(ink)
+        or tower(ink)
+        or accent_pair(ink)
+        or exponential_fraction(ink)
     )
