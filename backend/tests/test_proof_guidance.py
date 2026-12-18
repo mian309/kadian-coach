@@ -75,6 +75,52 @@ def test_only_precise_focus_may_point_to_a_specific_step(monkeypatch):
     assert [s['text'] for s in b['steps']] == rows
 
 
+KERNEL = '由 r(A)=n−1 及秩零度定理，dim ker A=1。'
+UPPER = '因为 det(A)=0，故 AA*=0，A* 每一列属于 ker A，所以 r(A*)≤1。'
+LOWER = '又 A 有非零的 n−1 阶子式，相应的代数余子式非零，故 A* 至少有一个非零元，r(A*)≥1。'
+CONCLUDE = '合并两界得 r(A*)=1。'
+
+
+@pytest.mark.parametrize('lower_first', [True, False])
+def test_verified_bounds_take_precedence_over_an_ai_order_objection(monkeypatch, lower_first):
+    lines = ([LOWER, KERNEL, UPPER] if lower_first else [KERNEL, UPPER, LOWER]) + [CONCLUDE]
+    result = analyze(
+        monkeypatch,
+        p.PAPER_B,
+        lines,
+        dict(step=4, finding='gap', issue='没有说明下界', proof={'focus': '合并两界'}),
+    )
+    assert result['finding'] == 'clear' and result['step'] == 0 and result['withheld']
+    assert result['proof']['local_bounds']
+    lo, hi = lines.index(LOWER) + 1, lines.index(UPPER) + 1
+    assert [r['line'] for r in result['proof']['criteria']] == [lo, lo, hi, 4]
+    assert result['proof']['kernel_line'] == lines.index(KERNEL) + 1
+
+
+@pytest.mark.parametrize(
+    'index,bad',
+    [
+        (0, KERNEL.replace('=1', '=2')),
+        (1, UPPER.replace('≤', '≥')),
+        (1, UPPER.replace('AA*', 'A*A')),
+        (2, LOWER.replace('非零的', '为零的')),
+        (2, LOWER.replace('n−1', 'n−2')),
+        (3, CONCLUDE + '因此 A 可逆。'),
+        (1, '由 AA*=0 消去 A 得 A*=0。'),
+        (0, KERNEL.replace('ker A', 'ker A)')),
+        (1, UPPER.replace('det(A)', 'det(A')),
+        (2, LOWER.replace('n−1', '(n−1')),
+        (0, UPPER),
+        (3, LOWER),
+    ],
+)
+def test_partial_matching_is_not_enough_to_certify_a_proof(monkeypatch, index, bad):
+    lines = [KERNEL, UPPER, LOWER, CONCLUDE]
+    lines[index] = bad
+    result = analyze(monkeypatch, p.PAPER_B, lines, {})
+    assert not result['proof'].get('local_bounds')
+
+
 DIRECT = [
     'AᵀA 对称。',
     '任取非零向量 x，xᵀAᵀAx=‖Ax‖²。',

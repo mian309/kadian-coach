@@ -67,6 +67,7 @@ export function ReviewPrompt({
     setIndex(undefined);
   }, [review]);
   const checkEdge = review.check_prefix && fragment?.endsWith('_{0}');
+  const pendingEdge = checkEdge && (prefix === undefined || index === undefined);
   const draft =
     checkEdge && fragment ? (prefix ?? '') + fragment.slice(0, -4) + '_{' + (index ?? '0') + '}' : fragment;
   return (
@@ -135,10 +136,10 @@ export function ReviewPrompt({
               </button>
             ))}
           </div>
-          <small>按原图点选，或直接编辑。下面仅为草稿。</small>
+          <small>{pendingEdge ? '开头和下标各选一项后再编辑，也可直接手动填写。' : '下面是按你的选择补写的草稿，请对照原图确认。'}</small>
         </div>
       )}
-      {(candidate || fragment) && (
+      {(candidate || fragment) && !pendingEdge && (
         <div className="review-math">
           {(candidate || draft || '').split('\n').map((line, i) => (
             <MathBlock value={line} key={i} />
@@ -150,7 +151,7 @@ export function ReviewPrompt({
           <button
             type="button"
             className="button primary"
-            disabled={disabled}
+            disabled={disabled || pendingEdge}
             onClick={() => onChoose(draft ?? fragment)}
           >
             编辑已读片段

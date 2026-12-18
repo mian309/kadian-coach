@@ -13,7 +13,9 @@ method 只用 direct/equivalence/contradiction/contrapositive/induction/cases/co
 有疑点时在 proof 内另附 premises 数组，至多三项，每项为 {"line":1,"quote":"依赖的原句片段"}。只引用严格早于 step 的行，找不到填 []。绝不把有疑点的步骤或依赖它的后续结论当作已证要点。以 evidence 或 premises 定位前文。explanation 具体说清已知什么、还缺什么、为什么不能推出，next_step 给一个就地自查问题。避免泄露完整标准答案。
 只在相关时附 proof.check。可选 direction(逆推)、quantifier(量词)、strictness(正定严格性)、cancellation(消去)、contradiction(矛盾)、counterexample(反例)、induction(归纳)、cases(分类)、circular(循环论证)、dimension(维数)。无疑点、识别不清或不适用时省略。
 step 非零时 focus 必须逐字摘自该行，quote 和 focus 均取 2 至 60 个字符，保留原大小写。step 为 0 时 focus 留空。找不到原文则不下错误结论。focus 要能在全文唯一定位，遇到重复的短公式应连同该行的推论一起引用。
-若提供“本题复查”，只借它检查推理边界，不能把里面的例子当成学生原稿。用反例时先说清反驳的是哪一步。复查是否已给出额外限制排除反例。区分结论正确但论证不足、题意误读与计算矛盾。"""
+若提供“本题复查”，只借它检查推理边界，不能把里面的例子当成学生原稿。用反例时先说清反驳的是哪一步。复查是否已给出额外限制排除反例。区分结论正确但论证不足、题意误读与计算矛盾。
+先画出学生实际用到的依赖关系再定位首个疑点。上界和下界、充分性和必要性可以交换顺序。若同一结论后来另有独立证明，应说明早期理由的漏洞有没有影响最终结论，不要笼统判错。边注、夹注可能是补充前提、试算或被否定的猜想，先判断它与哪句相连，不能只按拍照顺序指责循环论证。若取舍影响判断，指出需要核对的原句并用 uncertain。引用重复出现的前提时，连同上下文摘取唯一片段。
+对秩的论证，先区分像空间包含和相等、上界与下界。经典伴随矩阵在奇异时满足 AA*=A*A=0，前者约束列，后者约束行。可从行、列、秩标准形、可逆变换等任一路线证明。某个高阶子式非零与所有子式都非零不同。不能从乘积为零直接消去奇异因子。"""
 
 METHODS = {
     'direct': '直接证明',
@@ -234,6 +236,71 @@ def gram_chain(material):
     }
 
 
+def adjugate_bounds(material):
+    """A sufficient trace for the classical adjugate problem only.
+
+    Each nonempty row must establish a complete fact. A kernel dimension is
+    required before the image bound. The independent minor may come first.
+    """
+    from .assessment_papers import PAPER_B
+
+    question = PAPER_B[-1]
+    if (
+        material['题目'] != question['prompt']
+        or len(material['原稿']) != 4
+        or material['核对要点'] != [c['label'] for c in question['criteria']]
+    ):
+        return
+    rules = {
+        'kernel': (
+            r'(?:由|因为)?(?:r\(A\)=n-1|A的秩为n-1)(?:及秩零度定理)?,?'
+            r'(?:由秩零度定理|故|所以|得|可知)?(?:dim(?:kerA|\(kerA\))=|A的零空间维数为)(?:n-\(n-1\)=)?1'
+        ),
+        'upper': (
+            r'(?:又|因|因为|由)?det(?:A|\(A\))=0,(?:故|所以|可得)?AA\*=0,'
+            r'(?:于是|故|所以)?A\*的?(?:每一列|每列|各列)(?:均|都)?(?:属于|在|落在)'
+            r'(?:kerA|A的零空间)(?:中|里)?,(?:故|所以|从而|于是)?r\(A\*\)≤1'
+        ),
+        'lower': (
+            r'(?:又|由|因为)?(?:r\(A\)=n-1,?(?:故|得)?)?A(?:有|存在)'
+            r'(?:一个|某个)?(?:非零的?(?:n-1|\(n-1\))阶子式|(?:n-1|\(n-1\))阶子式非零),'
+            r'(?:相应|对应)的?代数余子式非零,(?:故|所以)?A\*(?:至少有一个非零(?:元|元素)|非零|≠0),'
+            r'(?:故|所以|从而)?r\(A\*\)≥1'
+        ),
+        'finish': r'(?:综上|因此|所以|故|合并两界|结合两界|综合上下界)?,?(?:可?得)?r\(A\*\)=1',
+    }
+    places = {}
+    for n, row in enumerate(material['原稿'], 1):
+        s = _notation(row['text']).replace('−', '-').replace('∗', '*')
+        for old, new in (
+            (r'\leq', '≤'),
+            (r'\geq', '≥'),
+            ('<=', '≤'),
+            ('>=', '≥'),
+            (r'\det', 'det'),
+            (r'\dim', 'dim'),
+            ('^{*}', '*'),
+            ('^*', '*'),
+        ):
+            s = s.replace(old, new)
+        key = next((k for k, pattern in rules.items() if re.fullmatch(pattern, s)), None)
+        if not key or key in places:
+            return
+        places[key] = n
+    if places['kernel'] >= places['upper'] or places['finish'] != 4:
+        return
+    return dict(
+        local_bounds=True,
+        kernel_line=places['kernel'],
+        method='分别证明秩的上下界',
+        task=material['证明任务'],
+        criteria=[
+            dict(label=label, line=places[key])
+            for label, key in zip(material['核对要点'], ('lower', 'lower', 'upper', 'finish'), strict=True)
+        ],
+    )
+
+
 def missing_submission(prose):
     """Detect claims of absent input, not a missing mathematical premise."""
     return bool(
@@ -272,6 +339,8 @@ def _premises(steps, proof, number):
         n = item.get('line')
         quote = item.get('quote')
         if not _located(steps, n, quote) or n >= number or n in rows:
+            return []
+        if sum(s['text'].count(quote.strip()) for s in steps[: number - 1]) != 1:
             return []
         rows.add(n)
     return sorted(rows)

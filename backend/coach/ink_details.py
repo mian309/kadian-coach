@@ -15,8 +15,10 @@ from .formula_handwriting import _read_views, _suggest
 from .formula_pen import _delimiter, _equal_marks, _mid, _piece
 from .formula_structure import tight_crop
 from .ink_joined import _slants, _vote
+from .nested_ink import nested_marks
 from .pen_expressions import _union
 from .pen_strokes import board_arithmetic, pen_marks, small_power
+from .ruled_ink import joined_coordinate, ruled, separated_coordinate
 
 
 def _options(values, prompt):
@@ -633,7 +635,7 @@ class _Ink:
 
 
 def read_details(image, reader):
-    if not (60 <= image.height <= 540 and 72 <= image.width <= 1250):
+    if not (60 <= image.height <= 540 and 72 <= image.width <= 1440):
         return
     gray = ImageOps.autocontrast(image.convert('L'), cutoff=1)
     dark_board = np.median(np.asarray(gray)) < 128
@@ -646,9 +648,16 @@ def read_details(image, reader):
     if not 0.009 < mask.mean() < 0.24:
         return
     n, _, stats, _ = cv2.connectedComponentsWithStats(mask, 8)
-    if n > 320:
+    if n > 450:
         return
     boxes = sorted(tuple(map(int, p[:4])) for p in stats[1:] if p[4] >= 12)
+    if 80 < n and not dark_board and 1.5 < image.width / image.height < 5 and 8 <= len(boxes) <= 130:
+        color = np.asarray(image.convert('RGB').resize((96, 48)))
+        if np.mean(np.ptp(color, axis=2) > 28) > 0.25:
+            if hit := ruled(_Ink(core, boxes, reader)):
+                return hit
+    if n > 320 or image.width > 1250:
+        return
     if image.width < 130:
         return small_power(_Ink(core, boxes, reader)) if dark_board else None
     if n > 80 or len(boxes) > 20:
@@ -671,7 +680,7 @@ def read_details(image, reader):
             and np.mean(np.ptp(np.asarray(image.convert('RGB')), axis=2) > 20) > 0.07
         ):
             return ink.unfinished() or chalk(ink, image, gray)
-        return chalk(ink, image, gray)
+        return chalk(ink, image, gray) or separated_coordinate(ink)
     return (
         ink.square()
         or ink.column()
@@ -684,4 +693,7 @@ def read_details(image, reader):
         or coordinates(ink)
         or detached(ink, _stack, _cross)
         or pen_marks(ink)
+        or nested_marks(ink)
+        or joined_coordinate(ink)
+        or separated_coordinate(ink)
     )

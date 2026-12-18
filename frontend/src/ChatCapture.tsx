@@ -5,6 +5,7 @@ import { api, type Health, type OCRResult } from './api';
 import { CropImage, Handwriting, MathBlock, type Stroke } from './components';
 import { FormulaPreview, ReviewPrompt } from './OCRControls';
 import { editedPreview, preparePhoto } from './photo';
+import { editFormula, hasBlankSlot } from './writing';
 import { recognizeSteps } from './recognition';
 import { inkArithmetic } from './inkArithmetic';
 import { useResource } from './useResource';
@@ -46,13 +47,12 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
     if (!box) return;
     const start = box.selectionStart;
     const end = box.selectionEnd;
-    const script = mark === '_' || mark === '^';
-    const addition = script ? mark + '{' + text.slice(start, end) + '}' : mark;
-    edit(text.slice(0, start) + addition + text.slice(end));
+    const next = editFormula(text, start, end, mark);
+    edit(next.value);
     box.focus({ preventScroll: true });
     requestAnimationFrame(() => {
-      const cursor = start + addition.length - (script && start === end ? 1 : 0);
-      box.setSelectionRange(cursor, cursor);
+      if (box.value !== next.value) return;
+      box.setSelectionRange(next.caret, next.caret);
       box.scrollIntoView({ block: 'nearest' });
     });
   }
@@ -66,6 +66,7 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
   const disabled = busy || !!decision;
   const original = result?.steps.join('\n') || result?.text || '';
   const over = text.trim().length - remaining;
+  const blank = mode === 'formula' && hasBlankSlot(text);
   const showEditor = !!result || !!error;
   const untouched = !!result?.review && !text.trim();
   useEffect(() => {
@@ -264,6 +265,7 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
             )}
             <label>
               <strong>核对识别内容</strong>
+              {blank && <span className="chat-note" role="status">请补全空括号，暂时不确定的地方可以填 ?</span>}
               <textarea
                 aria-label="核对识别内容"
                 ref={input}
@@ -289,6 +291,10 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
                   ['x²', '^', '插入上标'],
                   ['x₂', '_', '插入下标'],
                   ['=', '=', '插入等号'],
+                  ['√x', '\\sqrt', '插入根号'],
+                  ['a/b', '\\frac', '插入分式'],
+                  ['x̂', '\\hat', '插入尖帽'],
+                  ['ξ', '\\xi ', '插入 ξ'],
                   ['γ', '\\gamma ', '插入 γ'],
                   ['ϑ', '\\vartheta ', '插入 ϑ'],
                   ['μ', '\\mu ', '插入 μ'],
@@ -398,7 +404,7 @@ export function ChatCapture({ source, remaining, dismiss, append }: CaptureProps
             {showEditor && !busy ? (
               <button
                 className="chat-primary"
-                disabled={!text.trim() || over > 0}
+                disabled={disabled || !text.trim() || blank || over > 0}
                 onClick={() => append(text.trim())}
               >
                 确认插入

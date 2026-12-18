@@ -189,6 +189,28 @@ def large_equation(image, reader, single):
     return result
 
 
+def _runaway_decode(image, result):
+    """Unstructured decoder loops on short crops. Leave verified layouts alone."""
+    text = result.get('text') or ''
+    if (result.get('structure') or result.get('review') or len(text)<450
+            or text.count('\\')<60 or image.height>540 or image.width>1440):
+        return False
+    import cv2
+    import numpy as np
+    from collections import Counter
+    import re
+    commands = Counter(re.findall(r'\\[A-Za-z]+',text))
+    if not commands or max(commands.values())<8:
+        return False
+    gray = np.asarray(ImageOps.autocontrast(image.convert('L'), cutoff=1))
+    ink = (gray>142 if np.median(gray)<128 else gray<113).astype('uint8')
+    if not .006<ink.mean()<.24:
+        return False
+    stats=cv2.connectedComponentsWithStats(ink,8)[2][1:]
+    strokes=sum(int(area>=max(12,.00065*ink.size)) for _,_,_,_,area in stats)
+    return 0<strokes<32 and sum(commands.values())>3*strokes
+
+
 def recognize_formula(model, image, text_reader=None, *, isolated=False):
     started = time.perf_counter()
     from .formula_photo import correct_lighting
@@ -217,6 +239,10 @@ def recognize_formula(model, image, text_reader=None, *, isolated=False):
             logging.getLogger('coach.ocr').warning('Handwriting fallback unavailable: %s', type(exc).__name__)
     corrected = correct_lighting(image)
     result = _recognize(model, corrected, text_reader, isolated)
+    if _runaway_decode(image,result):
+        from .formula_review import review_result
+        result=review_result(dict(kind='handwriting',
+            prompt='公式输出有大量重复符号。请重新框选单行，保留分母和上下标，或直接手动填写。'))
     if corrected is not image:
         result.setdefault('preprocessing', {})['lighting_corrected'] = True
         result['warnings'].append('已均衡纸面光照，请对照原图检查浅色笔画和分数线。')

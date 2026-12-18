@@ -21,6 +21,8 @@ export type Analysis = {
     task: string;
     local_chain?: boolean;
     local_directions?: boolean;
+    local_bounds?: boolean;
+    kernel_line?: number;
     focus?: string;
     guide?: { title: string; review: string; example: string };
     method?: string | null;
@@ -192,7 +194,9 @@ export function StepFocus({
       <div className="analysis-target">
         <strong>
           {target && '第 ' + target.number + ' 步 · '}
-          {a.proof?.local_directions
+          {a.proof?.local_bounds
+            ? '已定位秩的上下界 · 请按原稿自评'
+            : a.proof?.local_directions
             ? '已核对两个方向 · 请按原稿自评'
             : a.proof?.local_chain
               ? '已核对等价链 · 请按原稿自评'
@@ -227,7 +231,9 @@ export function StepFocus({
       {a.proof && (
         <section className="proof-evidence" aria-label="证明要点与原稿对照">
           <strong>
-            {a.proof.local_directions
+            {a.proof.local_bounds
+              ? '系统核对 · 分别证明秩的上下界'
+              : a.proof.local_directions
               ? '系统核对 · 双向直接证明'
               : a.proof.local_chain
                 ? '系统核对 · 等价变形'
@@ -236,6 +242,13 @@ export function StepFocus({
                   : '证明思路自查'}
           </strong>
           <p>{a.proof.task}</p>
+          {a.proof.local_bounds && a.proof.kernel_line && (
+            <details className="proof-premises">
+              <summary>上界的前提 · 查看第 {a.proof.kernel_line} 行的零空间维数</summary>
+              <blockquote>{a.steps.find((s) => s.number === a.proof?.kernel_line)?.text}</blockquote>
+              <p>所有列落在同一个一维空间，秩至多为 1。还要用下界排除秩为 0。</p>
+            </details>
+          )}
           {!!a.proof.premises?.length && target && (
             <details className="proof-premises">
               <summary>对照第 {target.number} 行用到的前提</summary>
@@ -283,7 +296,9 @@ export function StepFocus({
             })}
           </ol>
           <small>
-            {a.proof.local_directions
+            {a.proof.local_bounds
+              ? '上下界可以交换顺序。展开核对非零子式与零空间的依据，按原稿自行评分。'
+              : a.proof.local_directions
               ? '系统已分别定位两个方向。请对照原稿中的非零条件自行评分。'
               : a.proof.local_chain
                 ? '这些行号由系统按原稿定位。等价变形可以同时说明两个方向，仍需自行核对和评分。'

@@ -146,6 +146,14 @@ def test_bare_or_invented_step_references_stay_hidden(monkeypatch, reference):
     assert '没写反向' not in str(r)
 
 
+def test_repeated_fragment_is_not_a_unique_premise(monkeypatch):
+    proof = dict(focus='因此相等', premises=[dict(line=1, quote='两个向量')])
+    detail = _review(monkeypatch, ['取两个向量', '计算两个向量的模', '因此相等'], proof, 3, 'gap')[
+        'analysis'
+    ]['proof']
+    assert 'premises' not in detail and detail['focus'] == '因此相等'
+
+
 def test_objection_separates_supported_premises_and_disputed_claim(monkeypatch):
     lines = ['令 x 非零', '平方范数非负', '所以恒正定', '于是可逆']
     proof = dict(

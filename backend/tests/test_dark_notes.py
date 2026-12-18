@@ -75,3 +75,21 @@ def test_never_promote_low_confidence_or_formula_in_uncovered_space(reading):
     mark_page(image, rows, reader)
     assert not any(n.get('placement') for r in rows for n in r.get('notes', []))
     assert len(calls) <= 6
+
+
+def test_interlinear_text_can_straddle_a_gap_in_the_main_line():
+    image, rows, add = sheet()
+    add(120, 849, 209, 35, '根据矩阵的定义')
+    add(403, 848, 345, 37, '考虑该多项式对应的矩阵')
+    note = add(309, 822, 103, 33, '至多三次')
+    mark_page(image, rows, lambda *_: [])
+    assert note.get('placement') == 'between' and note['uncertain']
+
+
+def test_offset_note_can_extend_beyond_the_right_edge_of_a_theorem():
+    image, rows, add = sheet()
+    note = add(390, 555, 307, 33, '加入向量后先检查是否仍线性无关')
+    body = add(384, 635, 290, 33, '故可推出非零解存在')
+    mark_page(image, rows, lambda *_: [])
+    assert note.get('placement') == 'between'
+    assert not body.get('placement')

@@ -23,7 +23,7 @@ async (page, base = 'http://127.0.0.1:8872/', monochrome = false) => {
   });
   await p.route('**/api/auth/guest', (r) => (out.created ? r.abort() : r.continue()));
   const step = (n) => p.getByRole('textbox', { name: '第 ' + n + ' 步', exact: true });
-  const shot = async (name) => p.screenshot({ path: 'output/playwright/proof125-' + name + '.png' });
+  const shot = async (name) => p.screenshot({ path: 'output/playwright/proof126-' + name + '.png' });
   const width = async () => p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
   try {
     await p.goto(base);
@@ -116,7 +116,9 @@ async (page, base = 'http://127.0.0.1:8872/', monochrome = false) => {
     const frag = await photo('output/data124/partial.png', 'formula');
     check(!(await frag.inputValue()), 'unexpected insertion');
     check((await p.locator('.review-edge [aria-pressed="true"]').count()) === 0, 'guessed missing ink');
+    check(await b('编辑已读片段').isDisabled(), 'unconfirmed prefix');
     await b('补负号').tap();
+    check(await b('编辑已读片段').isDisabled(), 'unconfirmed subscript');
     await p.getByRole('group', { name: '原稿下标' }).getByText('6', { exact: true }).tap();
     check(
       !(await frag.inputValue()) && (await b('确认插入').isDisabled()) && (await width()),
@@ -138,6 +140,21 @@ async (page, base = 'http://127.0.0.1:8872/', monochrome = false) => {
     check(out.partial === '-|I|>I_{6}', 'fragment');
     await b('插入 γ').tap();
     check((await frag.inputValue()).includes('gamma'), 'Greek');
+    await frag.fill('\\theta');
+    await frag.selectText();
+    await b('插入尖帽').tap();
+    check((await frag.inputValue()) === '\\hat{\\theta}', 'selection lost');
+    await frag.fill('x');
+    await frag.selectText();
+    await b('插入分式').tap();
+    await p.waitForFunction(() => document.activeElement?.selectionStart === 9);
+    await b('插入根号').tap();
+    out.edit = await frag.inputValue();
+    check(out.edit === '\\frac{x}{\\sqrt{}}' && (await width()), 'nested edit');
+    check(await b('确认插入').isDisabled(), 'empty radical');
+    await frag.fill('\\frac{x}{\\sqrt{t}}');
+    check(await b('确认插入').isEnabled(), 'completed radical');
+    await shot('editing');
     check(out.posts === 0, 'AI');
   } catch (e) {
     out.error = e.message.slice(0, 140);

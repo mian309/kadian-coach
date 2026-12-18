@@ -208,12 +208,15 @@ def _read(raw, material):
 def analyze(settings, material):
     proof_mode = '证明任务' in material
     instruction = EXPLAIN_VERIFIED if _explain_only(material) else SYSTEM
-    chain = proof_analysis.gram_chain(material) if proof_mode else None
+    bounds = proof_analysis.adjugate_bounds(material) if proof_mode else None
+    chain = bounds or (proof_analysis.gram_chain(material) if proof_mode else None)
     guide = proof_analysis.guide(material) if proof_mode else None
     direct = chain and chain.get('local_directions')
     if proof_mode:
         instruction += proof_analysis.INSTRUCTIONS
-    if direct:
+    if bounds:
+        instruction += '\n已核对非零子式、核的维数和像空间包含。请解释这两个界如何配合，不要求学生调换顺序。'
+    elif direct:
         instruction += '\n原稿的两个方向已分别给出。沿学生的两个方向解释非零条件，勿要求补写等价链。'
     elif chain:
         instruction += '\n本题经本地逐项核对，学生已给出实对称性、平方范数恒等式、对任意非零向量的条件及可反推的等价链。解释这些前提为何能双向推出。不得要求重复证明定义或再写一次逆向。'
@@ -296,7 +299,7 @@ def analyze(settings, material):
                 state != 'clear'
                 or feedback is None
                 or re.search(
-                    '未说明|缺少|未写|没写|遗漏|漏证|仅写|只写|跳步',
+                    '未说明|缺少|未写|没写|遗漏|漏证|仅写|只写|跳步|未证明|未给出|没有说明|未交代|有误|不严谨',
                     feedback['issue'] + feedback['explanation'],
                 )
             ):
@@ -316,7 +319,14 @@ def analyze(settings, material):
             if proof_mode
             else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
-        if direct:
+        if bounds:
+            feedback = {
+                'strength': '原稿分别给出了秩的两个界。',
+                'issue': '系统已定位上下界和合并依据，请对照原稿自评。',
+                'explanation': '非零的代数余子式说明秩至少为 1。所有列都在同一个一维零空间里，说明秩至多为 1。这两部分可以交换顺序。',
+                'next_step': '如果去掉非零子式的依据，还能从上界排除秩为 0 吗？',
+            }
+        elif direct:
             feedback = {
                 'strength': '原稿分别给出了列无关和正定出发的两段推理。',
                 'issue': '已定位两个方向，请逐行核对严格不等式。',

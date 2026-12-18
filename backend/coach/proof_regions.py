@@ -155,7 +155,63 @@ def _placement(bounds, rects, width, typical):
         return 'between'
 
 
-def _dark_notes(image, rects, dark, red, crop, reader):
+def _offset_placement(box, rects, width, typical, text):
+    """Check near-touching baselines, including a gap splitting one long row."""
+    x, y, r, b = box
+    u, v = r - x, b - y
+    if not (0.46 * typical < v < 1.9 * typical and 1.9 * v < u < 0.35 * width):
+        return
+    rows = [
+        (a, t, c, d)
+        for (a, t, c, d), other in rects
+        if other.get('kind') != 'margin' and 0.69 * typical < d - t < 1.6 * typical and c - a > 0.12 * width
+    ]
+    if x > 0.55 * width and u < 0.24 * width:
+        # An emphatic aside at the end of a line may overlap the rightmost glyphs.
+        if re.search(r'[！!？?]', text) and any(
+            a + 0.23 * width < x < c and -0.38 * typical < y - d < 0.16 * typical and c - a > 1.9 * u
+            for a, t, c, d in rows
+        ):
+            return 'side'
+        if (
+            x > 0.62 * width
+            and any(
+                a + 0.14 * width < x and abs(c - x) < 0.04 * width and 0.32 * typical < y - d < 0.96 * typical
+                for a, t, c, d in rows
+            )
+            and any(a > x and d < y and y - d < 1.28 * typical for (a, t, c, d), _ in rects)
+        ):
+            return 'side'
+    if (
+        r < 0.208 * width
+        and x < 0.13 * width
+        and any(a - r > 0.06 * width and abs(t - y) < 0.5 * typical for a, t, c, d in rows)
+    ):
+        return 'side'
+    if not (0.13 * width < x < 0.62 * width and v < 1.08 * typical):
+        return
+    below = [
+        (a, c) for a, t, c, d in rows if -0.72 * typical < t - b < 0.13 * typical and t - y > 0.26 * typical
+    ]
+    left = any(a < x and x < c < x + 0.38 * u for a, c in below)
+    right = any(r - 0.38 * u < a < r + 0.07 * u and c > r for a, c in below)
+    if left and right:
+        return 'between'
+    for a, c in below:
+        if 0.11 * width < x - a and u < 0.61 * (c - a) and 0 < r - c < 0.31 * u:
+            return 'between'
+        # An indented explanatory parenthesis ending just above a section label.
+        if (
+            0.02 * width < x - a < 0.10 * width
+            and 0.35 * u < c - x < 0.92 * u
+            and u < 0.23 * width
+            and re.search(r'[(（].+[)）]', text)
+            and _MATH.search(text)
+        ):
+            return 'between'
+
+
+def _dark_notes(image, rects, dark, red, crop, reader, gray=None):
     """Label existing text in place. Only re-read uncovered strokes in small windows."""
     h, w = dark.shape
     heights = [b - y for (x, y, r, b), line in rects if r - x > 0.13 * w and line.get('kind') != 'margin']
@@ -179,9 +235,20 @@ def _dark_notes(image, rects, dark, red, crop, reader):
         ):
             continue
         tone = black[y:b, x:r]
-        if tone.mean() < 0.006 or red[y:b, x:r].sum() > 0.17 * tone.sum():
+        if red[y:b, x:r].sum() > 0.17 * tone.sum():
             continue
-        placement = _placement(box, rects, w, typical)
+        if tone.mean() < 0.006:
+            # Faded strokes in a side column can disappear at the page
+            # threshold. Require distinct local ink against light paper.
+            if gray is None or not (r < 0.21 * w or x > 0.6 * w):
+                continue
+            patch = gray[y:b, x:r]
+            low, high = np.percentile(patch, [5, 80])
+            if high - low < 28 or high < 234 or not 0.028 < (patch < high - 22).mean() < 0.43:
+                continue
+        placement = _placement(box, rects, w, typical) or _offset_placement(
+            box, rects, w, typical, line['text']
+        )
         if placement:
             # Some notes are formulas. Preserve the formula filter and all input text.
             line.update(placement=placement, uncertain=True)
@@ -252,7 +319,8 @@ def mark_page(image, lines, reader, crop=None):
     )
     rgb = np.asarray(page)
     red = _red(rgb)
-    dark = (cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY) < 190) | red
+    gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+    dark = (gray < 190) | red
     h, w = red.shape
     rects = []
     for line in lines:
@@ -275,7 +343,7 @@ def mark_page(image, lines, reader, crop=None):
         rects.append((box, line))
     if len(rects) >= 8:
         _formula_gaps(image, rects, dark, red, crop, reader)
-        _dark_notes(image, rects, dark, red, crop, reader)
+        _dark_notes(image, rects, dark, red, crop, reader, gray)
     if not rects or red.sum() < 0.00025 * red.size or red.mean() > 0.10:
         return
     # Horizontal dilation groups characters. Exclude thin marks/frames,
