@@ -211,9 +211,14 @@ def analyze(settings, material):
     bounds = proof_analysis.adjugate_bounds(material) if proof_mode else None
     chain = bounds or (proof_analysis.gram_chain(material) if proof_mode else None)
     guide = proof_analysis.guide(material) if proof_mode else None
+    strictness = proof_analysis.gram_strictness(material) if guide and not chain else None
     direct = chain and chain.get('local_directions')
     if proof_mode:
         instruction += proof_analysis.INSTRUCTIONS
+    if guide:
+        instruction += (
+            '\n不要杜撰原稿之外的数值矩阵或向量。只说明需要满足的条件及如何代回，具体例子由题库单独提供。'
+        )
     if bounds:
         instruction += '\n已核对非零子式、核的维数和像空间包含。请解释这两个界如何配合，不要求学生调换顺序。'
     elif direct:
@@ -263,7 +268,9 @@ def analyze(settings, material):
             prose = ' '.join(feedback.values())
             # An OCR ambiguity, missing argument or different route is not a
             # mathematical contradiction. Never echo an unanchored accusation.
-            if proof_analysis.missing_submission(prose):
+            if guide and proof_analysis.new_numeric_example(material, prose):
+                feedback, state, number = None, 'uncertain', 0
+            elif proof_analysis.missing_submission(prose):
                 feedback, state, number = None, 'uncertain', 0
             elif re.search(
                 r'必须用参考|只能用参考|必须采用|不符合标准解法|与标准解法不[同符]|应扣|应得|得分|判零|满分',
@@ -304,6 +311,11 @@ def analyze(settings, material):
                 )
             ):
                 feedback, number, state = None, 0, 'clear'
+        if strictness:
+            # This is a counterexample to a single implication, not a grade
+            # or a model-generated claim about the rest of the proof.
+            detail = strictness
+            feedback, number, state = None, len(material['原稿']), 'possible'
         if guide:
             detail['guide'] = guide
         proof = {'proof': detail}
@@ -319,7 +331,14 @@ def analyze(settings, material):
             if proof_mode
             else '保留原稿，逐处检查所用条件和推导方向，必要时请老师复核。',
         }
-        if bounds:
+        if strictness:
+            feedback = {
+                'strength': '把二次型写成平方范数，可以说明它非负。',
+                'issue': '从非负直接推出正定，漏掉了非零向量也可能让二次型取零的情况。',
+                'explanation': '取 A=diag(1,0)，令 x=(0,1)ᵀ。虽然 x≠0，但 Ax=0，所以 xᵀAᵀAx=0。这个例子只反驳无条件推出正定的那一步。',
+                'next_step': '想一想，列向量线性无关时，方程 Ax=0 还能有非零解吗？',
+            }
+        elif bounds:
             feedback = {
                 'strength': '原稿分别给出了秩的两个界。',
                 'issue': '系统已定位上下界和合并依据，请对照原稿自评。',

@@ -167,6 +167,67 @@ def _two_directions(lines, material, sym, a, x, universal):
             )
 
 
+def new_numeric_example(material, prose):
+    """Check the provenance of explicit numeric tuples, not their validity."""
+
+    def notation(text):
+        return _notation(text).replace('−', '-')
+
+    original = '\n'.join(notation(s) for s in [material['题目'], *(r['text'] for r in material['原稿'])])
+    value = r'[+-]?\d+(?:\.\d+)?(?:/\d+)?'
+    for item in re.finditer(rf'[\[(]{value}(?:[,;；]{value})+[\])]', notation(prose)):
+        if item[0] not in original:
+            return True
+    return False
+
+
+def gram_strictness(material):
+    """Only diagnose an unconditional jump from a squared norm to positivity.
+
+    Additional hypotheses, quantifier changes, quotations and retractions
+    need human review. Do not infer anything from a substring of a line.
+    """
+    from .assessment_papers import PAPER_A
+
+    question = PAPER_A[-1]
+    rows = material['原稿']
+    if (
+        material['题目'] != question['prompt']
+        or len(rows) not in (2, 3)
+        or material['核对要点'] != [c['label'] for c in question['criteria']]
+    ):
+        return
+    lines = [_notation(row['text']).replace('>=', '≥').replace(r'\geq', '≥') for row in rows]
+    quantifier = r'(?:任取|对任意|对任一|对每个|对于任意|∀)非零(?:向量)?([a-z])'
+    given = None
+    if len(rows) == 3:
+        symmetry = re.fullmatch(
+            rf'(?:因|因为|由)?AᵀA(?:是|为)?实?对称(?:矩阵|阵)?(?:,{quantifier})?',
+            lines[0],
+        )
+        if not symmetry:
+            return
+        given = symmetry[1]
+    identity = re.fullmatch(rf'(?:{quantifier},)?([a-z])ᵀAᵀA\2=(?:\(A\2\)ᵀ\(A\2\)=)?‖A\2‖²≥0', lines[-2])
+    if not identity or any(v and v != identity[2] for v in (given, identity[1])):
+        return
+    if not re.fullmatch(
+        r'(?:(?:因此|可见|所以|故|于是),?)?(?:(?:不论|无论)A的列(?:向量)?是否线性无关,)?'
+        r'AᵀA(?:一定|必然|必|恒|都|总是)?(?:是|为)?正定(?:矩阵|阵)?',
+        lines[-1],
+    ):
+        return
+    positions = [1 if len(rows) == 3 else None, len(rows) - 1, None, None]
+    return {
+        'local_strictness': True,
+        'task': material['证明任务'],
+        'focus': rows[-1]['text'],
+        'premises': [len(rows) - 1],
+        'check': CHECKS['strictness'],
+        'criteria': [dict(label=v, line=n) for v, n in zip(material['核对要点'], positions, strict=True)],
+    }
+
+
 def gram_chain(material):
     """Recognize a sufficient real Gram argument, not arbitrary proof validity.
 

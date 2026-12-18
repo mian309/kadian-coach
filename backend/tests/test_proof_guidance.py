@@ -5,7 +5,7 @@ import pytest
 from coach import assessment_drills as d, assessment_papers as p, cloud_review, step_analysis
 
 
-def analyze(monkeypatch, pack, rows, reply):
+def analyze(monkeypatch, pack, rows, reply, *, full=False):
     question = pack[-1]
     material = step_analysis.prepare(
         {
@@ -40,7 +40,8 @@ def analyze(monkeypatch, pack, rows, reply):
         )
 
     monkeypatch.setattr(cloud_review, '_completion', completion)
-    return step_analysis.analyze((None, 'demo'), material)['analysis']
+    result = step_analysis.analyze((None, 'demo'), material)
+    return result if full else result['analysis']
 
 
 @pytest.mark.parametrize(
@@ -159,3 +160,71 @@ def test_never_certify_damaged_direct_arguments(monkeypatch, before, after):
     rows = '\n'.join(DIRECT).replace(before, after, 1).splitlines()
     a = analyze(monkeypatch, p.PAPER_A, rows, dict(step=4, finding='gap', proof={'focus': rows[3][:-1]}))
     assert not a['proof'].get('local_directions') and a['finding'] == 'gap'
+
+
+NONNEGATIVE = [
+    '因为 AᵀA 对称，任取非零 x。',
+    'xᵀAᵀAx=‖Ax‖²≥0。',
+    '所以不论 A 的列是否线性无关，AᵀA 都正定。',
+]
+
+
+@pytest.mark.parametrize('finding', ['error', 'clear'])
+@pytest.mark.parametrize(
+    'rows',
+    [
+        NONNEGATIVE,
+        ['对任意非零向量 v，v^TA^TAv=||Av||^2>=0', '因此 A^TA 一定正定'],
+    ],
+)
+def test_nonnegativity_does_not_certify_strictness(monkeypatch, finding, rows):
+    # A nonzero column has no nonzero kernel vector. A zero input cannot
+    # disprove strict positivity. Neither should reach the student as a witness.
+    reply = dict(
+        step=len(rows) if finding == 'error' else 0,
+        finding=finding,
+        proof={'focus': rows[-1] if finding == 'error' else ''},
+        explanation='例如 A=(1,0)ᵀ 的列无关，但取 A=(1,1)ᵀ 的零向量情形，或 A 有零列时，非零 x 可使 Ax=0，此时二次型为 0。',
+    )
+    result = analyze(monkeypatch, p.PAPER_A, rows, reply, full=True)
+    a = result['analysis']
+    assert a['withheld'] and a['finding'] == 'possible' and a['step'] == len(rows)
+    assert a['proof']['local_strictness'] and a['proof']['premises'] == [len(rows) - 1]
+    assert a['proof']['focus'] in rows[-1] and '零向量情形' not in str(result)
+    assert [s['text'] for s in a['steps']] == rows
+    assert [s['line'] for s in a['proof']['criteria']] == [
+        1 if len(rows) == 3 else None,
+        len(rows) - 1,
+        None,
+        None,
+    ]
+    why = result['feedback']['explanation']
+    assert 'diag(1,0)' in why and '(0,1)ᵀ' in why and 'Ax=0' in why
+
+
+@pytest.mark.parametrize(
+    'rows',
+    [
+        NONNEGATIVE[:2] + ['所以 AᵀA 半正定。'],
+        NONNEGATIVE[:2] + ['若 A 的列无关，则 AᵀA 正定。'],
+        NONNEGATIVE[:2] + ['反设 AᵀA 正定。'],
+        ['设 A 列满秩。', NONNEGATIVE[1], '所以 AᵀA 正定。'],
+        [NONNEGATIVE[0], 'vᵀAᵀAv=‖Av‖²≥0。', NONNEGATIVE[2]],
+        [NONNEGATIVE[0], 'xᵀAᵀAx=‖Ay‖²≥0。', NONNEGATIVE[2]],
+        NONNEGATIVE + ['上面的判断不对。'],
+    ],
+)
+def test_no_local_objection_for_conditions_other_claims_or_corrections(monkeypatch, rows):
+    a = analyze(monkeypatch, p.PAPER_A, rows, {})
+    assert not a['proof'].get('local_strictness') and a['step'] == 0
+
+
+@pytest.mark.parametrize('example', ['A=（1，1）ᵀ', 'x=[1, −2]', 'A=[[0,1],[1,0]]'])
+def test_do_not_publish_unverified_new_numeric_vectors_in_guided_proofs(monkeypatch, example):
+    reply = dict(explanation=f'试取 {example} 检查。')
+    result = analyze(monkeypatch, p.PAPER_B, ['由秩计算。'], reply, full=True)
+    a = result['analysis']
+    assert a['withheld'] and a['finding'] == 'uncertain'
+    assert example not in result['feedback']['explanation'] and a['proof']['guide']['example']
+    original = analyze(monkeypatch, p.PAPER_B, ['先取 ' + example], reply)
+    assert not original['withheld']

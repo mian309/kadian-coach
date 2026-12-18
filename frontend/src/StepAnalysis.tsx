@@ -22,6 +22,7 @@ export type Analysis = {
     local_chain?: boolean;
     local_directions?: boolean;
     local_bounds?: boolean;
+    local_strictness?: boolean;
     kernel_line?: number;
     focus?: string;
     guide?: { title: string; review: string; example: string };
@@ -194,7 +195,9 @@ export function StepFocus({
       <div className="analysis-target">
         <strong>
           {target && '第 ' + target.number + ' 步 · '}
-          {a.proof?.local_bounds
+          {a.proof?.local_strictness
+            ? '从非负到正定还缺一个条件'
+            : a.proof?.local_bounds
             ? '已定位秩的上下界 · 请按原稿自评'
             : a.proof?.local_directions
             ? '已核对两个方向 · 请按原稿自评'
@@ -231,7 +234,9 @@ export function StepFocus({
       {a.proof && (
         <section className="proof-evidence" aria-label="证明要点与原稿对照">
           <strong>
-            {a.proof.local_bounds
+            {a.proof.local_strictness
+              ? '系统核对 · 检查等号何时成立'
+              : a.proof.local_bounds
               ? '系统核对 · 分别证明秩的上下界'
               : a.proof.local_directions
               ? '系统核对 · 双向直接证明'
@@ -296,7 +301,9 @@ export function StepFocus({
             })}
           </ol>
           <small>
-            {a.proof.local_bounds
+            {a.proof.local_strictness
+              ? '系统定位了非负不等式和下一行的推论。请用下方反例核对这一步，按原稿自行评分。'
+              : a.proof.local_bounds
               ? '上下界可以交换顺序。展开核对非零子式与零空间的依据，按原稿自行评分。'
               : a.proof.local_directions
               ? '系统已分别定位两个方向。请对照原稿中的非零条件自行评分。'
@@ -306,7 +313,7 @@ export function StepFocus({
           </small>
         </section>
       )}
-      {a.proof?.guide && (
+      {a.proof?.guide && !a.proof.local_strictness && (
         <aside className="proof-guide" aria-label="本题自查">
           <strong>题库自查 · {a.proof.guide.title}</strong>
           <p>{a.proof.guide.review}</p>
