@@ -246,20 +246,49 @@ export type Job = {
 const defaultBase = typeof document === "undefined" ? "" : (document.querySelector<HTMLMetaElement>('meta[name="coach-api-base"]')?.content || "");
 const TOKEN = "stuck-coach-token";
 const SERVER = "stuck-coach-server";
-let activeToken = localStorage.getItem(TOKEN) || "";
-let activeServer = localStorage.getItem(SERVER) || "";
+// Keep a tab usable when the browser blocks storage (private mode, WebView
+// policy, or a full quota). Identity checks still use localStorage whenever
+// it works, so a new account or server in another tab is never borrowed.
+const memory = new Map<string, string>();
+let localStorageAvailable = true;
+function stored(key: string) {
+  if (localStorageAvailable) {
+    try {
+      const value = localStorage.getItem(key) || "";
+      memory.set(key, value);
+      return value;
+    } catch {
+      localStorageAvailable = false;
+    }
+  }
+  return memory.get(key) || "";
+}
+function store(key: string, value: string) {
+  memory.set(key, value);
+  if (!localStorageAvailable) return;
+  try {
+    if (value) localStorage.setItem(key, value);
+    else localStorage.removeItem(key);
+  } catch {
+    localStorageAvailable = false;
+    // The in-memory session stays valid. Avoid resurrecting an older token or
+    // server after a reload by removing the value this write tried to replace.
+    try { localStorage.removeItem(key); } catch { /* no persistent storage */ }
+  }
+}
+let activeToken = stored(TOKEN);
+let activeServer = stored(SERVER);
 export const token = () => activeToken;
 export const setToken = (value: string) => {
   activeToken = value;
-  value ? localStorage.setItem(TOKEN, value) : localStorage.removeItem(TOKEN);
+  store(TOKEN, value);
 };
 export const backend = () => activeServer;
 type Connection = { token: string; server: string };
 function assertConnection(connection: Connection) {
   if (
     connection.token !== activeToken || connection.server !== activeServer ||
-    (localStorage.getItem(TOKEN) || "") !== connection.token ||
-    (localStorage.getItem(SERVER) || "") !== connection.server
+    stored(TOKEN) !== connection.token || stored(SERVER) !== connection.server
   ) throw new APIError(409, "账号或服务已在其他窗口切换，请刷新页面后继续。");
 }
 function connection(): Connection {
@@ -269,7 +298,7 @@ function connection(): Connection {
 }
 export function watchIdentityChanges(onChange: () => void) {
   const check = () => {
-    if ((localStorage.getItem(TOKEN) || "") !== activeToken || (localStorage.getItem(SERVER) || "") !== activeServer) onChange();
+    if (stored(TOKEN) !== activeToken || stored(SERVER) !== activeServer) onChange();
   };
   const listener = (event: StorageEvent) => {
     if (event.key === TOKEN || event.key === SERVER || event.key === null) {
@@ -326,7 +355,7 @@ export async function prepareBackend(value: string) {
     address: cleaned || window.location.origin + defaultBase,
     apply() {
       assertConnection(previous);
-      localStorage.setItem(SERVER, cleaned);
+      store(SERVER, cleaned);
       activeServer = cleaned;
       setToken("");
     },

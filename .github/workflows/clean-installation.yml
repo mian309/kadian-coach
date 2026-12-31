@@ -5,18 +5,21 @@ on:
     branches: [main]
     paths:
       - 'backend/**'
-      - 'scripts/setup.ps1'
-      - 'frontend/package*.json'
+      - 'scripts/**'
+      - 'frontend/**'
       - '.github/workflows/clean-installation.yml'
   pull_request:
     paths:
       - 'backend/**'
-      - 'scripts/setup.ps1'
-      - 'frontend/package*.json'
+      - 'scripts/**'
+      - 'frontend/**'
       - '.github/workflows/clean-installation.yml'
 
 permissions:
   contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
 env:
   SEMANTIC_ENABLED: '0'
   KADIAN_CLOUD_REVIEW: '0'
@@ -81,3 +84,4 @@ jobs:
       - working-directory: backend
         run: python -m pytest
       - run: npm --prefix frontend test
+      - run: npm --prefix frontend run build

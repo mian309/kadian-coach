@@ -3,6 +3,7 @@ import hashlib
 import hmac
 import io
 import json
+import logging
 import os
 import re
 import secrets
@@ -11,6 +12,8 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import timedelta
 from pathlib import Path
+from threading import Lock
+from time import monotonic
 from typing import Literal
 
 from fastapi import FastAPI, Depends, HTTPException, UploadFile, File, Header, Request
@@ -44,6 +47,36 @@ from . import visual_study
 
 ROOT = Path(__file__).resolve().parents[2]
 Image.MAX_IMAGE_PIXELS = 16_000_000
+PROVIDER_STATUS_TTL = 10.0
+SECURITY_HEADERS = {
+    'X-Content-Type-Options': 'nosniff',
+    'Referrer-Policy': 'same-origin',
+    'X-Frame-Options': 'DENY',
+    'Content-Security-Policy': "frame-ancestors 'none'; base-uri 'self'; object-src 'none'",
+    'Permissions-Policy': 'camera=(), microphone=(), geolocation=()',
+}
+
+
+def configured_cors_origins():
+    # Origins are scheme://host[:port] in browsers. Ignore formatting added by
+    # shell files and reverse-proxy templates instead of silently rejecting a
+    # legitimate deployment origin.
+    return [
+        origin.strip().rstrip('/')
+        for origin in (os.getenv('CORS_ORIGINS') or '').split(',')
+        if origin.strip()
+    ]
+
+
+async def periodic_maintenance(task, interval=3600):
+    while True:
+        try:
+            await task()
+        except Exception as exc:
+            # Keep the schedule alive after a failure (for example, a file
+            # locked by another program). Log only the fixed exception type.
+            logging.getLogger(__name__).warning('Periodic maintenance failed: %s', type(exc).__name__)
+        await asyncio.sleep(interval)
 
 
 def stamp(value, *, timespec='seconds'):
@@ -165,13 +198,32 @@ def create_app(data_dir=None, testing=False):
     engine, factory = database(data_dir, database_url)
     pool = ThreadPoolExecutor(max_workers=1, thread_name_prefix='local-ocr')
     limits = RequestBudget()
+    providers_lock = Lock()
+    providers_cache = {'value': None, 'expires': 0.0}
+
+    def providers_snapshot():
+        with providers_lock:
+            current = monotonic()
+            if providers_cache['value'] is None or current >= providers_cache['expires']:
+                providers_cache['value'] = provider_status()
+                providers_cache['expires'] = current + PROVIDER_STATUS_TTL
+            return providers_cache['value']
 
     def cleanup():
         cutoff = now() - timedelta(days=30)
         with factory() as db:
             for model in (LearningSession, Variant, Job, Upload, Document):
                 for row in db.scalars(select(model).where(model.created_at < cutoff)).all():
-                    if hasattr(row, 'path'): Path(row.path).unlink(missing_ok=True)
+                    if hasattr(row, 'path'):
+                        try:
+                            Path(row.path).unlink(missing_ok=True)
+                        except OSError as exc:
+                            # A locked file must not abort retention for every
+                            # other account. Keep this row for the next run.
+                            logging.getLogger(__name__).warning(
+                                'Cleanup kept %s %s because its file could not be removed: %s',
+                                model.__name__, row.id, type(exc).__name__)
+                            continue
                     db.delete(row)
                 db.flush()
             db.execute(delete(chat_history.CloudChat).where(chat_history.CloudChat.updated_at <= cutoff))
@@ -184,11 +236,6 @@ def create_app(data_dir=None, testing=False):
             db.execute(delete(Token).where(Token.expires_at < now()))
             db.commit()
 
-    async def periodic_cleanup():
-        while True:
-            await asyncio.to_thread(cleanup)
-            await asyncio.sleep(3600)
-
     @asynccontextmanager
     async def lifespan(app):
         if testing or not os.getenv('REDIS_URL'):
@@ -197,7 +244,7 @@ def create_app(data_dir=None, testing=False):
                 db.execute(update(Job).where(Job.status.in_(['queued', 'running'])).values(
                     status='failed', error='本地服务已重新启动，上次识别已中断。可以重新提交。'))
                 db.commit()
-        task = asyncio.create_task(periodic_cleanup())
+        task = asyncio.create_task(periodic_maintenance(lambda: asyncio.to_thread(cleanup)))
         yield
         task.cancel()
         try: await task
@@ -220,8 +267,8 @@ def create_app(data_dir=None, testing=False):
                 response = JSONResponse({'detail': busy.detail}, 429, headers=busy.headers)
         if response is None:
             response = await call_next(request)
-        response.headers['X-Content-Type-Options'] = 'nosniff'
-        response.headers['Referrer-Policy'] = 'same-origin'
+        for name, value in SECURITY_HEADERS.items():
+            response.headers[name] = value
         if request.url.path.startswith('/api/'):
             response.headers['Cache-Control'] = 'no-store'
         elif request.url.path in ('/', '/index.html'):
@@ -232,7 +279,7 @@ def create_app(data_dir=None, testing=False):
     # Apply CORS to early rate-limit responses too, including on Android.
     app.add_middleware(CORSMiddleware, allow_origins=[
         'http://localhost:5173', 'http://127.0.0.1:5173', 'http://localhost:8765', 'http://127.0.0.1:8765',
-        'https://appassets.androidplatform.net', *filter(None, os.getenv('CORS_ORIGINS', '').split(','))
+        'https://appassets.androidplatform.net', *configured_cors_origins()
     ], allow_methods=['GET', 'POST', 'PUT', 'DELETE'], allow_headers=['Authorization', 'Content-Type'],
         expose_headers=['Retry-After'])
 
@@ -284,7 +331,7 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/health')
     def health():
-        return {'ok': True, 'chapter': '线性代数六章核心内容', 'version': app.version, 'providers': provider_status(), 'retention_days': 30, 'queue': 'redis' if os.getenv('REDIS_URL') and not testing else 'local', 'storage': 'postgresql' if database_url else 'sqlite'}
+        return {'ok': True, 'chapter': '线性代数六章核心内容', 'version': app.version, 'providers': providers_snapshot(), 'retention_days': 30, 'queue': 'redis' if os.getenv('REDIS_URL') and not testing else 'local', 'storage': 'postgresql' if database_url else 'sqlite'}
 
     @app.post('/api/auth/guest')
     def guest(body: GuestBody, db=Depends(db_session)):
