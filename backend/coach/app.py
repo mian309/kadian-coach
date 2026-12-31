@@ -18,7 +18,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from PIL import Image, UnidentifiedImageError
 from pydantic import BaseModel, Field, field_validator
-from sqlalchemy import select, delete, update
+from sqlalchemy import func, select, delete, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import defer
 
@@ -803,7 +803,17 @@ def create_app(data_dir=None, testing=False):
 
     @app.get('/api/documents')
     def documents(user=Depends(current_user), db=Depends(db_session)):
-        return [{'id': d.id, 'name': d.name, 'pages': len(d.pages), 'created_at': stamp(d.created_at)} for d in db.scalars(select(Document).where(Document.owner_id == user.id))]
+        # The page text can be megabytes; let the database count the JSON array
+        # instead of loading every page into the API process just to call len().
+        rows = db.execute(select(
+            Document.id, Document.name,
+            func.coalesce(func.json_array_length(Document.pages), 0).label('pages'),
+            Document.created_at,
+        ).where(Document.owner_id == user.id))
+        return [
+            {'id': row.id, 'name': row.name, 'pages': row.pages, 'created_at': stamp(row.created_at)}
+            for row in rows
+        ]
 
     @app.get('/api/study-state')
     def study_state(user=Depends(current_user), db=Depends(db_session)):
